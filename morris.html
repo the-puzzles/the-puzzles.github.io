@@ -444,7 +444,7 @@ function checkWinner(board) {
 
 function getPlacingMoves(board) {
   const moves = [];
-  for (let i = 0; i < 9; i++) if (i !== 4 && board[i] === 0) moves.push({ type: 'place', to: i });
+  for (let i = 0; i < 9; i++) if (board[i] === 0) moves.push({ type: 'place', to: i });
   return moves;
 }
 
@@ -501,55 +501,58 @@ function evaluate(board, placed) {
   return score;
 }
 
-function minimax(board, placed, player, depth, alpha, beta, maxDepth) {
-  const res = checkWinner(board);
-  if (res) return res.winner === 2 ? 1000 - depth : -1000 + depth;
-  if (depth >= maxDepth) return evaluate(board, placed);
-
-  const moving = isMovingPhase(placed);
-  const moves = moving
-    ? getMovingMoves(board, player)
-    : getPlacingMoves(board);
-
-  if (moves.length === 0) {
-    return player === 2 ? -900 + depth : 900 - depth;
-  }
-
-  const maximizing = player === 2;
-  let best = maximizing ? -Infinity : Infinity;
-
-  for (const move of moves) {
-    const { board: nb, placed: np } = applyMove(board, placed, move, player);
-    const nextPlayer = player === 1 ? 2 : 1;
-    const score = minimax(nb, np, nextPlayer, depth + 1, alpha, beta, maxDepth);
-    if (maximizing) {
-      best = Math.max(best, score);
-      alpha = Math.max(alpha, best);
-    } else {
-      best = Math.min(best, score);
-      beta = Math.min(beta, best);
+// The game is small enough (~8k positions) to solve exactly by retrograde analysis,
+// so Hard plays perfectly instead of relying on a depth-limited search with a horizon.
+// Values are from the mover's view: >0 win, <0 loss, magnitude shrinks with distance; missing = draw.
+const SOLVED = (() => {
+  const key = (b, t) => b.join('') + t;
+  const nodes = new Map();
+  const stack = [[Array(9).fill(0), 1], [Array(9).fill(0), 2]];
+  while (stack.length) {
+    const [b, t] = stack.pop();
+    const k = key(b, t);
+    if (nodes.has(k)) continue;
+    const placing = b.filter(x => x === 1).length < 3 || b.filter(x => x === 2).length < 3;
+    const node = { kids: [] };
+    nodes.set(k, node);
+    if (checkWinner(b)) continue;
+    const moves = placing ? getPlacingMoves(b) : getMovingMoves(b, t);
+    for (const m of moves) {
+      const nb = applyMove(b, [0, 0], m, t).board;
+      node.kids.push(key(nb, 3 - t));
+      stack.push([nb, 3 - t]);
     }
-    if (beta <= alpha) break;
   }
-  return best;
-}
+  const val = new Map();
+  for (const [k, n] of nodes) if (!n.kids.length) val.set(k, -100);
+  for (let changed = true; changed; ) {
+    changed = false;
+    const prev = new Map(val);
+    for (const [k, n] of nodes) {
+      if (prev.has(k)) continue;
+      const vs = n.kids.map(c => prev.get(c));
+      const wins = vs.filter(v => v !== undefined && v < 0);
+      if (wins.length) { val.set(k, -Math.min(...wins) - 1); changed = true; }
+      else if (vs.every(v => v !== undefined)) { val.set(k, -Math.min(...vs) + 1); changed = true; }
+    }
+  }
+  return { key, val };
+})();
 
 function getBestMove(board, placed, player) {
-  const moving = isMovingPhase(placed);
-  const moves = moving ? getMovingMoves(board, player) : getPlacingMoves(board);
+  const moves = isMovingPhase(placed) ? getMovingMoves(board, player) : getPlacingMoves(board);
   if (!moves.length) return null;
-
-  const maxDepth = moving ? 8 : 6;
-  let best = -Infinity, bestMove = moves[0];
-  const opponent = player === 1 ? 2 : 1;
-
+  const sign = player === 2 ? 1 : -1;
+  let best = -Infinity, picks = [];
   for (const move of moves) {
-    const { board: nb, placed: np } = applyMove(board, placed, move, player);
-    const score = minimax(nb, np, opponent, 1, -Infinity, Infinity, maxDepth);
-    const s = player === 2 ? score : -score;
-    if (s > best) { best = s; bestMove = move; }
+    const nb = applyMove(board, placed, move, player).board;
+    const v = SOLVED.val.get(SOLVED.key(nb, 3 - player));
+    // Among drawn moves, prefer ones that pose the most threats so a human mistake gets punished.
+    const score = v === undefined ? sign * evaluate(nb, placed) / 1000 : -v;
+    if (score > best + 1e-9) { best = score; picks = [move]; }
+    else if (Math.abs(score - best) <= 1e-9) picks.push(move);
   }
-  return bestMove;
+  return picks[Math.floor(Math.random() * picks.length)];
 }
 
 function getRandomMove(board, placed, player) {
@@ -618,6 +621,7 @@ createApp({
     const board     = ref(Array(9).fill(0));  // 0=empty, 1=P1, 2=P2
     const placed    = ref([0, 0]);             // pieces placed by each player
     const turn      = ref(1);
+    const starter   = ref(1);
     const selected  = ref(null);              // index of selected piece (moving phase)
     const gamePhase = ref('placing');          // 'placing' | 'moving' | 'over'
     const winner    = ref(null);
@@ -650,7 +654,7 @@ createApp({
           afterMove(nb, np);
         }
       },
-      onReset: () => newGame(),
+      onReset: () => newGame(true),
       onSync() { if (netCtrl.netStatus === 'connected') mode.value = 'net'; },
     });
     provide('_netplay', netCtrl);
@@ -685,7 +689,7 @@ createApp({
       if (!canInteract()) return '';
       const b = board.value;
       const ph = gamePhase.value;
-      if (ph === 'placing' && idx !== 4 && b[idx] === 0) return 'can-place';
+      if (ph === 'placing' && b[idx] === 0) return 'can-place';
       if (ph === 'moving') {
         if (b[idx] === turn.value) return 'can-select';
         if (selected.value !== null && b[idx] === 0 && ADJ[selected.value].includes(idx)) return 'can-move-to';
@@ -738,6 +742,7 @@ createApp({
 
     function doAiMove() {
       aiThink.value = false;
+      if (!['easy','hard'].includes(mode.value) || turn.value !== 2 || gamePhase.value === 'over') return;
       const move = mode.value === 'hard'
         ? getBestMove([...board.value], [...placed.value], 2)
         : getRandomMove([...board.value], [...placed.value], 2);
@@ -755,7 +760,6 @@ createApp({
       const ph = gamePhase.value;
 
       if (ph === 'placing') {
-        if (idx === 4) return;
         if (b[idx] !== 0) return;
         if (placed.value[turn.value - 1] >= 3) return;
         const { board: nb, placed: np } = applyMove([...b], [...placed.value], { type: 'place', to: idx }, turn.value);
@@ -780,10 +784,13 @@ createApp({
       }
     }
 
-    function newGame() {
+    // Starting player alternates every game: whoever moves first has a big edge.
+    function newGame(keepStarter = false) {
+      if (mode.value === 'net') starter.value = 1;
+      else if (keepStarter !== true) starter.value = 3 - starter.value;
       board.value    = Array(9).fill(0);
       placed.value   = [0, 0];
-      turn.value     = 1;
+      turn.value     = starter.value;
       selected.value = null;
       gamePhase.value = 'placing';
       winner.value   = null;
@@ -792,6 +799,10 @@ createApp({
       moveCount.value = 0;
       justPlaced.value = null;
       if (mode.value === 'net') netCtrl.send({ type: 'newgame' });
+      if (['easy','hard'].includes(mode.value) && turn.value === 2) {
+        aiThink.value = true;
+        setTimeout(doAiMove, 380);
+      }
     }
 
     function resetScores() {
@@ -804,7 +815,8 @@ createApp({
 
     function setMode(m) {
       mode.value = m;
-      newGame();
+      starter.value = 1;
+      newGame(true);
       save();
     }
 
