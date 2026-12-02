@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Flags</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 20px 16px 48px; }
+#app { display: flex; flex-direction: column; align-items: center; width: 100%; }
+
+.top-bar { max-width: 600px; }
+
+h1 {
+  font-size: 2rem; font-weight: 900; letter-spacing: .06em; text-align: center;
+  background: linear-gradient(135deg, #fcd34d, #b45309);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 2px;
+}
+.tagline { color: #6e7681; font-size: .82rem; margin-bottom: 16px; text-align: center; }
+
+.score-bar { display: flex; gap: 10px; margin-bottom: 14px; }
+.score-item {
+  background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+  padding: 6px 14px; min-width: 70px; text-align: center;
+}
+.score-label { font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: #6e7681; }
+.score-val { font-size: 1.2rem; font-weight: 800; }
+.score-ok   .score-val { color: #fcd34d; }
+.score-help .score-val { color: #fb923c; }
+.score-miss .score-val { color: #f87171; }
+.score-left .score-val { color: #8b949e; }
+
+.mode-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+.mode-bar.last { margin-bottom: 14px; }
+.mode-btn {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  border-radius: 8px; padding: 5px 12px; font-size: .78rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.mode-btn.active { background: #3a2a06; border-color: #fcd34d; color: #fcd34d; }
+.mode-btn:hover:not(.active) { color: #c9d1d9; border-color: #6e7681; }
+
+.stage {
+  --w: min(480px, calc(100vw - 32px));
+  width: var(--w); min-height: calc(var(--w) * .62);
+  display: flex; align-items: center; justify-content: center;
+  background: #161b22; border: 1px solid #21262d; border-radius: 14px;
+  padding: 16px; margin-bottom: 12px;
+}
+.flag-big {
+  width: 100%; max-height: calc(var(--w) * .55); object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.5));
+  animation: pop .3s ease-out;
+}
+@keyframes pop { from { transform: scale(.94); opacity: 0; } }
+.country-name { font-size: 1.7rem; font-weight: 800; color: #e6edf3; text-align: center; animation: pop .3s ease-out; }
+.country-name small { display: block; font-size: .75rem; font-weight: 600; color: #6e7681; margin-bottom: 6px; }
+
+.choices {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  width: min(480px, calc(100vw - 32px)); margin-bottom: 14px;
+}
+.choice {
+  background: #161b22; border: 2px solid #30363d; border-radius: 10px; padding: 10px;
+  cursor: pointer; transition: border-color .15s, opacity .2s; display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 4 / 3;
+}
+.choice:hover:not(:disabled) { border-color: #6e7681; }
+.choice:disabled { cursor: default; }
+.choice img { width: 100%; height: 100%; object-fit: contain; }
+.choice.wrong { border-color: #f87171; opacity: .45; }
+.choice.right { border-color: #fcd34d; }
+
+.status {
+  height: 2.2rem; display: flex; align-items: center; justify-content: center;
+  font-size: .95rem; font-weight: 600; color: #8b949e; text-align: center;
+}
+.status.ok   { color: #fcd34d; }
+.status.bad  { color: #f87171; }
+
+.answer-row { display: flex; gap: 8px; width: min(480px, calc(100vw - 32px)); margin-bottom: 6px; }
+.answer-input {
+  flex: 1; min-width: 0; padding: 11px 14px; border-radius: 10px;
+  background: #161b22; border: 2px solid #30363d; color: #e6edf3;
+  font-size: 1rem; font-family: inherit; transition: border-color .15s;
+}
+.answer-input:focus { outline: none; border-color: #fcd34d; }
+.answer-input.shake { animation: shake .35s; border-color: #f87171; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.any-lang { font-size: .7rem; color: #484f58; margin-bottom: 10px; text-align: center; }
+.btn {
+  background: #3a2a06; border: 2px solid #fcd34d; color: #fcd34d;
+  padding: 10px 16px; border-radius: 10px; font-size: .88rem; font-weight: 700;
+  font-family: inherit; cursor: pointer; transition: opacity .15s;
+}
+.btn:hover:not(:disabled) { opacity: .85; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-ghost {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  padding: 7px 14px; border-radius: 8px; font-size: .8rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.btn-ghost:hover:not(:disabled) { color: #c9d1d9; border-color: #6e7681; }
+.btn-ghost:disabled { opacity: .4; cursor: default; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
+
+.summary {
+  background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+  padding: 18px 16px; width: min(600px, calc(100vw - 32px)); margin-bottom: 14px; text-align: center;
+}
+.summary-title { font-size: 1.3rem; font-weight: 800; color: #e6edf3; margin-bottom: 4px; }
+.summary-sub { color: #8b949e; font-size: .85rem; margin-bottom: 14px; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.review-item { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.review-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.review-name { font-size: .72rem; line-height: 1.25; }
+.review-item.ok   .review-name { color: #fcd34d; }
+.review-item.help .review-name { color: #fb923c; }
+.review-item.miss .review-name { color: #f87171; }
+
+.footer-row { display: flex; gap: 8px; }
+.credits { margin-top: 18px; font-size: .68rem; color: #484f58; text-align: center; }
+.credits a { color: inherit; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ T('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
+      <button class="lang-btn" :class="{active: lang==='ar'}" @click="setLang('ar')">عر</button>
+    </div>
+  </div>
+
+  <h1>{{ T('title') }}</h1>
+  <p class="tagline">{{ T('tagline') }}</p>
+
+  <div class="score-bar">
+    <div class="score-item score-ok"><div class="score-label">{{ T('correct') }}</div><div class="score-val">{{ counts.ok }}</div></div>
+    <div class="score-item score-help"><div class="score-label">{{ T('helped') }}</div><div class="score-val">{{ counts.help }}</div></div>
+    <div class="score-item score-miss"><div class="score-label">{{ T('missed') }}</div><div class="score-val">{{ counts.miss }}</div></div>
+    <div class="score-item score-left"><div class="score-label">{{ T('left') }}</div><div class="score-val">{{ order.length - idx }}</div></div>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn" :class="{active: mode === 'name'}" @click="setMode('name')">{{ T('modeName') }}</button>
+    <button class="mode-btn" :class="{active: mode === 'find'}" @click="setMode('find')">{{ T('modeFind') }}</button>
+  </div>
+  <div class="mode-bar last">
+    <button v-for="c in CONTINENTS" :key="c" class="mode-btn" :class="{active: cont === c}" @click="setCont(c)">{{ T(c) }}</button>
+  </div>
+
+  <template v-if="!finished">
+    <div class="stage">
+      <img v-if="mode === 'name'" :key="target" class="flag-big" :src="flagUrl(target)" :alt="T('flagAlt')">
+      <div v-else :key="target" class="country-name"><small>{{ T('askFind') }}</small>{{ nameOf(target) }}</div>
+    </div>
+
+    <div class="status" :class="feedback && feedback.kind">{{ feedback ? feedback.text() : (mode === 'name' ? T('promptName') : T('promptFind')) }}</div>
+
+    <template v-if="mode === 'name'">
+      <form class="answer-row" @submit.prevent="submit">
+        <input
+          ref="inputEl" v-model="guess" class="answer-input" :class="{shake}"
+          :dir="guess ? 'auto' : (isRTL ? 'rtl' : 'ltr')"
+          autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
+          :placeholder="T('placeholder')" :disabled="locked"
+        >
+        <button class="btn" type="submit" :disabled="locked || !guess.trim()">{{ T('check') }}</button>
+      </form>
+      <div class="any-lang">{{ T('anyLang') }}</div>
+    </template>
+    <div v-else class="choices">
+      <button
+        v-for="id in choices" :key="id" class="choice"
+        :class="{ wrong: wrongPicks.includes(id), right: locked && id === target }"
+        :disabled="locked || wrongPicks.includes(id)" @click="choose(id)"
+      ><img :src="flagUrl(id)" :alt="T('flagAlt')"></button>
+    </div>
+
+    <div class="action-row">
+      <button v-if="mode === 'name'" class="btn-ghost" @click="hint" :disabled="locked">💡 {{ T('hint') }}</button>
+      <button class="btn-ghost" @click="reveal" :disabled="locked">{{ T('reveal') }}</button>
+    </div>
+  </template>
+
+  <div v-else class="summary">
+    <div class="summary-title">{{ counts.ok }} / {{ order.length }}</div>
+    <div class="summary-sub">{{ T('best') }}: {{ best[bestKey] || 0 }} / {{ order.length }} · {{ T('done') }}</div>
+    <div class="review-grid">
+      <div v-for="id in order" :key="id" class="review-item" :class="results[id]">
+        <img :src="flagUrl(id)" :alt="nameOf(id)">
+        <span class="review-name">{{ nameOf(id) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <button class="btn-ghost" @click="newRound">{{ T('newRound') }}</button>
+    <button class="btn-ghost" @click="resetBest">{{ T('resetBest') }}</button>
+  </div>
+
+  <p class="credits" dir="ltr">Flags: <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a> (MIT) · Names: Wikidata</p>
+</div>
+
+<script>
+const { createApp, ref, computed, nextTick, onMounted } = Vue;
+
+// Flag SVGs come from a pinned flag-icons release on jsdelivr; the service worker caches that host, so
+// flags seen once keep working offline. Embedding all 193 would make this page about a megabyte.
+const FLAG_BASE = 'https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/';
+
+// UN member states with names and alternative names from Wikidata (same data as worldcapitals.html).
+const ITEMS = [
+  {"id":"004","a2":"af","cont":"asia","country":{"en":"Afghanistan","es":"Afganistán","he":"אפגניסטן","ar":"أفغانستان"},"cAlt":["אפגאניסטאן","אפגניסטאן","Affghanistan","Affghanisthan","Affghaunistan","Afghania","Afghanisthan","Afghaunistan","Afghaunistaun"]},
+  {"id":"008","a2":"al","cont":"europe","country":{"en":"Albania","es":"Albania","he":"אלבניה","ar":"ألبانيا"},"cAlt":["Republic of Albania","República de Albania","People's Republic of Albania","People's Socialist Republic of Albania","Republika Popullore e Shqiperise","Shqipërisë"]},
+  {"id":"012","a2":"dz","cont":"africa","country":{"en":"Algeria","es":"Argelia","he":"אלג'יריה","ar":"الجزائر"},"cAlt":["الجزاير","الدزاير","دزاير","Djazaïr","Dzayer","People's Democratic Republic of Algeria","República Argelina Democrática y Popular","República Democrática Popular de Argelia"]},
+  {"id":"020","a2":"ad","cont":"europe","country":{"en":"Andorra","es":"Andorra","he":"אנדורה","ar":"أندورا"},"cAlt":["Principality of Andorra","Principality of the Valleys of Andorra","Principado de Andorra"]},
+  {"id":"024","a2":"ao","cont":"africa","country":{"en":"Angola","es":"Angola","he":"אנגולה","ar":"أنغولا"},"cAlt":["Ngola","ao","أنجولا","جمهورية أنغولا","Republic of Angola","República de Angola"]},
+  {"id":"028","a2":"ag","cont":"americas","country":{"en":"Antigua and Barbuda","es":"Antigua y Barbuda","he":"אנטיגואה וברבודה","ar":"أنتيغوا وباربودا"},"cAlt":["Antigua-Barbuda","أنتيغوا وبربودا","Antigua & Barbuda","Antigua–Barbuda"]},
+  {"id":"032","a2":"ar","cont":"americas","country":{"en":"Argentina","es":"Argentina","he":"ארגנטינה","ar":"الأرجنتين"},"cAlt":["أرجنتين","ارجنتين","جمهورية الأرجنتين","Republic of Argentina","Republica Argentina","Nación Argentina","República Argentina","Argentine Republic","الارجنتين"]},
+  {"id":"051","a2":"am","cont":"asia","country":{"en":"Armenia","es":"Armenia","he":"ארמניה","ar":"أرمينيا"},"cAlt":["Hayastan","أرمنيا","جمهورية أرمينيا","Hayastani Hanrapetut’yun","Republic of Armenia","Հայաստան","República de Armenia"]},
+  {"id":"036","a2":"au","cont":"oceania","country":{"en":"Australia","es":"Australia","he":"אוסטרליה","ar":"أستراليا"},"cAlt":["Down Under","Oz","Stria","Commonwealth of Australia","New Holland","Straya","Nova Hollandia","أوستراليا","كومنولث أستراليا","كومنولث أوستراليا","Aussieland","New Hollandia","Stralia","The Commonwealth of Australia","Mancomunidad de Australia","'Straya"]},
+  {"id":"040","a2":"at","cont":"europe","country":{"en":"Austria","es":"Austria","he":"אוסטריה","ar":"النمسا"},"cAlt":["Republic of Austria","República de Austria"]},
+  {"id":"031","a2":"az","cont":"asia","country":{"en":"Azerbaijan","es":"Azerbaiyán","he":"אזרבייג'ן","ar":"أذربيجان"},"cAlt":["جمهورية أذربيجان","Republic of Azerbaijan","República de Azerbaiyán","אזרבאיג'אן","אזרביג'אן","אזרביג'ן","אזרבייג'אן","הרפובליקה של אזרבייג'ן"]},
+  {"id":"048","a2":"bh","cont":"asia","country":{"en":"Bahrain","es":"Baréin","he":"בחריין","ar":"البحرين"},"cAlt":["bh","Bahrein Islands","Dawlat al-Bahrain","Kingdom of Bahrain","Mamlakat al-Baḥrayn","Bahrain","Bahráin","Bahréin","Barein","Reino de Barein","Reino de Baréin","בחרין","ממלכת בחריין"]},
+  {"id":"050","a2":"bd","cont":"asia","country":{"en":"Bangladesh","es":"Bangladés","he":"בנגלדש","ar":"بنغلاديش"},"cAlt":["Bangladesh","bd","Bangla Desh","بنجلاديش","جمهورية بنغلاديش الشعبية","Country of Bengal","Land of Bengal","People's Republic of Bangladesh","República Popular de Bangladés"]},
+  {"id":"052","a2":"bb","cont":"americas","country":{"en":"Barbados","es":"Barbados","he":"ברבדוס","ar":"باربادوس"},"cAlt":["Barbadoes","bb","البربادوس","باربيدوس","بربادوس","بربيدوس"]},
+  {"id":"112","a2":"by","cont":"europe","country":{"en":"Belarus","es":"Bielorrusia","he":"בלארוס","ar":"بيلاروس"},"cAlt":["Belorussia","Bielaruś","Bielorussia","Byeloruss","Byelorussia","Republic of Belarus","Respublika Belarus'","Respublika Bielaruś","White Ruthenia","Belarús","República de Belarús","רוסיה הלבנה","by","בלרוס","White Russia","بيلاروسيا","روسيا البيضاء","بيلوروسية"]},
+  {"id":"056","a2":"be","cont":"europe","country":{"en":"Belgium","es":"Bélgica","he":"בלגיה","ar":"بلجيكا"},"cAlt":["Kingdom of Belgium","Reino de Bélgica"]},
+  {"id":"084","a2":"bz","cont":"americas","country":{"en":"Belize","es":"Belice","he":"בליז","ar":"بليز"},"cAlt":["bz"]},
+  {"id":"204","a2":"bj","cont":"africa","country":{"en":"Benin","es":"Benín","he":"בנין","ar":"بنين"},"cAlt":["Republic of Benin","República de Benín"]},
+  {"id":"064","a2":"bt","cont":"asia","country":{"en":"Bhutan","es":"Bután","he":"בהוטן","ar":"بوتان"},"cAlt":["בוטאן","مملكة بوتان","Kingdom of Bhutan","Reino de Bután","מדינת בוטאן","Bhután"]},
+  {"id":"068","a2":"bo","cont":"americas","country":{"en":"Bolivia","es":"Bolivia","he":"בוליביה","ar":"بوليفيا"},"cAlt":["República de Bolivia","البوليفية","بوليفي","بولیفیا","Bolivia (Plurinational State of)","Plurinational State of Bolivia","Republic of Bolivia","Estado Plurinacional de Bolivia"]},
+  {"id":"070","a2":"ba","cont":"europe","country":{"en":"Bosnia and Herzegovina","es":"Bosnia y Herzegovina","he":"בוסניה והרצגובינה","ar":"البوسنة والهرسك"},"cAlt":["Bosnia-Herzegovia","República de Bosnia","ba","B&H","Bosnia & Herzegovina","Bosnia and Hercegovina","Bosnia-Herzegovina"]},
+  {"id":"072","a2":"bw","cont":"africa","country":{"en":"Botswana","es":"Botsuana","he":"בוטסואנה","ar":"بوتسوانا"},"cAlt":["bw","Lefatshe la Botswana","Republic of Botswana","República de Botsuana"]},
+  {"id":"076","a2":"br","cont":"americas","country":{"en":"Brazil","es":"Brasil","he":"ברזיל","ar":"البرازيل"},"cAlt":["الجمهورية البرازيلية","Federative Republic of Brazil","البرازيلي","البرازیل","برازيل","برازيلي","برازيلية","برازیل","جمهورية البرازيل الإتحادية","جمهورية البرازيل الاتحادية","República Federativa de Brasil","República Federativa del Brasil"]},
+  {"id":"096","a2":"bn","cont":"asia","country":{"en":"Brunei","es":"Brunéi","he":"ברוניי","ar":"بروناي"},"cAlt":["bn","Bruney","סולטנות ברוניי","اتحاد بروناي","بروناي دار السلام","Nation of Brunei, the Abode of Peace","Negara Brunei Darussalam","Estado de Brunéi, Morada de la Paz","Estado de Bruney Darussalam","ברוניי דארוסלאם"]},
+  {"id":"100","a2":"bg","cont":"europe","country":{"en":"Bulgaria","es":"Bulgaria","he":"בולגריה","ar":"بلغاريا"},"cAlt":["בולגרי","البلغاري","بلغاري","بلغارية","بلقاريا","Republic of Bulgaria","República de Bulgaria","Bulgarian Republic"]},
+  {"id":"854","a2":"bf","cont":"africa","country":{"en":"Burkina Faso","es":"Burkina Faso","he":"בורקינה פאסו","ar":"بوركينا فاسو"},"cAlt":["bf","بركينا فاسو","بوركينا فاصو","بوركينافاسو","بوركينافاصو","بوركينفاسو","بوركينياني","بوركینا فاسو","بورکینا فاسو","فولطا العليا","Republic of Burkina Faso"]},
+  {"id":"108","a2":"bi","cont":"africa","country":{"en":"Burundi","es":"Burundi","he":"בורונדי","ar":"بوروندي"},"cAlt":["bi","Gouvernement du Burundi","Republic of Burundi","Republika y'Uburundi","República de Burundi"]},
+  {"id":"116","a2":"kh","cont":"asia","country":{"en":"Cambodia","es":"Camboya","he":"קמבודיה","ar":"كمبوديا"},"cAlt":["Camboya","Campuchia","Kambodzha","Kampuchea","Kamboja","Kingdom of Cambodia","Reino de Camboya","kh","كامبوديا"]},
+  {"id":"120","a2":"cm","cont":"africa","country":{"en":"Cameroon","es":"Camerún","he":"קמרון","ar":"الكاميرون"},"cAlt":["جمهورية الكاميرون","جمهورية الكمرون","كمرون","Republic of Cameroon","República de Camerún"]},
+  {"id":"124","a2":"ca","cont":"americas","country":{"en":"Canada","es":"Canadá","he":"קנדה","ar":"كندا"},"cAlt":["Dominio de Canadá","Norteamérica Británica"]},
+  {"id":"132","a2":"cv","cont":"africa","country":{"en":"Cape Verde","es":"Cabo Verde","he":"כף ורדה","ar":"الرأس الأخضر"},"cAlt":["Cape Verde Islands","Republic of Cabo Verde","Republic of Cape Verde","República de Cabo Verde"]},
+  {"id":"140","a2":"cf","cont":"africa","country":{"en":"Central African Republic","es":"República Centroafricana","he":"הרפובליקה המרכז-אפריקאית","ar":"جمهورية إفريقيا الوسطى"},"cAlt":["Central Africa","רמ\"א","cf","אובאנגי שארי","אובנגי שרי","הרפובליקה המרכז-אפריקנית","הרפובליקה של מרכז אפריקה","ר.מ.א","רפובליקת מרכז אפריקה"]},
+  {"id":"148","a2":"td","cont":"africa","country":{"en":"Chad","es":"Chad","he":"צ'אד","ar":"تشاد"},"cAlt":["td","تَشَاد","جمهورية تشاد","Republic of Chad","República de Chad"]},
+  {"id":"152","a2":"cl","cont":"americas","country":{"en":"Chile","es":"Chile","he":"צ'ילה","ar":"تشيلي"},"cAlt":["جمهورية تشيلي","Republic of Chile"]},
+  {"id":"170","a2":"co","cont":"americas","country":{"en":"Colombia","es":"Colombia","he":"קולומביה","ar":"كولومبيا"},"cAlt":["República de Colombia","Colombiá","Republic of Colombia","The Republic of Colombia"]},
+  {"id":"174","a2":"km","cont":"africa","country":{"en":"Comoros","es":"Comoras","he":"קומורו","ar":"جزر القمر"},"cAlt":["the Comoros","km","القمر","Comores","الاتحاد القمري","الاتّحاد القُمُري","جزر القُمُر","al-Ittiḥād al-Qumurī","Juzur al-Qamar","Juzur al-Qumur","Massiwa ya komori","ouvoimoja wakomori","Udzima wa Komori","Union des Comores","Union of the Comoros","Unión de las Comoras"]},
+  {"id":"188","a2":"cr","cont":"americas","country":{"en":"Costa Rica","es":"Costa Rica","he":"קוסטה ריקה","ar":"كوستاريكا"},"cAlt":["cr","República de Costa Rica","Republic of Costa Rica"]},
+  {"id":"191","a2":"hr","cont":"europe","country":{"en":"Croatia","es":"Croacia","he":"קרואטיה","ar":"كرواتيا"},"cAlt":["Republic of Croatia","República de Croacia"]},
+  {"id":"192","a2":"cu","cont":"americas","country":{"en":"Cuba","es":"Cuba","he":"קובה","ar":"كوبا"},"cAlt":["Republic of Cuba","República de Cuba","cu","جمهورية كوبا"]},
+  {"id":"196","a2":"cy","cont":"europe","country":{"en":"Cyprus","es":"Chipre","he":"קפריסין","ar":"قبرص"},"cAlt":["Republic of Cyprus","Greek Administration of Southern Cyprus","Greek Cypriot State","República de Chipre"]},
+  {"id":"203","a2":"cz","cont":"europe","country":{"en":"Czech Republic","es":"República Checa","he":"צ'כיה","ar":"جمهورية التشيك"},"cAlt":["Czechia","Chequia","Bohemia","التشيكي","الجمهورية التشيكية","الجمهوريةالتشيكية","تشيكي","تشيكيا","جمهورية تشيكيا","جمهورية تشيكية","הרפובליקה הצ'כית","the Czech Republic","צ׳כיה","التشيك"]},
+  {"id":"180","a2":"cd","cont":"africa","country":{"en":"Democratic Republic of the Congo","es":"República Democrática del Congo","he":"הרפובליקה הדמוקרטית של קונגו","ar":"جمهورية الكونغو الديمقراطية"},"cAlt":["الكونغو الديمقراطية","Congo (Kinshasa)","Dem. Rep. Congo","Dem. Republic of Congo","Dem. Republic of the Congo","Democratic Republic of Congo","DR Congo","Congo Kinshasa","זאיר","D.R.C.","cd","الكونغو","DRC","Congo-Kinshasa"]},
+  {"id":"208","a2":"dk","cont":"europe","country":{"en":"Denmark","es":"Dinamarca","he":"דנמרק","ar":"الدنمارك"},"cAlt":["København","Danmark","كوبنهاجن"]},
+  {"id":"262","a2":"dj","cont":"africa","country":{"en":"Djibouti","es":"Yibuti","he":"ג'יבוטי","ar":"جيبوتي"},"cAlt":["dj","Jabuuti","Djibouti","Gabuuti","Jībūtī","Republic of Djibouti","República de Yibuti"]},
+  {"id":"212","a2":"dm","cont":"americas","country":{"en":"Dominica","es":"Dominica","he":"דומיניקה","ar":"دومينيكا"},"cAlt":["dm","Commonwealth of Dominica","Island of Dominica","The Commonwealth of Dominica","Wai'tu kubuli","Wai‘tu kubuli","Mancomunidad de Dominica"]},
+  {"id":"214","a2":"do","cont":"americas","country":{"en":"Dominican Republic","es":"República Dominicana","he":"הרפובליקה הדומיניקנית","ar":"جمهورية الدومينيكان"},"cAlt":["Dominicana","جمهورية الدومنيكان","DomRep","Republica Dominicana","República Dominicana"]},
+  {"id":"218","a2":"ec","cont":"americas","country":{"en":"Ecuador","es":"Ecuador","he":"אקוודור","ar":"الإكوادور"},"cAlt":["أكوادور","أكوادوري","إكوادور","إکوادور","اكوادور","الأكوادور","الاكوادور","Republic of Ecuador","Republic of the Equator","The Ecuadorian State","el Ecuador","Estado Ecuatoriano","רפובליקת אקוודור","Republic of Equator"]},
+  {"id":"818","a2":"eg","cont":"africa","country":{"en":"Egypt","es":"Egipto","he":"מצרים","ar":"مصر"},"cAlt":["Misr","Republic of Egypt","جمهوريّة مصر العربيّة","Arab Rep. Egypt","Arab Republic of Egypt","Rep. Egypt","República Árabe de Egipto"]},
+  {"id":"222","a2":"sv","cont":"americas","country":{"en":"El Salvador","es":"El Salvador","he":"אל סלוודור","ar":"السلفادور"},"cAlt":["Salvador","sv","جمهورية السلفادور","Republic of El Salvador","República de El Salvador"]},
+  {"id":"226","a2":"gq","cont":"africa","country":{"en":"Equatorial Guinea","es":"Guinea Ecuatorial","he":"גינאה המשוונית","ar":"غينيا الاستوائية"},"cAlt":["gq","Republic of Equatorial Guinea","República de Guinea Ecuatorial"]},
+  {"id":"232","a2":"er","cont":"africa","country":{"en":"Eritrea","es":"Eritrea","he":"אריתריאה","ar":"إرتريا"},"cAlt":["er","إريتريا","ارتريا","دولة إرتريا","دولة إريتريا","Ertrā","Iritriyā","State of Eritrea","Estado de Eritrea"]},
+  {"id":"233","a2":"ee","cont":"europe","country":{"en":"Estonia","es":"Estonia","he":"אסטוניה","ar":"إستونيا"},"cAlt":["ee","Estland","استونيا","جمهورية إستونيا","Eesti Vabariik","Republic of Estonia","República de Estonia"]},
+  {"id":"748","a2":"sz","cont":"africa","country":{"en":"Eswatini","es":"Suazilandia","he":"אסוואטיני","ar":"إسواتيني"},"cAlt":["Esuatini","סווזילנד","Swaziland","سوازيلاند","مملكة إسواتيني","eSwatini","Kingdom of Eswatini","Kingdom of Swaziland","sz","Umbuso weSwatini","Reino de Esuatini","Reino de Suazilandia"]},
+  {"id":"231","a2":"et","cont":"africa","country":{"en":"Ethiopia","es":"Etiopía","he":"אתיופיה","ar":"إثيوبيا"},"cAlt":["חבש","الجمهورية الفدرالية الديمقراطية لإثيوبيا","جمهورية إثيوبيا الفيدرالية الديمقراطية","et","Federal Democratic Republic of Ethiopia","Asamblea Parlamentaria Federal","República Democrática Federal de Etiopía"]},
+  {"id":"583","a2":"fm","cont":"oceania","country":{"en":"Federated States of Micronesia","es":"Estados Federados de Micronesia","he":"מדינות הפדרציה של מיקרונזיה","ar":"ولايات ميكرونيسيا المتحدة"},"cAlt":["Micronesia","מיקרונזיה","fm","الولايات المتحدة الميكرونيزية","الولايات المتحدة الميكرونيسية","مايكرونيزيا","Fed. Sts. Micronesia","Fed. Sts. of Micronesia","Federated States of Micronesia, FSM"]},
+  {"id":"242","a2":"fj","cont":"oceania","country":{"en":"Fiji","es":"Fiyi","he":"פיג'י","ar":"فيجي"},"cAlt":["Viti","Fiji","fj","Fijī","Fijī Gaṇarājya","Matanitu Tugalala o Viti","Republic of Fiji","Republic of the Fiji Islands","República de Fiji","República de Fiyi"]},
+  {"id":"246","a2":"fi","cont":"europe","country":{"en":"Finland","es":"Finlandia","he":"פינלנד","ar":"فنلندا"},"cAlt":["fi","Finnia","Land of Thousand Lakes","Republic of Finland","Republiken Finland","Suomen tasavalta","República de Finlandia"]},
+  {"id":"250","a2":"fr","cont":"europe","country":{"en":"France","es":"Francia","he":"צרפת","ar":"فرنسا"},"cAlt":["French Republic","República Francesa"]},
+  {"id":"266","a2":"ga","cont":"africa","country":{"en":"Gabon","es":"Gabón","he":"גבון","ar":"الغابون"},"cAlt":["الجابون","الجمهورية الغابونية","جمهورية الغابون","ga","Gabonese Republic","Republique Gabonaise","République Gabonaise","República Gabonesa"]},
+  {"id":"268","a2":"ge","cont":"asia","country":{"en":"Georgia","es":"Georgia","he":"גאורגיה","ar":"جورجيا"},"cAlt":["גרוזיה","Georgia (country)","Sakartvelo","جورجي","جمهورية جورجيا","جيورجا","غرجستان","كرجستان","Republic of Georgia","República de Georgia","גורג'יה","גורג'יסטן","גיאורגיה","סַכָּרְתְבֵלוֹ","סכרתוולו","סקרטבלו","סקרטוולו","Georgia (Sakartvelo)"]},
+  {"id":"276","a2":"de","cont":"europe","country":{"en":"Germany","es":"Alemania","he":"גרמניה","ar":"ألمانيا"},"cAlt":["הרפובליקה הפדרלית של גרמניה","Federal Republic of Germany","República Federal de Alemania","جمهورية ألمانيا اﻻتحادية"]},
+  {"id":"288","a2":"gh","cont":"africa","country":{"en":"Ghana","es":"Ghana","he":"גאנה","ar":"غانا"},"cAlt":["جمهورية غانا","República de Ghana"]},
+  {"id":"300","a2":"gr","cont":"europe","country":{"en":"Greece","es":"Grecia","he":"יוון","ar":"اليونان"},"cAlt":["Hellas","el","gr","Hellenic Republic","Hélade","Hellás","Ellada","Greek Republic","Hellas, Greece","República Helénica","הרפובליקה היוונית"]},
+  {"id":"308","a2":"gd","cont":"americas","country":{"en":"Grenada","es":"Granada","he":"גרנדה","ar":"غرنادة"},"cAlt":["gd","غَرْنَادَة","Isla de Granada"]},
+  {"id":"320","a2":"gt","cont":"americas","country":{"en":"Guatemala","es":"Guatemala","he":"גואטמלה","ar":"غواتيمالا"},"cAlt":["gt","جمهورية غواتيمالا","جواتيمالا","Republic of Guatemala","גואטמאלה","גוואטמלה","גווטמלה","גוטמלה","רפובליקת גואטמלה"]},
+  {"id":"324","a2":"gn","cont":"africa","country":{"en":"Guinea","es":"Guinea","he":"גינאה","ar":"غينيا"},"cAlt":["جمهورية غينيا","gn","Guinea-Conakry","Republic of Guinea","Guinea Francesa","Guinea-Conakri","República de Guinea"]},
+  {"id":"624","a2":"gw","cont":"africa","country":{"en":"Guinea-Bissau","es":"Guinea-Bisáu","he":"גינאה ביסאו","ar":"غينيا بيساو"},"cAlt":["جمهورية غينيا بيساو","gw","Republic of Guinea-Bissau","Guinea-Bisau","Guinea-Bissau","República de Guinea-Bisáu"]},
+  {"id":"328","a2":"gy","cont":"americas","country":{"en":"Guyana","es":"Guyana","he":"גיאנה","ar":"غيانا"},"cAlt":["غويانا","gy","جمهورية التعاونية غويانا","جمهورية التعاونية غيانا","جمهورية غيانا التعاونية","Co-operative Republic of Guyana","Republic of Guyana","República Cooperativa de Guyana"]},
+  {"id":"332","a2":"ht","cont":"americas","country":{"en":"Haiti","es":"Haití","he":"האיטי","ar":"هايتي"},"cAlt":["Hayti","ht","Ayiti","República de Haití","Haitian Republic","Republic of Haiti"]},
+  {"id":"340","a2":"hn","cont":"americas","country":{"en":"Honduras","es":"Honduras","he":"הונדורס","ar":"هندوراس"},"cAlt":["Higueras","hn","Guaymuras","Honduran Republic","Republic of Honduras","República de Honduras"]},
+  {"id":"348","a2":"hu","cont":"europe","country":{"en":"Hungary","es":"Hungría","he":"הונגריה","ar":"المجر"},"cAlt":["هنجاريا","هنغاريا"]},
+  {"id":"352","a2":"is","cont":"europe","country":{"en":"Iceland","es":"Islandia","he":"איסלנד","ar":"آيسلندا"},"cAlt":["Ysland","جمهورية آيسلندا","Icelandic republic","Isl.","Republic of Iceland","República de Islandia"]},
+  {"id":"356","a2":"in","cont":"asia","country":{"en":"India","es":"India","he":"הודו","ar":"الهند"},"cAlt":["Hindustan","Bharata","La India","Tianzhu","Hindoostan","Al Hind","Bharatvarsh","Tenjiku","جمهورية الهند","Bharat Ganarajya","Indostan","Republic of India","República de la India"]},
+  {"id":"360","a2":"id","cont":"asia","country":{"en":"Indonesia","es":"Indonesia","he":"אינדונזיה","ar":"إندونيسيا"},"cAlt":["id","جمهورية إندونيسيا","Republic of Indonesia","República de Indonesia"]},
+  {"id":"364","a2":"ir","cont":"asia","country":{"en":"Iran","es":"Irán","he":"איראן","ar":"إيران"},"cAlt":["República Islámica del Irán","ايران","ir","الجمهور الإسلامية الإيرانية","الجمهورية الإسلامية الإيرانية","الجمهورية الإسلامية الايرانية","الجمهورية الإسلامية في إيران","الجمهورية الاسلامية الايرانية","الديار الإيرانية","ايران الأکبر","ایران","جمهورية إيران","جمهورية إيران الإسلامية","جمهوريّة إيران الإسلامية","جمهوریة إیران الإسلامیة","Islamic Rep. Iran","Islamic Republic of Iran","República Islámica de Irán","אירן"]},
+  {"id":"368","a2":"iq","cont":"asia","country":{"en":"Iraq","es":"Irak","he":"עיראק","ar":"العراق"},"cAlt":["iraquí","عراق","الجمهورية العراقية","Iraq","جمهورية العراق","Republic of Iraq","جُمْهُوريَّة العِرَاق","iq","República de Irak","República de Iraq","עירק"]},
+  {"id":"372","a2":"ie","cont":"europe","country":{"en":"Ireland","es":"Irlanda","he":"אירלנד","ar":"أيرلندا"},"cAlt":["Republic of Ireland","República de Irlanda","דרום אירלנד","הרפובליקה של אירלנד","אייר","איירה","אירי","אירים","Southern Ireland","الجمهورية الأيرلندية","Irish Republic","הרפובליקה האירית","آيرلندية","إيرلنده","إيرلندي","ايرلاندية","جمهورية آيرلندا","جمهورية أيرلندا","جمهورية أيرلندة","جمهورية إيرلندا","جمهورية إيرلندة","جمهورية ايرلاندا","جمهورية ايرلندا","جمهورية ايرلندة","جمهوريه أيرلندا"]},
+  {"id":"376","a2":"il","cont":"asia","country":{"en":"Israel","es":"Israel","he":"ישראל","ar":"إسرائيل"},"cAlt":["State of Israel","מדינת ישראל","il","Yisrael","الدولة العبرية","دولة إسرائيل","Estado de Israel"]},
+  {"id":"380","a2":"it","cont":"europe","country":{"en":"Italy","es":"Italia","he":"איטליה","ar":"إيطاليا"},"cAlt":["República Italiana","Italian Republic","Republic of Italy"]},
+  {"id":"384","a2":"ci","cont":"africa","country":{"en":"Ivory Coast","es":"Costa de Marfil","he":"חוף השנהב","ar":"ساحل العاج"},"cAlt":["República de Costa de Marfil","جمهورية ساحل العاج","جمهورية كوت ديفوار","كوت ديفوار","ci","Cote d'Ivoire","Cote d'lvoire","Cote Ivoire","Cote-d'Ivoire","Côte-d'Ivoire","Republic of Cote d'Ivoire","Republic of Côte d'Ivoire","Republic of Ivory Coast","Republic of the Ivory Coast","The Ivory Coast"]},
+  {"id":"388","a2":"jm","cont":"americas","country":{"en":"Jamaica","es":"Jamaica","he":"ג'מייקה","ar":"جامايكا"},"cAlt":["جامايكي","جاميكا","جمايكا","Commonwealth of Jamaica"]},
+  {"id":"392","a2":"jp","cont":"asia","country":{"en":"Japan","es":"Japón","he":"יפן","ar":"اليابان"},"cAlt":["Land of the Rising Sun","دولة اليابان","يابان","Iapan","Iapon","Land of Rising Sun","Nihon-koku","Nippon-koku","State of Japan","Estado de Japón","יפאן"]},
+  {"id":"400","a2":"jo","cont":"asia","country":{"en":"Jordan","es":"Jordania","he":"ירדן","ar":"الأردن"},"cAlt":["Yarden","الاردن","Giordania","المملكة الأردنيّة الهاشميّة","Hashemite Kingdom of Jordan","Kingdom of Jordan","State of Jordan","Reino Hachemita de Jordania","הממלכה הירדנית ההאשמית"]},
+  {"id":"398","a2":"kz","cont":"asia","country":{"en":"Kazakhstan","es":"Kazajistán","he":"קזחסטן","ar":"كازاخستان"},"cAlt":["kz","Qazaqstan","قازاقستان","Republic of Kazakhstan","Republic of Qazaqstan","Kazajastán","Kazajia","Kazakstán","República de Kazajistán","קאזחסטאן","קזחסטאן","קזכסטן","רפובליקת קזחסטן"]},
+  {"id":"404","a2":"ke","cont":"africa","country":{"en":"Kenya","es":"Kenia","he":"קניה","ar":"كينيا"},"cAlt":["Kenya","ke","Republic of Kenya","República de Kenia"]},
+  {"id":"296","a2":"ki","cont":"oceania","country":{"en":"Kiribati","es":"Kiribati","he":"קיריבטי","ar":"كيريباتي"},"cAlt":["ki","Republic of Kiribati","República de Kiribati","كيريباس"]},
+  {"id":"414","a2":"kw","cont":"asia","country":{"en":"Kuwait","es":"Kuwait","he":"כווית","ar":"الكويت"},"cAlt":["kw","كويت","State of Kuwait","Estado de Kuwait","دولة الكويت","מדינת כווית"]},
+  {"id":"417","a2":"kg","cont":"asia","country":{"en":"Kyrgyzstan","es":"Kirguistán","he":"קירגיזסטן","ar":"قرغيزستان"},"cAlt":["kg","قرغيزيا","قيرغيزستان","Kyrgyz Republic","Kirguisia","Kirguizistán","República Kirguisa"]},
+  {"id":"418","a2":"la","cont":"asia","country":{"en":"Laos","es":"Laos","he":"לאוס","ar":"لاوس"},"cAlt":["Lao PDR","Lao People's Democratic Republic","República Democrática Popular Lao","la"]},
+  {"id":"428","a2":"lv","cont":"europe","country":{"en":"Latvia","es":"Letonia","he":"לטביה","ar":"لاتفيا"},"cAlt":["lv","بلتفيا","لاتفي","لاتيفيا","لتفيا","Latveja","Latvejas Republika","Latvian Republic","Latvija","Latvijas Republika","Leţmо̄","Leţmо̄ Vabāmо̄","Republic of Latvia","República de Letonia"]},
+  {"id":"422","a2":"lb","cont":"asia","country":{"en":"Lebanon","es":"Líbano","he":"לבנון","ar":"لبنان"},"cAlt":["lb","الجمهورية اللبنانية","الجمهوريّة اللبنانيّة","Lebanese Republic","Lubnan","Republic of Lebanon","State of Lebanon","República Libanesa"]},
+  {"id":"426","a2":"ls","cont":"africa","country":{"en":"Lesotho","es":"Lesoto","he":"לסוטו","ar":"ليسوتو"},"cAlt":["ls","مملكة ليسوتو","Kingdom of Lesotho","The Mountain Kingdom","Lesotho","Reino de Lesotho","Reino de Lesoto"]},
+  {"id":"430","a2":"lr","cont":"africa","country":{"en":"Liberia","es":"Liberia","he":"ליבריה","ar":"ليبيريا"},"cAlt":["Liber","lr","Republic of Liberia","República de Liberia"]},
+  {"id":"434","a2":"ly","cont":"africa","country":{"en":"Libya","es":"Libia","he":"לוב","ar":"ليبيا"},"cAlt":["ly","الجمهورية الليبية","الليبي","الليبية","الليبين","دولة ليبيا","ليببيا","ليبي","ليبية","State of Libya","Estado de Libia"]},
+  {"id":"438","a2":"li","cont":"europe","country":{"en":"Liechtenstein","es":"Liechtenstein","he":"ליכטנשטיין","ar":"ليختنشتاين"},"cAlt":["li","Principality of Liechtenstein","Principado de Liechtenstein"]},
+  {"id":"440","a2":"lt","cont":"europe","country":{"en":"Lithuania","es":"Lituania","he":"ליטא","ar":"لتوانيا"},"cAlt":["ليتوانيا","Republic of Lithuania","República de Lituania"]},
+  {"id":"442","a2":"lu","cont":"europe","country":{"en":"Luxembourg","es":"Luxemburgo","he":"לוקסמבורג","ar":"لوكسمبورغ"},"cAlt":["Grand Duchy of Luxembourg","لوكسمبورج","دوقية لوكسمبورغ","اللكسمبورج","اللكسمبورغ","اللوكسمبورج","اللوكسمبورغ","دوقية اللوغسمبورغ","لكسمبرغ","لكسمبورج","لكسمبورغ","لوكسمبرج","لوكسمبورگ","Gran Ducado de Luxemburgo","הדוכסות הגדולה של לוקסמבורג","לוכסמבורג","לוקסנבורג"]},
+  {"id":"450","a2":"mg","cont":"africa","country":{"en":"Madagascar","es":"Madagascar","he":"מדגסקר","ar":"مدغشقر"},"cAlt":["ملجاش","Malagascar","Malagaskar","mg","Republic of Madagascar","República de Madagascar","República Malgache"]},
+  {"id":"454","a2":"mw","cont":"africa","country":{"en":"Malawi","es":"Malaui","he":"מלאווי","ar":"ملاوي"},"cAlt":["جمهورية مالاوي","مالاوي","mw","Republic of Malawi","Malawi","República de Malaui"]},
+  {"id":"458","a2":"my","cont":"asia","country":{"en":"Malaysia","es":"Malasia","he":"מלזיה","ar":"ماليزيا"},"cAlt":["Federation of Malaysia","Malaysia Federation"]},
+  {"id":"462","a2":"mv","cont":"asia","country":{"en":"Maldives","es":"Maldivas","he":"האיים המלדיביים","ar":"المالديف"},"cAlt":["mv","جزر المالديف","جمهورية المالديف","Republic of Maldives","República de Maldivas","המלדיביים"]},
+  {"id":"466","a2":"ml","cont":"africa","country":{"en":"Mali","es":"Mali","he":"מאלי","ar":"مالي"},"cAlt":["República de Malí","Malí","ml","جمهورية مالي","Republic of Mali","República de Mali"]},
+  {"id":"470","a2":"mt","cont":"europe","country":{"en":"Malta","es":"Malta","he":"מלטה","ar":"مالطا"},"cAlt":["جمهورية مالطا","Republic of Malta","República de Malta"]},
+  {"id":"584","a2":"mh","cont":"oceania","country":{"en":"Marshall Islands","es":"Islas Marshall","he":"איי מרשל","ar":"جزر مارشال"},"cAlt":["mh","Republic of the Marshall Islands","Islas de los Pintados","República de las Islas Marshall"]},
+  {"id":"478","a2":"mr","cont":"africa","country":{"en":"Mauritania","es":"Mauritania","he":"מאוריטניה","ar":"موريتانيا"},"cAlt":["الجمهورية الإسلامية الموريتانية","Agawej","Gannaar","Gànnaar","Islamic Republic of Mauritania","Mauretania","Moritani","mr","Muritanya","Murutaane","República Islámica de Mauritania"]},
+  {"id":"480","a2":"mu","cont":"africa","country":{"en":"Mauritius","es":"Mauricio","he":"מאוריציוס","ar":"موريشيوس"},"cAlt":["Maurice","بور لوي","بور لويس","جمهورية موريشيوس","عاصمة موريشيوس","مورشس","موريتيوس","موريشوس","Moris","Republic of Mauritius","República de Mauricio"]},
+  {"id":"484","a2":"mx","cont":"americas","country":{"en":"Mexico","es":"México","he":"מקסיקו","ar":"المكسيك"},"cAlt":["Méjico","United Mexican States","mx","República Mexicana","Estados Unidos Mexicanos","الولايات المتحدة المكسيكية","Mexican Republic","Mexican United States","US of M","Estados Unidos Mejicanos","República Mejicana","מכסיקו","United States of Mexico"]},
+  {"id":"498","a2":"md","cont":"europe","country":{"en":"Moldova","es":"Moldavia","he":"מולדובה","ar":"مولدوفا"},"cAlt":["Moldavia","مولدافيا","إمارة البُغدان","البغدان","جمهورية مولدوفا","جمهورية مولدوڤا","Republic of Moldova","Republica Moldova","República de Moldovia","República de Moldova"]},
+  {"id":"492","a2":"mc","cont":"europe","country":{"en":"Monaco","es":"Mónaco","he":"מונקו","ar":"موناكو"},"cAlt":["إمارة موناكو","Fort-Hercule","Mùnegu","Principality and Diocese of Monaco","Principality of Monaco","Principato di Monaco","Principatu de Mu̍negu","Prinçipatu de Mùnegu","Principauté de Monaco","Principado de Mónaco","mc"]},
+  {"id":"496","a2":"mn","cont":"asia","country":{"en":"Mongolia","es":"Mongolia","he":"מונגוליה","ar":"منغوليا"},"cAlt":["Mongol State","State of Mongolia"]},
+  {"id":"499","a2":"me","cont":"europe","country":{"en":"Montenegro","es":"Montenegro","he":"מונטנגרו","ar":"الجبل الأسود"},"cAlt":["Republic of Montenegro","ההר השחור","مونتينيغرو"]},
+  {"id":"504","a2":"ma","cont":"africa","country":{"en":"Morocco","es":"Marruecos","he":"מרוקו","ar":"المغرب"},"cAlt":["المملكة المغربية","al-Maġrib","Kingdom of Morocco","Lmaġrib","Maroc","Marocco","Reino de Marruecos"]},
+  {"id":"508","a2":"mz","cont":"africa","country":{"en":"Mozambique","es":"Mozambique","he":"מוזמביק","ar":"موزمبيق"},"cAlt":["Moçambique","mz","Republic of Mozambique","República de Moçambique","República de Mozambique"]},
+  {"id":"104","a2":"mm","cont":"asia","country":{"en":"Myanmar","es":"Birmania","he":"מיאנמר","ar":"ميانمار"},"cAlt":["Union of Burma","Birmania","اتحاد بورما","برمانيا","بورما","جمهورية اتحاد ميانمار","Republic of the Union of Myanmar","Miagmá","Miamá","Mianmá","República de la Unión de Myanmar","Unión de Myanmar","Burma","בורמה"]},
+  {"id":"516","a2":"na","cont":"africa","country":{"en":"Namibia","es":"Namibia","he":"נמיביה","ar":"ناميبيا"},"cAlt":["نامبيا","ناميبي","na","Republic of Namibia","República de Namibia"]},
+  {"id":"520","a2":"nr","cont":"oceania","country":{"en":"Nauru","es":"Nauru","he":"נאוארו","ar":"ناورو"},"cAlt":["נאורו","Pleasant Island","نورو","Naoero","Republic of Nauru","República de Nauru","Naurú","República de Naoero","República de Naurú","Republic of Naoero"]},
+  {"id":"524","a2":"np","cont":"asia","country":{"en":"Nepal","es":"Nepal","he":"נפאל","ar":"نيبال"},"cAlt":["Palpa","Balbo","النيبال","Nekbal","جمهورية نيبال الديمقراطية الاتحادية","Bal-bo","Bal-po'i yul","Bal-yul","Balpo","Balpo-yul","Federal Democratic Republic of Nepal","Naipál","Naipala","Naipála","Ne-pel","Necbal","Nehpal","Nei-pal","Nekpal","Népaal","Nepál","Népál","Nepall","Nepaul","Nercerri","Ni-po-lo","Ni-po-louo","Niepal","Nipal","Pa-eul-pou","Pa-le-pou","Pa-lo-pou","Pai-pou","Paï-pou","Palpou","República Federal Democrática de Nepal"]},
+  {"id":"528","a2":"nl","cont":"europe","country":{"en":"Netherlands","es":"Países Bajos","he":"הולנד","ar":"هولندا"},"cAlt":["Netherlands","the Netherlands","Países Bajos","ממלכת הולנד","Nederlanden","Kingdom of Netherlands","Holland","Holanda","הולנד","هولندا","Kingdom of the Netherlands","Reino de los Países Bajos","ממלכת ארצות השפלה","مملكة هولندا"]},
+  {"id":"554","a2":"nz","cont":"oceania","country":{"en":"New Zealand","es":"Nueva Zelanda","he":"ניו זילנד","ar":"نيوزيلندا"},"cAlt":["nz","Dominion of New Zealand","Aotearoa New Zealand","زيلاندا الجديدة","نيوزيلاندا","Nueva Zelandia","نيو زيلندا","زلندة الجديدة"]},
+  {"id":"558","a2":"ni","cont":"americas","country":{"en":"Nicaragua","es":"Nicaragua","he":"ניקרגואה","ar":"نيكاراغوا"},"cAlt":["ni","نيكاراجوا","Republic of Nicaragua","República de Nicaragua"]},
+  {"id":"562","a2":"ne","cont":"africa","country":{"en":"Niger","es":"Níger","he":"ניז'ר","ar":"النيجر"},"cAlt":["ne","جمهورية النيجر","عاصمة النيجر","نيجر","Republic Niger","Republic of Niger","Republic of the Niger","The Niger","Niger","República del Níger"]},
+  {"id":"566","a2":"ng","cont":"africa","country":{"en":"Nigeria","es":"Nigeria","he":"ניגריה","ar":"نيجيريا"},"cAlt":["جمهورية نيجيريا الاتحادية","Federal Republic of Nigeria","Naija","República Federal de Nigeria","הרפובליקה הפדרלית של ניגריה"]},
+  {"id":"408","a2":"kp","cont":"asia","country":{"en":"North Korea","es":"Corea del Norte","he":"קוריאה הצפונית","ar":"كوريا الشمالية"},"cAlt":["kp","Democratic People's Republic of Korea","جمهورية كوريا الديمقراطية الشعبية","DPRK","N. Korea","Corea Popular","Norcorea","República Popular Democrática de Corea","RPDC","צפון קוריאה","DPR Korea"]},
+  {"id":"807","a2":"mk","cont":"europe","country":{"en":"North Macedonia","es":"Macedonia del Norte","he":"מקדוניה הצפונית","ar":"مقدونيا الشمالية"},"cAlt":["הרפובליקה היוגוסלבית לשעבר של מקדוניה","רפובליקת מקדוניה","Makedonia","جمهورية شمال مقدونيا","جمهورية مقدونيا","جمهورية مقدونيا الشمالية","جمهورية مقدونيا اليوغوسلافية السابقة","شمال مقدونيا","Former Yugoslav Republic of Macedonia","FYR Macedonia","Republic of Macedonia","Republic of North Macedonia","Antigua República Yugoslava de Macedonia","Ex República Yugoslava de Macedonia","República de Macedonia","República de Macedonia del Norte","Macedonia","مقدونيا"]},
+  {"id":"578","a2":"no","cont":"europe","country":{"en":"Norway","es":"Noruega","he":"נורווגיה","ar":"النرويج"},"cAlt":["Reino de Noruega","ממלכת נורבגיה","ממלכת נורווגיה","Kingdom of Norway","נורבגיה","مملكة النرويج"]},
+  {"id":"512","a2":"om","cont":"asia","country":{"en":"Oman","es":"Omán","he":"עומאן","ar":"سلطنة عمان"},"cAlt":["Uman","om","عُمان","omn","Sultanate of Oman","Sultanato de Omán","סולטנות עומאן","עומן"]},
+  {"id":"586","a2":"pk","cont":"asia","country":{"en":"Pakistan","es":"Pakistán","he":"פקיסטן","ar":"باكستان"},"cAlt":["Hồi Quốc","Tây Hồi","pk","Paquistán","جمهورية باكستان الإسلامية","Islamic Republic of Pakistan","Republic of Pakistan","República Islámica del Pakistán","República Islámica del Paquistán"]},
+  {"id":"585","a2":"pw","cont":"oceania","country":{"en":"Palau","es":"Palaos","he":"פלאו","ar":"بالاو"},"cAlt":["Palau","Belau","pw","Pellew","Peeloo","Pelew","Pelew islands","Republic of Belau","Republic of Palau","República de Palaos"]},
+  {"id":"591","a2":"pa","cont":"americas","country":{"en":"Panama","es":"Panamá","he":"פנמה","ar":"بنما"},"cAlt":["pa","باناما","جمهورية بنما","Republic of Panama","República de Panamá"]},
+  {"id":"598","a2":"pg","cont":"oceania","country":{"en":"Papua New Guinea","es":"Papúa Nueva Guinea","he":"פפואה גינאה החדשה","ar":"بابوا غينيا الجديدة"},"cAlt":["بابوا غينيا الجديده","بابوا نيو غينيا","بابوا نيوغينيا","بابوا وغينيا الجديدة","Independent State of Papua New Guinea","Papua Nueva Guinea","פפואה ניו גיני"]},
+  {"id":"600","a2":"py","cont":"americas","country":{"en":"Paraguay","es":"Paraguay","he":"פרגוואי","ar":"باراغواي"},"cAlt":["República del Paraguay","Heart of South America","Republic of Paraguay","פארגוואי","República de Paraguay"]},
+  {"id":"156","a2":"cn","cont":"asia","country":{"en":"People's Republic of China","es":"República Popular China","he":"הרפובליקה העממית של סין","ar":"الصين"},"cAlt":["סין","cn","Red China","Communist China","الصين الشعبية","جمهورية الصين الشعبية","China PR","P.R.C.","PR China","The PRC","China Popular","República Popular de China","the People's Republic of China"]},
+  {"id":"604","a2":"pe","cont":"americas","country":{"en":"Peru","es":"Perú","he":"פרו","ar":"بيرو"},"cAlt":["per","pe","جمهورية بيرو","Republic of Peru","Republica del Peru","República del Perú"]},
+  {"id":"608","a2":"ph","cont":"asia","country":{"en":"Philippines","es":"Filipinas","he":"הפיליפינים","ar":"الفلبين"},"cAlt":["Republic of the Philippines","Philippine Islands","The Philippines","جمهورية الفلبين","República de Filipinas"]},
+  {"id":"616","a2":"pl","cont":"europe","country":{"en":"Poland","es":"Polonia","he":"פולין","ar":"بولندا"},"cAlt":["الجمهورية البولندية","Republic of Poland","República de Polonia","פולניה"]},
+  {"id":"620","a2":"pt","cont":"europe","country":{"en":"Portugal","es":"Portugal","he":"פורטוגל","ar":"البرتغال"},"cAlt":["Portuguese Republic","República de Portugal","الجمهورية البرتغالية"]},
+  {"id":"634","a2":"qa","cont":"asia","country":{"en":"Qatar","es":"Catar","he":"קטר","ar":"قطر"},"cAlt":["Estado de Qatar","qat","catarí","qatarí","qa","קטאר","Qatar","קאטר","إمارة قطر","State of Qatar","Estado de Catar","קאטאר"]},
+  {"id":"178","a2":"cg","cont":"africa","country":{"en":"Republic of the Congo","es":"Congo","he":"הרפובליקה של קונגו","ar":"جمهورية الكونغو"},"cAlt":["Congo (Brazzaville)","Congo Republic","Congo-Brazzaville","Rep. Congo","Republic of Congo","Republique du Congo","République du Congo","Congo Brazzaville","Congo","República del Congo","cg"]},
+  {"id":"642","a2":"ro","cont":"europe","country":{"en":"Romania","es":"Rumania","he":"רומניה","ar":"رومانيا"},"cAlt":["Roumania","رومانية","Rumania","جمهورية رومانيا","Rumanía"]},
+  {"id":"643","a2":"ru","cont":"europe","country":{"en":"Russia","es":"Rusia","he":"רוסיה","ar":"روسيا"},"cAlt":["Russian Federation","الاتحاد الروسي","روسيا الاتحادية","Federación de Rusia","Federación Rusa","הפדרציה הרוסית"]},
+  {"id":"646","a2":"rw","cont":"africa","country":{"en":"Rwanda","es":"Ruanda","he":"רואנדה","ar":"رواندا"},"cAlt":["Republic of Rwanda","The Land of a Thousand Hills","República Ruandesa","Rwanda"]},
+  {"id":"659","a2":"kn","cont":"americas","country":{"en":"Saint Kitts and Nevis","es":"San Cristóbal y Nieves","he":"סנט קיטס ונוויס","ar":"سانت كيتس ونيفيس"},"cAlt":["St Kitts and Nevis","St. Kitts & Nevis","St. Kitts and Nevis","Federación de San Cristóbal y Nieves","Federation of Saint Kitts and Nevis","Kitts & Nevis","Kitts and Nevis","Saint Christopher and Nevis","St Kitts & Nevis"]},
+  {"id":"662","a2":"lc","cont":"americas","country":{"en":"Saint Lucia","es":"Santa Lucía","he":"סנט לוסיה","ar":"سانت لوسيا"},"cAlt":["St Lucia","St. Lucia","lca","Hewanorra","Iyonola","lc"]},
+  {"id":"670","a2":"vc","cont":"americas","country":{"en":"Saint Vincent and the Grenadines","es":"San Vicente y las Granadinas","he":"סנט וינסנט והגרנדינים","ar":"سانت فينسنت والغرينادين"},"cAlt":["St. Vincent","St Vincent","Saint Vincent","vc","سانت فنسينت والجرينادينز","St Vincent and the Grenadines","St. Vincent and the Grenadines","vct"]},
+  {"id":"882","a2":"ws","cont":"oceania","country":{"en":"Samoa","es":"Samoa","he":"סמואה","ar":"ساموا"},"cAlt":["ws","Western Samoa","ساموا الغربية","Independent State of Samoa","Estado Independiente de Samoa"]},
+  {"id":"674","a2":"sm","cont":"europe","country":{"en":"San Marino","es":"San Marino","he":"סן מרינו","ar":"سان مارينو"},"cAlt":["República de San Marino","sm","جمهورية سان مارينو","جمهورية سان مارينو الأكثر صفاء","Most Serene Republic of San Marino","Serenísima República de San Marino"]},
+  {"id":"678","a2":"st","cont":"africa","country":{"en":"São Tomé and Príncipe","es":"Santo Tomé y Príncipe","he":"סאו טומה ופרינסיפה","ar":"ساو تومي وبرينسيب"},"cAlt":["Sao Tome and Principe","جمهورية ساو تومي وبرينسيب الديمقراطية","ساو تومي وبرينسيبي","Sao Tome & Principe","São Tomé og Príncipe","st"]},
+  {"id":"682","a2":"sa","cont":"asia","country":{"en":"Saudi Arabia","es":"Arabia Saudí","he":"ערב הסעודית","ar":"السعودية"},"cAlt":["Arabia Saudita","סעודיה","Kingdom of Saudi Arabia","Saudi","المملكة","الدولة السعودية","الدوله السعوديه","السعوديه","المملكة السعودية","المملكة العربية","المملكة العربيّة السُعودِيَة","الْمَمْلَكَة العَرَبيَّة السُّعُودِيَّة","المملكه","المملكه العربيه السعوديه","بلاد الحرمين الشريفين","سعودية","سعوديه","منبع الرسالة","مهبط الوحي","Reino de Arabia Saudí","Reino de Arabia Saudita"]},
+  {"id":"686","a2":"sn","cont":"africa","country":{"en":"Senegal","es":"Senegal","he":"סנגל","ar":"السنغال"},"cAlt":["السنيغال","السينغال","السينيغال","جمهورية السنغال","سنغال","سنغالي","سينيغال","Republic of Senegal","República de Senegal"]},
+  {"id":"688","a2":"rs","cont":"europe","country":{"en":"Serbia","es":"Serbia","he":"סרביה","ar":"صربيا"},"cAlt":["Servia","Republic of Serbia","República de Serbia","جمهورية صربيا"]},
+  {"id":"690","a2":"sc","cont":"africa","country":{"en":"Seychelles","es":"Seychelles","he":"סיישל","ar":"سيشل"},"cAlt":["جمهورية سيشل","سيشيل","Republic of Seychelles","sc","República de las Seychelles"]},
+  {"id":"694","a2":"sl","cont":"africa","country":{"en":"Sierra Leone","es":"Sierra Leona","he":"סיירה לאון","ar":"سيراليون"},"cAlt":["جمهورية سيراليون","Republic of Sierra Leone","sl","República de Sierra Leona"]},
+  {"id":"702","a2":"sg","cont":"asia","country":{"en":"Singapore","es":"Singapur","he":"סינגפור","ar":"سنغافورة"},"cAlt":["Garden City","sg","Lion City","Singapore City","Republic of Singapore","S'pore","Ciudad de Singapur","República de Singapur"]},
+  {"id":"703","a2":"sk","cont":"europe","country":{"en":"Slovakia","es":"Eslovaquia","he":"סלובקיה","ar":"سلوفاكيا"},"cAlt":["جمهورية سلوفاكيا","Slovak Republic","República Eslovaca"]},
+  {"id":"705","a2":"si","cont":"europe","country":{"en":"Slovenia","es":"Eslovenia","he":"סלובניה","ar":"سلوفينيا"},"cAlt":["si","svn","Slovenija","جمهورية سلوفينيا","Republic of Slovenia","slo","República de Eslovenia"]},
+  {"id":"090","a2":"sb","cont":"oceania","country":{"en":"Solomon Islands","es":"Islas Salomón","he":"איי שלמה","ar":"جزر سليمان"},"cAlt":["the Solomon Islands","sb","Islas Solomón"]},
+  {"id":"706","a2":"so","cont":"africa","country":{"en":"Somalia","es":"Somalia","he":"סומליה","ar":"الصومال"},"cAlt":["Federal Republic of Somalia","República Federal de Somalia","Somalía","جمهورية الصومال","جمهورية الصومال الديموقراطية","صومال"]},
+  {"id":"710","a2":"za","cont":"africa","country":{"en":"South Africa","es":"Sudáfrica","he":"דרום אפריקה","ar":"جنوب إفريقيا"},"cAlt":["جنوب أفريقيا","R.S.A.","Republic of South Africa","zaf","República de Sudáfrica"]},
+  {"id":"410","a2":"kr","cont":"asia","country":{"en":"South Korea","es":"Corea del Sur","he":"קוריאה הדרומית","ar":"كوريا الجنوبية"},"cAlt":["Republic of Korea","Silla","Choson","Korea (South)","Hanguk","Daehan Minguk","الكوريا الجنوبية","جمهورية كوريا","Daehanminguk","Korea Republic","Rep. Korea","S. Korea","República de Corea","Sudcorea","Surcorea","דרום קוריאה","דרום-קוריאה","הרפובליקה של קוריאה","רפובליקת קוריאה"]},
+  {"id":"728","a2":"ss","cont":"africa","country":{"en":"South Sudan","es":"Sudán del Sur","he":"דרום סודאן","ar":"جنوب السودان"},"cAlt":["ss","Southern Sudan","جمهورية جنوب السودان","Republic of South Sudan","República de Sudán del Sur"]},
+  {"id":"724","a2":"es","cont":"europe","country":{"en":"Spain","es":"España","he":"ספרד","ar":"إسبانيا"},"cAlt":["اسبانيا","مملكة إسبانيا","Kingdom of Spain","Reino de España"]},
+  {"id":"144","a2":"lk","cont":"asia","country":{"en":"Sri Lanka","es":"Sri Lanka","he":"סרי לנקה","ar":"سريلانكا"},"cAlt":["Ceylan","ce","Ceilán","Serendib","Taprobane","sri","Srilanka","Lanka, Sri","lk","lke","Esrilanca","Heladiva","جمهورية سريلنكا الاشتراكية الديمقراطية","سري لنكا","سريلنكا"]},
+  {"id":"729","a2":"sd","cont":"africa","country":{"en":"Sudan","es":"Sudán","he":"סודאן","ar":"السودان"},"cAlt":["جمهورية السودان","al-Sudan","as-Sudan","as-Sūdān","North Sudan","Republic of Sudan","Republic of the Sudan","sd","Soudan","the Sudan","República de Sudán"]},
+  {"id":"740","a2":"sr","cont":"americas","country":{"en":"Suriname","es":"Surinam","he":"סורינאם","ar":"سورينام"},"cAlt":["Republic of Surinam","Republic of Suriname","Surrinam","República de Surinam","גיאנה ההולנדית","sr","Surinam","Dutch Guiana","جمهورية سورينام"]},
+  {"id":"752","a2":"se","cont":"europe","country":{"en":"Sweden","es":"Suecia","he":"שוודיה","ar":"السويد"},"cAlt":["Kingdom of Sweden","se","مملكة السويد","Swedish Kingdom","Reino de Suecia","שבדיה"]},
+  {"id":"756","a2":"ch","cont":"europe","country":{"en":"Switzerland","es":"Suiza","he":"שווייץ","ar":"سويسرا"},"cAlt":["Swiss","שוויץ","Confoederatio Helvetica","Swiss Confederation","Confederación Suiza","الاتحاد السويسري","سويسرة","سويسره","Confederación Helvética"]},
+  {"id":"760","a2":"sy","cont":"asia","country":{"en":"Syria","es":"Siria","he":"סוריה","ar":"سوريا"},"cAlt":["الجمهورية العربية السورية","سورية","Sūriyā","Syrian Arab Republic","República Árabe Siria","الجمهوريّة العربيّة السّوريّة"]},
+  {"id":"762","a2":"tj","cont":"asia","country":{"en":"Tajikistan","es":"Tayikistán","he":"טג'יקיסטן","ar":"طاجيكستان"},"cAlt":["Republic of Tajikistan","tj","تاجیکستان","República de Tayikistán","Tajikistán","טאג'יקיסטן","טג'יקיסטאן","תאג'יכיסתאן"]},
+  {"id":"834","a2":"tz","cont":"africa","country":{"en":"Tanzania","es":"Tanzania","he":"טנזניה","ar":"تنزانيا"},"cAlt":["República Unida de Tanzanía","United Republic of Tanzania","Tanzania, United Republic of","tz","جمهورية تنزانيا الاتحادية","tza","República Unida de Tanzania"]},
+  {"id":"764","a2":"th","cont":"asia","country":{"en":"Thailand","es":"Tailandia","he":"תאילנד","ar":"تايلاند"},"cAlt":["th","סיאם","Thai","Kingdom of Siam","مملكة تايلاند","Kingdom of Thailand","Reino de Tailandia","The Kingdom of Siam","The Kingdom of Thailand","Prathet Thai","Ratcha-anachak Thai","تايلند"]},
+  {"id":"044","a2":"bs","cont":"americas","country":{"en":"The Bahamas","es":"Bahamas","he":"איי בהאמה","ar":"جزر البهاما"},"cAlt":["Bahamas","bs","Bahama Islands","باهاماس","الباهاماس","البهاما","Commonwealth of the Bahamas","Commonwealth of The Bahamas","Mancomunidad de las Bahamas","Bahamas, The"]},
+  {"id":"270","a2":"gm","cont":"africa","country":{"en":"The Gambia","es":"Gambia","he":"גמביה","ar":"غامبيا"},"cAlt":["Gambia","جمهورية غامبيا","Islamic Republic of the Gambia","Republic of the Gambia","República de Gambia"]},
+  {"id":"626","a2":"tl","cont":"asia","country":{"en":"Timor-Leste","es":"Timor Oriental","he":"מזרח טימור","ar":"تيمور الشرقية"},"cAlt":["East Timor","República Democrática de Timor Oriental","Democratic Republic of Timor-Leste"]},
+  {"id":"768","a2":"tg","cont":"africa","country":{"en":"Togo","es":"Togo","he":"טוגו","ar":"توغو"},"cAlt":["tg","جمهورية توغو","Togolese Republic","República Togolesa"]},
+  {"id":"776","a2":"to","cont":"oceania","country":{"en":"Tonga","es":"Tonga","he":"טונגה","ar":"تونغا"},"cAlt":["to","Reino de Tonga","Kingdom of Tonga","Tonga Islands","تونجا","Friendly Islands"]},
+  {"id":"780","a2":"tt","cont":"americas","country":{"en":"Trinidad and Tobago","es":"Trinidad y Tobago","he":"טרינידד וטובגו","ar":"ترينيداد وتوباغو"},"cAlt":["Republic of Trinidad and Tobago","tt","Trinidad & Tobago","República de Trinidad y Tobago","Trinidad y Tabago"]},
+  {"id":"788","a2":"tn","cont":"africa","country":{"en":"Tunisia","es":"Túnez","he":"תוניסיה","ar":"تونس"},"cAlt":["tn","Tunicia","الجمهورية التونسية","تُوْنُس","تُوْنِس","تونس الخضراء","Republic of Tunisia","Tunisian Republic","República Tunecina","הרפובליקה התוניסאית","טוניסיה"]},
+  {"id":"792","a2":"tr","cont":"asia","country":{"en":"Turkey","es":"Turquía","he":"טורקיה","ar":"تركيا"},"cAlt":["תורכיה","جمهورية تركيا","Republic of Turkey","Republic of Türkiye","República de Turquía","República Turca","הרפובליקה הטורקית","הרפובליקה התורכית","טורכיה","טורקייה","תורקיה"]},
+  {"id":"795","a2":"tm","cont":"asia","country":{"en":"Turkmenistan","es":"Turkmenistán","he":"טורקמניסטן","ar":"تركمانستان"},"cAlt":["tm","Turkmenia","تركمانيا","Turcmenistán","Türkmenistán","טורקמניה","טורקמניסטאן","תורכמניסטן"]},
+  {"id":"798","a2":"tv","cont":"oceania","country":{"en":"Tuvalu","es":"Tuvalu","he":"טובאלו","ar":"توفالو"},"cAlt":["tv","Ellice Islands","Islas Ellice"]},
+  {"id":"800","a2":"ug","cont":"africa","country":{"en":"Uganda","es":"Uganda","he":"אוגנדה","ar":"أوغندا"},"cAlt":["جمهورية أوغندا","Ouganda","Pearl of Africa","Republic of Uganda","The Republic of Uganda","ug","Ugandah","República de Uganda"]},
+  {"id":"804","a2":"ua","cont":"europe","country":{"en":"Ukraine","es":"Ucrania","he":"אוקראינה","ar":"أوكرانيا"},"cAlt":["Ukrainia","Ukr.","Ukraïna","Ucraina"]},
+  {"id":"784","a2":"ae","cont":"asia","country":{"en":"United Arab Emirates","es":"Emiratos Árabes Unidos","he":"איחוד האמירויות הערביות","ar":"الإمارات العربية المتحدة"},"cAlt":["Emirates","ae","the United Arab Emirates","الإمارات","الامارات","دولة الإمارات العربية المتحدة","the Emirates","the U.A.E.","the UAE","U.A.E.","איחוד האמירויות","איחוד נסיכויות המפרץ","ברית האמירויות הערביות","האמירויות הערביות המאוחדות","מאע\"מ","מאע\"ם","מדינת האמירויות הערביות המאוחדות","UAE","האמירויות"]},
+  {"id":"826","a2":"gb","cont":"europe","country":{"en":"United Kingdom","es":"Reino Unido","he":"הממלכה המאוחדת","ar":"المملكة المتحدة"},"cAlt":["Great Britain","בריטניה","بريطانيا العظمى","G B","Great Britain and Northern Ireland","U K","the UK","the United Kingdom","El Reino Unido","UK","Britain","بريطانيا"]},
+  {"id":"840","a2":"us","cont":"americas","country":{"en":"United States","es":"Estados Unidos","he":"ארצות הברית","ar":"الولايات المتحدة"},"cAlt":["the States","the U.S.","the U.S. of A","the U.S. of America","the U.S.A.","the United States of America","the US","the US of A","the US of America","U. S.","U. S. A.","U.S. of America","US of A","US of America","EE.UU.","EE.UU. de América","EEUU","los Estados","Los Estados Unidos","Los Estados Unidos de América","ארצות הברית של אמריקה","ארצות-הברית","the United States","United States of America","the USA","אמריקה","ארה\"ב","Murica","Estados Unidos de América","Merica","الولايات المتحدة الأمريكية","أمريكا","و م","و م أ","و.م","و.م.أ","Unión Americana","'Murica","USA","US","America","ארה״ב","ארצות הברית","EE. UU."]},
+  {"id":"858","a2":"uy","cont":"americas","country":{"en":"Uruguay","es":"Uruguay","he":"אורוגוואי","ar":"الأوروغواي"},"cAlt":["uy","أوروغواي","الجمهورية الشرقية للأوروغواي","جمهورية الأوروغواي الشرقية","Eastern Republic of Uruguay","Oriental Republic of Uruguay","República Oriental de Uruguay"]},
+  {"id":"860","a2":"uz","cont":"asia","country":{"en":"Uzbekistan","es":"Uzbekistán","he":"אוזבקיסטן","ar":"أوزبكستان"},"cAlt":["جمهورية أوزبكستان","Republic of Uzbekistan","República de Uzbekistán","אוזבכיסתאן"]},
+  {"id":"548","a2":"vu","cont":"oceania","country":{"en":"Vanuatu","es":"Vanuatu","he":"ונואטו","ar":"فانواتو"},"cAlt":["van","vu","Republic of Vanuatu","vut","República de Vanuatu"]},
+  {"id":"862","a2":"ve","cont":"americas","country":{"en":"Venezuela","es":"Venezuela","he":"ונצואלה","ar":"فنزويلا"},"cAlt":["República de Venezuela","Republic of Venezuela","Estados Unidos de Venezuela","Bolivarian Republic of Venezuela","BR Venezuela","RB Venezuela","República Bolivariana de Venezuela"]},
+  {"id":"704","a2":"vn","cont":"asia","country":{"en":"Vietnam","es":"Vietnam","he":"וייטנאם","ar":"فيتنام"},"cAlt":["جمهورية فيتنام الاشتراكية","Viet Nam","Socialist Republic of Viet Nam","Socialist Republic of Vietnam","Việt Nam","República Socialista de Vietnam"]},
+  {"id":"887","a2":"ye","cont":"asia","country":{"en":"Yemen","es":"Yemen","he":"תימן","ar":"اليمن"},"cAlt":["Rep. Yemen","Republic of Yemen","República de Yemen","ye","الجمهورية اليمنية","دولة اليمن"]},
+  {"id":"894","a2":"zm","cont":"africa","country":{"en":"Zambia","es":"Zambia","he":"זמביה","ar":"زامبيا"},"cAlt":["Zed","جمهورية زامبيا","Republic of Zambia","República de Zambia"]},
+  {"id":"716","a2":"zw","cont":"africa","country":{"en":"Zimbabwe","es":"Zimbabue","he":"זימבבואה","ar":"زيمبابوي"},"cAlt":["جمهورية زيمبابوي","Republic of Zimbabwe","República de Zimbabue","Zimbagüe","Rhodesia","Southern Rhodesia","Zimbabwe Rhodesia"]},
+];
+
+const STRINGS = {
+  "back": {"en":"Games","es":"Juegos","he":"משחקים","ar":"الألعاب"},
+  "title": {"en":"World Flags","es":"Banderas del mundo","he":"דגלי העולם","ar":"أعلام العالم"},
+  "tagline": {"en":"The flags of all 193 UN member states.","es":"Las banderas de los 193 estados miembros de la ONU.","he":"הדגלים של כל 193 המדינות החברות באו״ם.","ar":"أعلام الدول الأعضاء في الأمم المتحدة الـ193."},
+  "correct": {"en":"Correct","es":"Bien","he":"נכון","ar":"صحيح"},
+  "helped": {"en":"Helped","es":"Con ayuda","he":"בעזרה","ar":"بمساعدة"},
+  "missed": {"en":"Missed","es":"Fallos","he":"פספוס","ar":"خطأ"},
+  "left": {"en":"Left","es":"Quedan","he":"נותרו","ar":"متبقي"},
+  "modeName": {"en":"Name the flag","es":"Nombra la bandera","he":"זהו את הדגל","ar":"سمِّ العلم"},
+  "modeFind": {"en":"Find the flag","es":"Encuentra la bandera","he":"מצאו את הדגל","ar":"جد العلم"},
+  "all": {"en":"All","es":"Todos","he":"הכל","ar":"الكل"},
+  "europe": {"en":"Europe","es":"Europa","he":"אירופה","ar":"أوروبا"},
+  "asia": {"en":"Asia","es":"Asia","he":"אסיה","ar":"آسيا"},
+  "africa": {"en":"Africa","es":"África","he":"אפריקה","ar":"أفريقيا"},
+  "americas": {"en":"Americas","es":"América","he":"אמריקה","ar":"الأمريكتان"},
+  "oceania": {"en":"Oceania","es":"Oceanía","he":"אוקיאניה","ar":"أوقيانوسيا"},
+  "promptName": {"en":"Which country has this flag?","es":"¿De qué país es esta bandera?","he":"של איזו מדינה הדגל הזה?","ar":"علم أي دولة هذا؟"},
+  "promptFind": {"en":"Tap the right flag","es":"Toca la bandera correcta","he":"הקישו על הדגל הנכון","ar":"اضغط على العلم الصحيح"},
+  "askFind": {"en":"Find the flag of","es":"Encuentra la bandera de","he":"מצאו את הדגל של","ar":"جد علم"},
+  "flagAlt": {"en":"Flag","es":"Bandera","he":"דגל","ar":"علم"},
+  "placeholder": {"en":"Country…","es":"País…","he":"שם המדינה…","ar":"اسم الدولة…"},
+  "check": {"en":"Check","es":"Comprobar","he":"בדיקה","ar":"تحقق"},
+  "hint": {"en":"Hint","es":"Pista","he":"רמז","ar":"تلميح"},
+  "reveal": {"en":"Show answer","es":"Ver respuesta","he":"הצג תשובה","ar":"أظهر الإجابة"},
+  "wrong": {"en":"Not quite — try again","es":"No exactamente — inténtalo otra vez","he":"לא בדיוק — נסו שוב","ar":"ليس تماماً — حاول مرة أخرى"},
+  "lookalike": {"en":"Almost — that flag is nearly identical. Look again!","es":"Casi — esa bandera es casi idéntica. ¡Mira otra vez!","he":"כמעט — הדגל ההוא כמעט זהה. הסתכלו שוב!","ar":"تقريباً — ذلك العلم شبه مطابق. انظر مرة أخرى!"},
+  "wrongFlag": {"en":"No — that is the flag of","es":"No — esa es la bandera de","he":"לא — זה הדגל של","ar":"لا — هذا علم"},
+  "itWas": {"en":"It was","es":"Era","he":"התשובה","ar":"الإجابة"},
+  "done": {"en":"Round complete!","es":"¡Ronda completada!","he":"הסבב הושלם!","ar":"انتهت الجولة!"},
+  "best": {"en":"Best","es":"Récord","he":"שיא","ar":"أفضل نتيجة"},
+  "newRound": {"en":"New round","es":"Nueva ronda","he":"סבב חדש","ar":"جولة جديدة"},
+  "resetBest": {"en":"Reset best","es":"Borrar récord","he":"איפוס שיא","ar":"مسح أفضل نتيجة"},
+  "anyLang": {"en":"Answers in English, Spanish, Hebrew or Arabic are all accepted","es":"Se aceptan respuestas en español, inglés, hebreo o árabe","he":"אפשר לענות בעברית, באנגלית, בספרדית או בערבית","ar":"تُقبل الإجابة بالعربية أو الإنجليزية أو الإسبانية أو العبرية"},
+};
+
+const SAVE_KEY = 'worldflags-save';
+const LANGS = ['en', 'he', 'es', 'ar'];
+const CONTINENTS = ['all', 'europe', 'asia', 'africa', 'americas', 'oceania'];
+const ROUND = 20;
+
+// Flags that are practically the same picture; never offered side by side, and a mix-up gets a gentler message.
+const LOOKALIKES = [['td', 'ro'], ['id', 'mc'], ['ie', 'ci'], ['nl', 'lu']];
+const lookalike = (a, b) => LOOKALIKES.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+const STOP = new Set(['the', 'of', 'de', 'del', 'la', 'el']);
+
+function norm(s) {
+  return s.normalize('NFD')
+    .replace(/[̀-֑ͯ-ׇً-ٰٟـ]/g, '')
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .map(w => (w.length > 3 && w.startsWith('ال')) ? w.slice(2) : w)
+    .filter(w => w && !STOP.has(w))
+    .join(' ');
+}
+
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+const namesFor = it => [...LANGS.map(l => it.country[l]), ...it.cAlt];
+
+// Every exact name, so an answer that is exactly another country is never accepted as a near-miss (Mali vs Malta).
+const EXACT = new Map();
+for (const it of ITEMS)
+  for (const n of namesFor(it).map(norm).filter(Boolean)) {
+    if (!EXACT.has(n)) EXACT.set(n, new Set());
+    EXACT.get(n).add(it.id);
+  }
+
+// Returns the id the answer names exactly, or the target's id for a close-enough spelling, or null.
+function resolve(it, input) {
+  const g = norm(input);
+  if (!g) return null;
+  const owners = EXACT.get(g);
+  if (owners) return owners.has(it.id) ? it.id : [...owners][0];
+  const close = namesFor(it).map(norm).filter(Boolean).some(n => editDistance(n, g) <= (n.length >= 10 ? 2 : n.length >= 5 ? 1 : 0));
+  return close ? it.id : null;
+}
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const FW_COLORS = ['#fcd34d', '#fbbf24', '#b45309', '#f87171', '#60a5fa', '#e6edf3'];
+function launchFireworks() {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const angle = Math.PI * 2 * i / 65;
+      const spd   = 2 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 2,
+        alpha: 1, color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+
+  const end = Date.now() + 3000;
+  let lastBurst = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (now - lastBurst > 420 && Date.now() < end - 500) {
+      burst(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.1 + Math.random() * 0.4));
+      lastBurst = now;
+    }
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    particles.splice(0, particles.length, ...particles.filter(p => p.alpha > 0));
+    if (Date.now() < end || particles.length > 0) requestAnimationFrame(frame);
+    else document.body.removeChild(canvas);
+  }
+  burst(canvas.width * 0.5, canvas.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+createApp({
+  setup() {
+    const lang       = ref('en');
+    const mode       = ref('name');
+    const cont       = ref('all');
+    const order      = ref([]);
+    const idx        = ref(0);
+    const results    = ref({});
+    const best       = ref({});
+    const guess      = ref('');
+    const hints      = ref(0);
+    const tries      = ref(0);
+    const locked     = ref(false);
+    const shake      = ref(false);
+    const feedback   = ref(null);
+    const choices    = ref([]);
+    const wrongPicks = ref([]);
+    const inputEl    = ref(null);
+
+    const byId = Object.fromEntries(ITEMS.map(it => [it.id, it]));
+    const isRTL = computed(() => lang.value === 'he' || lang.value === 'ar');
+    const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
+    const nameOf = id => byId[id].country[lang.value];
+    const flagUrl = id => FLAG_BASE + byId[id].a2 + '.svg';
+    const finished = computed(() => order.value.length > 0 && idx.value >= order.value.length);
+    const target = computed(() => finished.value ? null : order.value[idx.value]);
+    const bestKey = computed(() => mode.value + ':' + cont.value);
+    const pool = computed(() => ITEMS.filter(it => cont.value === 'all' || it.cont === cont.value).map(it => it.id));
+
+    const counts = computed(() => {
+      const c = { ok: 0, help: 0, miss: 0 };
+      for (const v of Object.values(results.value)) c[v]++;
+      return c;
+    });
+
+    function makeChoices() {
+      const t = target.value;
+      if (!t) { choices.value = []; return; }
+      const ok = id => id !== t && !lookalike(byId[id].a2, byId[t].a2);
+      const near = shuffle(ITEMS.filter(it => it.cont === byId[t].cont && ok(it.id)).map(it => it.id));
+      const far = shuffle(ITEMS.filter(it => it.cont !== byId[t].cont && ok(it.id)).map(it => it.id));
+      choices.value = shuffle([t, ...[...near, ...far].slice(0, 3)]);
+      wrongPicks.value = [];
+    }
+
+    function preloadNext() {
+      const next = order.value[idx.value + 1];
+      if (next) new Image().src = flagUrl(next);
+    }
+
+    function save() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        mode: mode.value, cont: cont.value, order: order.value, idx: idx.value, results: results.value, best: best.value,
+      }));
+    }
+
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!s) return false;
+        if (s.mode === 'name' || s.mode === 'find') mode.value = s.mode;
+        if (CONTINENTS.includes(s.cont)) cont.value = s.cont;
+        best.value = s.best || {};
+        if (Array.isArray(s.order) && s.order.length && s.order.every(id => byId[id])) {
+          order.value = s.order;
+          idx.value = Math.min(s.idx || 0, s.order.length);
+          results.value = s.results || {};
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function focusInput() {
+      nextTick(() => { if (inputEl.value && matchMedia('(hover: hover)').matches) inputEl.value.focus(); });
+    }
+
+    function nextQuestion() {
+      guess.value = ''; hints.value = 0; tries.value = 0;
+      feedback.value = null; locked.value = false;
+      makeChoices();
+      preloadNext();
+      save();
+      focusInput();
+    }
+
+    function advance(delay) {
+      locked.value = true;
+      save();
+      setTimeout(() => {
+        idx.value++;
+        if (finished.value) {
+          if (counts.value.ok > (best.value[bestKey.value] || 0)) best.value = { ...best.value, [bestKey.value]: counts.value.ok };
+          if (counts.value.ok === order.value.length) launchFireworks();
+        }
+        nextQuestion();
+      }, delay);
+    }
+
+    function succeed() {
+      const id = target.value;
+      results.value = { ...results.value, [id]: tries.value === 0 && hints.value === 0 ? 'ok' : 'help' };
+      feedback.value = { kind: 'ok', text: () => '✓ ' + nameOf(id) };
+      advance(1300);
+    }
+
+    function fail(text) {
+      tries.value++;
+      feedback.value = { kind: 'bad', text };
+      shake.value = false;
+      nextTick(() => { shake.value = true; setTimeout(() => { shake.value = false; }, 400); });
+    }
+
+    function submit() {
+      if (locked.value || !guess.value.trim()) return;
+      const t = target.value;
+      const got = resolve(byId[t], guess.value);
+      if (got === t) return succeed();
+      if (got && lookalike(byId[got].a2, byId[t].a2)) return fail(() => T('lookalike'));
+      fail(() => T('wrong'));
+    }
+
+    function choose(id) {
+      if (locked.value) return;
+      if (id === target.value) return succeed();
+      wrongPicks.value = [...wrongPicks.value, id];
+      fail(() => T('wrongFlag') + ' ' + nameOf(id));
+    }
+
+    function hint() {
+      if (locked.value) return;
+      const name = nameOf(target.value);
+      hints.value = Math.min(hints.value + 1, name.length);
+      guess.value = name.slice(0, hints.value);
+      feedback.value = null;
+      focusInput();
+    }
+
+    function reveal() {
+      if (locked.value) return;
+      const id = target.value;
+      results.value = { ...results.value, [id]: 'miss' };
+      if (mode.value === 'name') guess.value = nameOf(id);
+      feedback.value = { kind: 'bad', text: () => T('itWas') + ': ' + nameOf(id) };
+      advance(2400);
+    }
+
+    function newRound() {
+      order.value = shuffle(pool.value).slice(0, ROUND);
+      idx.value = 0; results.value = {};
+      if (order.value[0]) new Image().src = flagUrl(order.value[0]);
+      nextQuestion();
+    }
+
+    function setMode(m) { if (mode.value === m || locked.value) return; mode.value = m; newRound(); }
+    function setCont(c) { if (cont.value === c || locked.value) return; cont.value = c; newRound(); }
+    function resetBest() { best.value = {}; save(); }
+
+    function setLang(l) {
+      lang.value = l;
+      document.documentElement.setAttribute('lang', l);
+      document.documentElement.setAttribute('dir', l === 'he' || l === 'ar' ? 'rtl' : 'ltr');
+      document.title = T('title');
+      if (!locked.value && hints.value) { hints.value = 0; guess.value = ''; }
+    }
+
+    onMounted(() => {
+      if (load()) nextQuestion(); else newRound();
+      const urlLang = new URLSearchParams(location.search).get('lang');
+      setLang(LANGS.includes(urlLang) ? urlLang : 'en');
+    });
+
+    return {
+      CONTINENTS, lang, isRTL, T, nameOf, flagUrl, mode, cont, order, idx, results, best, bestKey, guess, locked, shake,
+      feedback, choices, wrongPicks, inputEl, finished, target, counts,
+      submit, choose, hint, reveal, newRound, setMode, setCont, resetBest, setLang,
+    };
+  },
+}).mount('#app');
+</script>
+</body>
+</html>

@@ -70,6 +70,7 @@ Private educational games live in the `Education` category (`hidden: true` in `C
 | World Mountains | `worldpeaks-save` |
 | World Rivers    | `worldrivers-save` |
 | World Capitals  | `worldcapitals-save` |
+| World Flags     | `worldflags-save` |
 | Sea Signals     | `seasignals-save` |
 
 New games: use `<gamename>-save`.
