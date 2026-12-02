@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sea Signals</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 20px 16px 48px; }
+#app { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.top-bar { max-width: 600px; }
+
+h1 {
+  font-size: 2rem; font-weight: 900; letter-spacing: .06em; text-align: center;
+  background: linear-gradient(135deg, #60a5fa, #f87171);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 2px;
+}
+.tagline { color: #6e7681; font-size: .82rem; margin-bottom: 16px; text-align: center; max-width: 480px; }
+
+.score-bar { display: flex; gap: 10px; margin-bottom: 14px; }
+.score-item {
+  background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+  padding: 6px 14px; min-width: 70px; text-align: center;
+}
+.score-label { font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: #6e7681; }
+.score-val { font-size: 1.2rem; font-weight: 800; }
+.score-ok   .score-val { color: #60a5fa; }
+.score-help .score-val { color: #fb923c; }
+.score-miss .score-val { color: #f87171; }
+.score-left .score-val { color: #8b949e; }
+
+.mode-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+.mode-bar.last { margin-bottom: 14px; }
+.mode-btn {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  border-radius: 8px; padding: 5px 12px; font-size: .78rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.mode-btn.active { background: #0f1e33; border-color: #60a5fa; color: #60a5fa; }
+.mode-btn:hover:not(.active) { color: #c9d1d9; border-color: #6e7681; }
+
+.stage {
+  --w: min(480px, calc(100vw - 32px));
+  width: var(--w); min-height: calc(var(--w) * .55);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  background: #161b22; border: 1px solid #21262d; border-radius: 14px;
+  padding: 14px; margin-bottom: 12px;
+}
+.pic { width: 100%; animation: pop .3s ease-out; }
+.pic svg { display: block; width: 100%; height: auto; border-radius: 8px; }
+.pic.flag svg { width: 72%; margin: 0 auto; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); border-radius: 2px; }
+.pic.buoy svg { width: 62%; margin: 0 auto; }
+@keyframes pop { from { transform: scale(.95); opacity: 0; } }
+.aspect { font-size: .78rem; color: #8b949e; font-weight: 600; }
+.ask { font-size: 1.35rem; font-weight: 800; color: #e6edf3; text-align: center; animation: pop .3s ease-out; }
+.ask small { display: block; font-size: .72rem; font-weight: 600; color: #6e7681; margin-bottom: 6px; }
+
+.blink { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.status {
+  height: 2.2rem; display: flex; align-items: center; justify-content: center;
+  font-size: .95rem; font-weight: 600; color: #8b949e; text-align: center;
+}
+.status.ok  { color: #60a5fa; }
+.status.bad { color: #f87171; }
+
+.choices { display: grid; gap: 8px; width: min(480px, calc(100vw - 32px)); margin-bottom: 12px; }
+.choices.pics { grid-template-columns: 1fr 1fr; }
+.choice {
+  background: #161b22; border: 2px solid #30363d; border-radius: 10px; padding: 10px 12px;
+  color: #c9d1d9; font-family: inherit; font-size: .9rem; font-weight: 600; text-align: start;
+  cursor: pointer; transition: border-color .15s, opacity .2s;
+}
+.choices.pics .choice { padding: 8px; display: flex; align-items: center; justify-content: center; }
+.choice .pic { animation: none; }
+.choice:hover:not(:disabled) { border-color: #6e7681; }
+.choice:disabled { cursor: default; }
+.choice.wrong { border-color: #f87171; opacity: .45; }
+.choice.right { border-color: #60a5fa; }
+
+.explain {
+  width: min(480px, calc(100vw - 32px)); min-height: 3.6rem; margin-bottom: 10px;
+  font-size: .82rem; line-height: 1.45; color: #8b949e; text-align: center;
+}
+.explain b { color: #e6edf3; }
+
+.btn-ghost {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  padding: 7px 14px; border-radius: 8px; font-size: .8rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.btn-ghost:hover:not(:disabled) { color: #c9d1d9; border-color: #6e7681; }
+.btn-ghost:disabled { opacity: .4; cursor: default; }
+.btn-ghost.on { color: #60a5fa; border-color: #60a5fa; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
+
+.summary {
+  background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+  padding: 18px 16px; width: min(600px, calc(100vw - 32px)); margin-bottom: 14px; text-align: center;
+}
+.summary-title { font-size: 1.3rem; font-weight: 800; color: #e6edf3; margin-bottom: 4px; }
+.summary-sub { color: #8b949e; font-size: .85rem; margin-bottom: 14px; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.review-item { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.review-name { font-size: .72rem; line-height: 1.25; }
+.review-item.ok   .review-name { color: #60a5fa; }
+.review-item.help .review-name { color: #fb923c; }
+.review-item.miss .review-name { color: #f87171; }
+
+.learn-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px;
+  width: min(720px, calc(100vw - 32px)); margin-bottom: 16px;
+}
+.learn-card {
+  background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.learn-card .pic.flag svg { width: 60%; }
+.learn-card .pic.buoy svg { width: 45%; }
+.learn-title { font-size: .88rem; font-weight: 700; color: #e6edf3; }
+.learn-desc { font-size: .76rem; line-height: 1.4; color: #8b949e; }
+.learn-card.wide { grid-column: 1 / -1; }
+.aspects { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.aspects figcaption { font-size: .7rem; color: #6e7681; text-align: center; margin-top: 2px; }
+
+.footer-row { display: flex; gap: 8px; }
+.note { margin-top: 14px; font-size: .68rem; color: #484f58; text-align: center; max-width: 480px; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ T('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
+    </div>
+  </div>
+
+  <h1>{{ T('title') }}</h1>
+  <p class="tagline">{{ T('tagline') }}</p>
+
+  <div v-if="mode !== 'learn'" class="score-bar">
+    <div class="score-item score-ok"><div class="score-label">{{ T('correct') }}</div><div class="score-val">{{ counts.ok }}</div></div>
+    <div class="score-item score-help"><div class="score-label">{{ T('helped') }}</div><div class="score-val">{{ counts.help }}</div></div>
+    <div class="score-item score-miss"><div class="score-label">{{ T('missed') }}</div><div class="score-val">{{ counts.miss }}</div></div>
+    <div class="score-item score-left"><div class="score-label">{{ T('left') }}</div><div class="score-val">{{ order.length - idx }}</div></div>
+  </div>
+
+  <div class="mode-bar">
+    <button v-for="t in TOPICS" :key="t" class="mode-btn" :class="{active: topic === t}" @click="setTopic(t)">{{ T(t) }}</button>
+  </div>
+  <div class="mode-bar last">
+    <button v-for="m in MODES" :key="m" class="mode-btn" :class="{active: mode === m}" @click="setMode(m)">{{ T(m) }}</button>
+  </div>
+
+  <template v-if="mode === 'learn'">
+    <div class="action-row">
+      <button v-if="hasLights" class="btn-ghost" :class="{on: hull}" @click="toggleHull">🚢 {{ T('hull') }}</button>
+    </div>
+    <div class="learn-grid">
+      <div v-for="it in learnItems" :key="it.id" class="learn-card" :class="{wide: it.t === 'lights'}">
+        <div v-if="it.t === 'lights'" class="aspects">
+          <figure v-for="a in ASPECTS" :key="a">
+            <div class="pic" v-html="pic(it.id, a)"></div>
+            <figcaption>{{ T('c_' + a) }}</figcaption>
+          </figure>
+        </div>
+        <div v-else class="pic" :class="it.t === 'flags' ? 'flag' : it.t === 'buoys' ? 'buoy' : ''" v-html="pic(it.id)"></div>
+        <div class="learn-title">{{ titleOf(it.id) }}</div>
+        <div class="learn-desc">{{ descOf(it.id) }}</div>
+      </div>
+    </div>
+  </template>
+
+  <template v-else-if="!finished">
+    <div class="stage">
+      <template v-if="mode === 'meaning'">
+        <div :key="target + aspect" class="pic" :class="picClass(target)" v-html="pic(target, aspect)"></div>
+        <div v-if="aspect" class="aspect">{{ T('a_' + aspect) }}</div>
+      </template>
+      <div v-else :key="target" class="ask">
+        <small>{{ T('askFind') }}<template v-if="aspect"> · {{ T('a_' + aspect) }}</template></small>
+        {{ nameOf(target) }}
+      </div>
+    </div>
+
+    <div class="status" :class="feedback && feedback.kind">{{ feedback ? feedback.text() : (mode === 'meaning' ? T('promptMeaning') : T('promptFind')) }}</div>
+
+    <div v-if="mode === 'meaning'" class="choices">
+      <button
+        v-for="id in choices" :key="id" class="choice" dir="auto"
+        :class="{ wrong: wrongPicks.includes(id), right: locked && id === target }"
+        :disabled="locked || wrongPicks.includes(id)" @click="choose(id)"
+      >{{ nameOf(id) }}</button>
+    </div>
+    <div v-else class="choices pics">
+      <button
+        v-for="id in choices" :key="id" class="choice"
+        :class="{ wrong: wrongPicks.includes(id), right: locked && id === target }"
+        :disabled="locked || wrongPicks.includes(id)" @click="choose(id)"
+      ><div class="pic" :class="picClass(id)" v-html="pic(id, aspect)"></div></button>
+    </div>
+
+    <div class="explain">
+      <template v-if="locked"><b>{{ titleOf(target) }}</b><br>{{ descOf(target) }}</template>
+    </div>
+
+    <div class="action-row">
+      <button v-if="aspect" class="btn-ghost" :class="{on: hull}" @click="toggleHull" :disabled="locked">🚢 {{ T('hull') }}</button>
+      <button class="btn-ghost" @click="reveal" :disabled="locked">{{ T('reveal') }}</button>
+    </div>
+  </template>
+
+  <div v-else class="summary">
+    <div class="summary-title">{{ counts.ok }} / {{ order.length }}</div>
+    <div class="summary-sub">{{ T('best') }}: {{ best[bestKey] || 0 }} / {{ order.length }} · {{ T('done') }}</div>
+    <div class="review-grid">
+      <div v-for="id in order" :key="id" class="review-item" :class="results[id]">
+        <div class="pic" :class="picClass(id)" v-html="pic(id, 'port')"></div>
+        <span class="review-name">{{ nameOf(id) }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="mode !== 'learn'" class="footer-row">
+    <button class="btn-ghost" @click="newRound">{{ T('newRound') }}</button>
+    <button class="btn-ghost" @click="resetBest">{{ T('resetBest') }}</button>
+  </div>
+
+  <p class="note">{{ T('note') }}</p>
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted } = Vue;
+
+const SAVE_KEY = 'seasignals-save';
+const LANGS = ['en', 'he', 'es'];
+const TOPICS = ['flags', 'lights', 'shapes', 'buoys', 'mix'];
+const MODES = ['meaning', 'find', 'learn'];
+const ASPECTS = ['bow', 'port', 'stbd', 'stern'];
+const ROUND = 10;
+
+const STRINGS = {
+  back:      { en: 'All Games', he: 'כל המשחקים', es: 'Todos los juegos' },
+  title:     { en: 'SEA SIGNALS', he: 'אותות בים', es: 'SEÑALES MARÍTIMAS' },
+  tagline:   { en: 'Signal flags, navigation lights, day shapes and buoys: the language of the sea (COLREGs & IALA).',
+               he: 'דגלי איתות, אורות ניווט, צורות יום ומצופים: השפה של הים (תקנות למניעת התנגשויות בים ו-IALA).',
+               es: 'Banderas de señales, luces de navegación, marcas diurnas y boyas: el lenguaje del mar (RIPA e IALA).' },
+  correct:   { en: 'Correct', he: 'נכון', es: 'Bien' },
+  helped:    { en: '2nd try', he: 'ניסיון 2', es: '2º intento' },
+  missed:    { en: 'Missed', he: 'פספוס', es: 'Fallos' },
+  left:      { en: 'Left', he: 'נותרו', es: 'Quedan' },
+  flags:     { en: '🚩 Flags', he: '🚩 דגלים', es: '🚩 Banderas' },
+  lights:    { en: '💡 Lights', he: '💡 אורות', es: '💡 Luces' },
+  shapes:    { en: '⚫ Day shapes', he: '⚫ צורות יום', es: '⚫ Marcas diurnas' },
+  buoys:     { en: '🛟 Buoys', he: '🛟 מצופים', es: '🛟 Boyas' },
+  mix:       { en: '🎲 Mix', he: '🎲 הכול', es: '🎲 Mezcla' },
+  meaning:   { en: 'What does it mean?', he: 'מה המשמעות?', es: '¿Qué significa?' },
+  find:      { en: 'Find the signal', he: 'מצאו את האות', es: 'Busca la señal' },
+  learn:     { en: '📖 Learn', he: '📖 לימוד', es: '📖 Aprender' },
+  promptMeaning: { en: 'What does this signal mean?', he: 'מה פירוש האות?', es: '¿Qué significa esta señal?' },
+  promptFind:    { en: 'Pick the matching signal', he: 'בחרו את האות המתאים', es: 'Elige la señal correcta' },
+  askFind:   { en: 'Which signal means…', he: 'איזה אות פירושו…', es: '¿Qué señal significa…' },
+  a_bow:     { en: 'Seen from ahead', he: 'נראה מלפנים', es: 'Vista de proa' },
+  a_port:    { en: 'Seen from its port (left) side', he: 'נראה מצד שמאל שלו', es: 'Vista por su babor' },
+  a_stbd:    { en: 'Seen from its starboard (right) side', he: 'נראה מצד ימין שלו', es: 'Vista por su estribor' },
+  a_stern:   { en: 'Seen from astern', he: 'נראה מאחור', es: 'Vista de popa' },
+  c_bow:     { en: 'Ahead', he: 'מלפנים', es: 'Proa' },
+  c_port:    { en: 'Port side', he: 'צד שמאל', es: 'Babor' },
+  c_stbd:    { en: 'Starboard side', he: 'צד ימין', es: 'Estribor' },
+  c_stern:   { en: 'Astern', he: 'מאחור', es: 'Popa' },
+  hull:      { en: 'Show hull', he: 'הצג גוף', es: 'Mostrar casco' },
+  reveal:    { en: 'Show answer', he: 'הצג תשובה', es: 'Ver respuesta' },
+  itWas:     { en: 'It was', he: 'התשובה', es: 'Era' },
+  wrong:     { en: 'Not quite — try again', he: 'לא בדיוק — נסו שוב', es: 'No exactamente, inténtalo otra vez' },
+  newRound:  { en: 'New round', he: 'סבב חדש', es: 'Nueva ronda' },
+  resetBest: { en: 'Reset best', he: 'אפס שיא', es: 'Borrar récord' },
+  best:      { en: 'Best', he: 'שיא', es: 'Récord' },
+  done:      { en: 'Round complete', he: 'הסבב הסתיים', es: 'Ronda terminada' },
+  flagWord:  { en: 'Flag', he: 'דגל', es: 'Bandera' },
+  note:      { en: 'Buoys follow IALA Region A (Europe, Israel, Africa, most of Asia and Oceania). In the Americas, Japan, Korea and the Philippines (Region B) red and green are swapped.',
+               he: 'המצופים לפי IALA אזור A (אירופה, ישראל, אפריקה ורוב אסיה ואוקיאניה). ביבשת אמריקה, יפן, קוריאה והפיליפינים (אזור B) האדום והירוק מתחלפים.',
+               es: 'Las boyas siguen la Región A de IALA (Europa, Israel, África, casi toda Asia y Oceanía). En América, Japón, Corea y Filipinas (Región B) el rojo y el verde se invierten.' },
+};
+
+const PHONETIC = { A:'Alfa', B:'Bravo', C:'Charlie', D:'Delta', E:'Echo', F:'Foxtrot', G:'Golf', H:'Hotel', I:'India', J:'Juliett', K:'Kilo', L:'Lima', M:'Mike', N:'November', O:'Oscar', P:'Papa', Q:'Quebec', R:'Romeo', S:'Sierra', T:'Tango', U:'Uniform', V:'Victor', W:'Whiskey', X:'X-ray', Y:'Yankee', Z:'Zulu' };
+
+// n = the answer text, d = longer explanation shown after answering and in Learn mode.
+const FLAG_MEANINGS = {
+  A: { en: 'I have a diver down; keep well clear at slow speed', he: 'יש לי צוללן במים; התרחקו והאטו', es: 'Tengo un buzo sumergido; manténgase alejado y a poca velocidad' },
+  B: { en: 'I am loading, unloading or carrying dangerous goods', he: 'אני טוען, פורק או נושא מטען מסוכן', es: 'Estoy cargando, descargando o transportando mercancías peligrosas' },
+  C: { en: 'Affirmative (yes)', he: 'חיובי (כן)', es: 'Afirmativo (sí)' },
+  D: { en: 'Keep clear of me; I am maneuvering with difficulty', he: 'התרחקו ממני; אני מתמרן בקושי', es: 'Manténgase alejado; maniobro con dificultad' },
+  E: { en: 'I am altering my course to starboard', he: 'אני משנה את הנתיב שלי ימינה', es: 'Estoy cambiando mi rumbo a estribor' },
+  F: { en: 'I am disabled; communicate with me', he: 'אני מושבת; צרו איתי קשר', es: 'Tengo avería; comuníquese conmigo' },
+  G: { en: 'I require a pilot', he: 'אני זקוק לנתב', es: 'Necesito práctico' },
+  H: { en: 'I have a pilot on board', he: 'יש נתב על הסיפון', es: 'Tengo práctico a bordo' },
+  I: { en: 'I am altering my course to port', he: 'אני משנה את הנתיב שלי שמאלה', es: 'Estoy cambiando mi rumbo a babor' },
+  J: { en: 'I am on fire with dangerous cargo on board; keep well clear', he: 'יש לי שריפה ומטען מסוכן על הסיפון; התרחקו', es: 'Tengo incendio y mercancías peligrosas a bordo; manténgase alejado' },
+  K: { en: 'I wish to communicate with you', he: 'אני רוצה ליצור איתכם קשר', es: 'Deseo comunicarme con usted' },
+  L: { en: 'Stop your vessel instantly', he: 'עצרו את כלי השיט שלכם מיד', es: 'Pare su buque inmediatamente' },
+  M: { en: 'My vessel is stopped and making no way', he: 'כלי השיט שלי עצור ואינו מתקדם במים', es: 'Mi buque está parado y sin arrancada' },
+  N: { en: 'Negative (no)', he: 'שלילי (לא)', es: 'Negativo (no)' },
+  O: { en: 'Man overboard!', he: 'אדם נפל למים!', es: '¡Hombre al agua!' },
+  P: { en: 'All aboard: the vessel is about to sail', he: 'כולם לעלות לסיפון: כלי השיט עומד להפליג', es: 'Todos a bordo: el buque va a hacerse a la mar' },
+  Q: { en: 'My vessel is healthy; I request free pratique', he: 'כלי השיט שלי בריא; אני מבקש אישור כניסה לנמל', es: 'Mi buque está sano; solicito libre plática' },
+  R: { en: 'No single-flag meaning (used in signal groups)', he: 'אין לו משמעות כדגל בודד (משמש בצירופים)', es: 'Sin significado como bandera sola (se usa en grupos)' },
+  S: { en: 'My engines are going astern', he: 'המנועים שלי פועלים לאחור', es: 'Mis máquinas están dando atrás' },
+  T: { en: 'Keep clear of me; I am pair trawling', he: 'התרחקו ממני; אני דג במכמורת בזוג', es: 'Manténgase alejado; pesco al arrastre en pareja' },
+  U: { en: 'You are running into danger', he: 'אתם מתקדמים לעבר סכנה', es: 'Se dirige usted hacia un peligro' },
+  V: { en: 'I require assistance', he: 'אני זקוק לסיוע', es: 'Necesito ayuda' },
+  W: { en: 'I require medical assistance', he: 'אני זקוק לסיוע רפואי', es: 'Necesito asistencia médica' },
+  X: { en: 'Stop what you are doing and watch for my signals', he: 'הפסיקו את מה שאתם עושים ועקבו אחר האותות שלי', es: 'Suspenda lo que está haciendo y atienda a mis señales' },
+  Y: { en: 'I am dragging my anchor', he: 'העוגן שלי נגרר', es: 'Estoy garreando (mi ancla no agarra)' },
+  Z: { en: 'I require a tug', he: 'אני זקוק לגוררת', es: 'Necesito un remolcador' },
+};
+
+const LIGHTS = [
+  { id: 'power_s', s: { mh: 1, sides: 1, stern: 1 },
+    n: { en: 'Power-driven vessel underway (under 50 m)', he: 'כלי שיט ממונע בהפלגה (מתחת ל-50 מ׳)', es: 'Buque de motor en navegación (menos de 50 m)' },
+    d: { en: 'One masthead light, red and green sidelights, white sternlight.', he: 'מנורת תורן אחת, אורות צד אדום וירוק, אור ירכתיים לבן.', es: 'Una luz de tope, luces de costado roja y verde, luz de alcance blanca.' } },
+  { id: 'power_l', s: { mh: 1, aft: 1, sides: 1, stern: 1 },
+    n: { en: 'Power-driven vessel underway (50 m or more)', he: 'כלי שיט ממונע בהפלגה (50 מ׳ ומעלה)', es: 'Buque de motor en navegación (50 m o más)' },
+    d: { en: 'Two masthead lights, the aft one higher; sidelights; sternlight.', he: 'שתי מנורות תורן, האחורית גבוהה יותר; אורות צד; אור ירכתיים.', es: 'Dos luces de tope, la de popa más alta; luces de costado; luz de alcance.' } },
+  { id: 'sail', s: { sides: 1, stern: 1 },
+    n: { en: 'Sailing vessel underway', he: 'כלי שיט מפרשי בהפלגה', es: 'Velero en navegación' },
+    d: { en: 'Sidelights and sternlight only: no masthead light.', he: 'אורות צד ואור ירכתיים בלבד: אין מנורת תורן.', es: 'Solo luces de costado y de alcance: sin luz de tope.' } },
+  { id: 'sail_rg', s: { stack: ['r', 'g'], sides: 1, stern: 1 },
+    n: { en: 'Sailing vessel showing red over green', he: 'כלי שיט מפרשי עם אדום מעל ירוק', es: 'Velero con roja sobre verde' },
+    d: { en: 'Optional all-round red over green at the top of the mast, plus sidelights and sternlight. “Red over green, sailing machine.”', he: 'אדום מעל ירוק (רשות) בראש התורן, ואורות צד וירכתיים.', es: 'Roja sobre verde todo horizonte en el tope (opcional), más luces de costado y alcance.' } },
+  { id: 'anchor', s: { anchor: 1 },
+    n: { en: 'Vessel at anchor', he: 'כלי שיט עוגן', es: 'Buque fondeado' },
+    d: { en: 'One all-round white light in the fore part (big ships add a second, lower one aft).', he: 'אור לבן אחד הנראה מכל הכיוונים בחלק הקדמי (ספינות גדולות מוסיפות עוד אחד, נמוך יותר, מאחור).', es: 'Una luz blanca todo horizonte a proa (los buques grandes añaden otra más baja a popa).' } },
+  { id: 'aground', s: { anchor: 1, stack: ['r', 'r'] },
+    n: { en: 'Vessel aground', he: 'כלי שיט שעלה על שרטון', es: 'Buque varado' },
+    d: { en: 'Anchor light plus two all-round red lights in a vertical line.', he: 'אור עגינה ועוד שני אורות אדומים אנכיים הנראים מכל הכיוונים.', es: 'Luz de fondeo más dos luces rojas todo horizonte en vertical.' } },
+  { id: 'nuc', s: { stack: ['r', 'r'] },
+    n: { en: 'Not under command, not moving', he: 'כלי שיט שאינו בשליטה, ללא תנועה', es: 'Buque sin gobierno, sin arrancada' },
+    d: { en: 'Two all-round red lights in a vertical line. “Red over red, the captain is dead.”', he: 'שני אורות אדומים אנכיים הנראים מכל הכיוונים.', es: 'Dos luces rojas todo horizonte en vertical.' } },
+  { id: 'nuc_way', s: { stack: ['r', 'r'], sides: 1, stern: 1 },
+    n: { en: 'Not under command, still moving', he: 'כלי שיט שאינו בשליטה, עדיין בתנועה', es: 'Buque sin gobierno, con arrancada' },
+    d: { en: 'Two red all-round lights plus sidelights and sternlight (no masthead light).', he: 'שני אורות אדומים אנכיים, אורות צד ואור ירכתיים (בלי מנורת תורן).', es: 'Dos rojas todo horizonte más luces de costado y alcance (sin luz de tope).' } },
+  { id: 'ram', s: { stack: ['r', 'w', 'r'], mh: 1, sides: 1, stern: 1 },
+    n: { en: 'Restricted in ability to maneuver, moving', he: 'כלי שיט מוגבל ביכולת התמרון, בתנועה', es: 'Buque con capacidad de maniobra restringida, con arrancada' },
+    d: { en: 'All-round red–white–red in a vertical line, plus masthead light, sidelights and sternlight.', he: 'אדום–לבן–אדום אנכיים, ובנוסף מנורת תורן, אורות צד ואור ירכתיים.', es: 'Roja–blanca–roja todo horizonte en vertical, más luz de tope, costados y alcance.' } },
+  { id: 'cbd', s: { stack: ['r', 'r', 'r'], mh: 1, aft: 1, sides: 1, stern: 1 },
+    n: { en: 'Constrained by her draught', he: 'כלי שיט מוגבל בשל שוקעו', es: 'Buque restringido por su calado' },
+    d: { en: 'Three all-round red lights in a vertical line, plus normal power-driven lights.', he: 'שלושה אורות אדומים אנכיים, בנוסף לאורות הרגילים של כלי ממונע.', es: 'Tres luces rojas todo horizonte en vertical, más las luces normales de un buque de motor.' } },
+  { id: 'trawl', s: { stack: ['g', 'w'], sides: 1, stern: 1 },
+    n: { en: 'Trawling, moving', he: 'דיג במכמורת, בתנועה', es: 'Pesquero de arrastre, con arrancada' },
+    d: { en: 'All-round green over white, plus sidelights and sternlight. “Green over white, trawling tonight.”', he: 'ירוק מעל לבן הנראים מכל הכיוונים, ואורות צד וירכתיים.', es: 'Verde sobre blanca todo horizonte, más costados y alcance.' } },
+  { id: 'fish', s: { stack: ['r', 'w'], sides: 1, stern: 1 },
+    n: { en: 'Fishing (not trawling), moving', he: 'דיג (לא במכמורת), בתנועה', es: 'Pesquero (no de arrastre), con arrancada' },
+    d: { en: 'All-round red over white, plus sidelights and sternlight. “Red over white, fishing at night.”', he: 'אדום מעל לבן הנראים מכל הכיוונים, ואורות צד וירכתיים.', es: 'Roja sobre blanca todo horizonte, más costados y alcance.' } },
+  { id: 'pilot', s: { stack: ['w', 'r'], sides: 1, stern: 1 },
+    n: { en: 'Pilot boat on duty', he: 'סירת נתב בתפקיד', es: 'Embarcación de prácticos en servicio' },
+    d: { en: 'All-round white over red, plus sidelights and sternlight. “White over red, pilot ahead.”', he: 'לבן מעל אדום הנראים מכל הכיוונים, ואורות צד וירכתיים.', es: 'Blanca sobre roja todo horizonte, más costados y alcance.' } },
+  { id: 'tow_s', s: { mh: 2, sides: 1, stern: 1, tow: 1 },
+    n: { en: 'Towing, tow 200 m or shorter', he: 'גוררת, גרירה עד 200 מ׳', es: 'Remolcando, remolque de 200 m o menos' },
+    d: { en: 'Two masthead lights in a vertical line, sidelights, sternlight and a yellow towing light above it.', he: 'שתי מנורות תורן אנכיות, אורות צד, אור ירכתיים ומעליו אור גרירה צהוב.', es: 'Dos luces de tope en vertical, costados, alcance y una luz amarilla de remolque encima.' } },
+  { id: 'tow_l', s: { mh: 3, sides: 1, stern: 1, tow: 1 },
+    n: { en: 'Towing, tow longer than 200 m', he: 'גוררת, גרירה ארוכה מ-200 מ׳', es: 'Remolcando, remolque de más de 200 m' },
+    d: { en: 'Three masthead lights in a vertical line, sidelights, sternlight and a yellow towing light.', he: 'שלוש מנורות תורן אנכיות, אורות צד, אור ירכתיים ואור גרירה צהוב.', es: 'Tres luces de tope en vertical, costados, alcance y luz amarilla de remolque.' } },
+  { id: 'hover', s: { mh: 1, sides: 1, stern: 1, flash: 1 },
+    n: { en: 'Hovercraft (air-cushion vessel)', he: 'רחפת', es: 'Aerodeslizador' },
+    d: { en: 'Normal power-driven lights plus an all-round flashing yellow light.', he: 'אורות רגילים של כלי ממונע ועוד אור צהוב מהבהב הנראה מכל הכיוונים.', es: 'Luces normales de buque de motor más una luz amarilla centelleante todo horizonte.' } },
+  { id: 'mine', s: { mh: 1, sides: 1, stern: 1, mine: 1 },
+    n: { en: 'Mine clearance in progress', he: 'פינוי מוקשים', es: 'Dragaminas en operaciones' },
+    d: { en: 'Three all-round green lights in a triangle, plus power-driven lights. Stay 1000 m away.', he: 'שלושה אורות ירוקים במשולש, ואורות של כלי ממונע. שמרו מרחק 1000 מ׳.', es: 'Tres luces verdes todo horizonte en triángulo, más luces de motor. Manténgase a 1000 m.' } },
+];
+
+const SHAPES = [
+  { id: 's_anchor', s: { fore: ['ball'] },
+    n: { en: 'Vessel at anchor', he: 'כלי שיט עוגן', es: 'Buque fondeado' },
+    d: { en: 'One black ball in the fore part.', he: 'כדור שחור אחד בחלק הקדמי.', es: 'Una bola negra a proa.' } },
+  { id: 's_nuc', s: { mast: ['ball', 'ball'] },
+    n: { en: 'Not under command', he: 'כלי שיט שאינו בשליטה', es: 'Buque sin gobierno' },
+    d: { en: 'Two black balls in a vertical line.', he: 'שני כדורים שחורים אנכיים.', es: 'Dos bolas negras en vertical.' } },
+  { id: 's_ram', s: { mast: ['ball', 'diamond', 'ball'] },
+    n: { en: 'Restricted in ability to maneuver', he: 'כלי שיט מוגבל ביכולת התמרון', es: 'Capacidad de maniobra restringida' },
+    d: { en: 'Ball, diamond, ball in a vertical line.', he: 'כדור, מעוין, כדור — אנכיים.', es: 'Bola, rombo, bola en vertical.' } },
+  { id: 's_cbd', s: { mast: ['cyl'] },
+    n: { en: 'Constrained by her draught', he: 'כלי שיט מוגבל בשל שוקעו', es: 'Buque restringido por su calado' },
+    d: { en: 'One black cylinder.', he: 'גליל שחור אחד.', es: 'Un cilindro negro.' } },
+  { id: 's_fish', s: { mast: ['down', 'up'] },
+    n: { en: 'Engaged in fishing', he: 'עוסק בדיג', es: 'Buque pescando' },
+    d: { en: 'Two cones with their points together.', he: 'שני חרוטים שקודקודיהם נוגעים זה בזה.', es: 'Dos conos unidos por el vértice.' } },
+  { id: 's_motorsail', s: { fore: ['down'], sail: 1 },
+    n: { en: 'Sailing vessel also using its engine', he: 'כלי מפרשי שמשתמש גם במנוע', es: 'Velero navegando también a motor' },
+    d: { en: 'One cone, point down, in the fore part. Under engine, the sailboat counts as power-driven.', he: 'חרוט אחד, קודקוד כלפי מטה, בחלק הקדמי. כשהמנוע פועל, הוא נחשב לכלי ממונע.', es: 'Un cono con el vértice hacia abajo, a proa. Con motor, el velero cuenta como buque de motor.' } },
+  { id: 's_aground', s: { mast: ['ball', 'ball', 'ball'] },
+    n: { en: 'Vessel aground', he: 'כלי שיט שעלה על שרטון', es: 'Buque varado' },
+    d: { en: 'Three black balls in a vertical line.', he: 'שלושה כדורים שחורים אנכיים.', es: 'Tres bolas negras en vertical.' } },
+  { id: 's_tow', s: { mast: ['diamond'] },
+    n: { en: 'Towing, tow longer than 200 m', he: 'גרירה ארוכה מ-200 מ׳', es: 'Remolque de más de 200 m' },
+    d: { en: 'One black diamond, on both the tug and the vessel being towed.', he: 'מעוין שחור אחד, גם על הגוררת וגם על הנגרר.', es: 'Un rombo negro, en el remolcador y en el remolcado.' } },
+  { id: 's_mine', s: { mine: 1 },
+    n: { en: 'Mine clearance in progress', he: 'פינוי מוקשים', es: 'Dragaminas en operaciones' },
+    d: { en: 'Three black balls: one at the masthead and one at each end of the yard.', he: 'שלושה כדורים שחורים: אחד בראש התורן ואחד בכל קצה של הזרוע.', es: 'Tres bolas negras: una en el tope y una en cada penol.' } },
+  { id: 's_dive', s: { dive: 1 },
+    n: { en: 'Small boat with divers down', he: 'סירה קטנה עם צוללנים במים', es: 'Embarcación pequeña con buzos' },
+    d: { en: 'A rigid board copy of flag A (Alfa). Keep well clear and go slow.', he: 'לוח קשיח בצורת דגל A (אלפא). התרחקו והאטו.', es: 'Una réplica rígida de la bandera A (Alfa). Manténgase alejado y despacio.' } },
+];
+
+const BUOYS = [
+  { id: 'b_port', s: { body: 'can', bands: ['r'], top: 'can', tc: 'r' },
+    n: { en: 'Port-hand mark', he: 'סימון צד שמאל', es: 'Marca de babor' },
+    d: { en: 'Red can. When entering harbour, keep it on your port (left) side. Red light.', he: 'מצוף אדום בצורת גליל. בכניסה לנמל השאירו אותו משמאלכם. אור אדום.', es: 'Cilíndrica roja. Entrando a puerto, déjela por babor. Luz roja.' } },
+  { id: 'b_stbd', s: { body: 'cone', bands: ['g'], top: 'up', tc: 'g' },
+    n: { en: 'Starboard-hand mark', he: 'סימון צד ימין', es: 'Marca de estribor' },
+    d: { en: 'Green cone. When entering harbour, keep it on your starboard (right) side. Green light.', he: 'מצוף ירוק בצורת חרוט. בכניסה לנמל השאירו אותו מימינכם. אור ירוק.', es: 'Cónica verde. Entrando a puerto, déjela por estribor. Luz verde.' } },
+  { id: 'b_pref_s', s: { body: 'can', bands: ['r', 'g', 'r'], top: 'can', tc: 'r' },
+    n: { en: 'Channel splits: main channel to starboard', he: 'הערוץ מתפצל: הערוץ הראשי מימין', es: 'El canal se divide: el principal a estribor' },
+    d: { en: 'Red with a green band. Follow the main channel by treating it as a port-hand mark.', he: 'אדום עם פס ירוק. כדי להמשיך בערוץ הראשי התייחסו אליו כסימון שמאל.', es: 'Roja con banda verde. Para seguir el canal principal, trátela como marca de babor.' } },
+  { id: 'b_pref_p', s: { body: 'cone', bands: ['g', 'r', 'g'], top: 'up', tc: 'g' },
+    n: { en: 'Channel splits: main channel to port', he: 'הערוץ מתפצל: הערוץ הראשי משמאל', es: 'El canal se divide: el principal a babor' },
+    d: { en: 'Green with a red band. Follow the main channel by treating it as a starboard-hand mark.', he: 'ירוק עם פס אדום. כדי להמשיך בערוץ הראשי התייחסו אליו כסימון ימין.', es: 'Verde con banda roja. Para seguir el canal principal, trátela como marca de estribor.' } },
+  { id: 'b_n', s: { body: 'pillar', bands: ['k', 'y'], top: 'upup', tc: 'k' },
+    n: { en: 'North cardinal: pass to the north', he: 'סימון צפוני: עברו מצפון לו', es: 'Cardinal norte: pase por el norte' },
+    d: { en: 'Black over yellow, both cones point up. Safe water is north of it. Light: continuous quick flashes.', he: 'שחור מעל צהוב, שני החרוטים מצביעים למעלה. המים הבטוחים מצפון. אור: הבהובים מהירים רצופים.', es: 'Negra sobre amarilla, los dos conos hacia arriba. Las aguas seguras están al norte. Luz: centelleos continuos.' } },
+  { id: 'b_e', s: { body: 'pillar', bands: ['k', 'y', 'k'], top: 'updown', tc: 'k' },
+    n: { en: 'East cardinal: pass to the east', he: 'סימון מזרחי: עברו ממזרח לו', es: 'Cardinal este: pase por el este' },
+    d: { en: 'Black–yellow–black, cones base to base (like an egg). Light: 3 quick flashes.', he: 'שחור–צהוב–שחור, החרוטים בסיס אל בסיס (כמו ביצה). אור: 3 הבהובים מהירים.', es: 'Negra–amarilla–negra, conos unidos por la base (como un huevo). Luz: 3 centelleos.' } },
+  { id: 'b_s', s: { body: 'pillar', bands: ['y', 'k'], top: 'downdown', tc: 'k' },
+    n: { en: 'South cardinal: pass to the south', he: 'סימון דרומי: עברו מדרום לו', es: 'Cardinal sur: pase por el sur' },
+    d: { en: 'Yellow over black, both cones point down. Light: 6 quick flashes and one long flash.', he: 'צהוב מעל שחור, שני החרוטים מצביעים למטה. אור: 6 הבהובים מהירים והבהוב ארוך.', es: 'Amarilla sobre negra, los dos conos hacia abajo. Luz: 6 centelleos y un destello largo.' } },
+  { id: 'b_w', s: { body: 'pillar', bands: ['y', 'k', 'y'], top: 'downup', tc: 'k' },
+    n: { en: 'West cardinal: pass to the west', he: 'סימון מערבי: עברו ממערב לו', es: 'Cardinal oeste: pase por el oeste' },
+    d: { en: 'Yellow–black–yellow, cones point to point (like a wine glass). Light: 9 quick flashes.', he: 'צהוב–שחור–צהוב, החרוטים קודקוד אל קודקוד (כמו כוס יין). אור: 9 הבהובים מהירים.', es: 'Amarilla–negra–amarilla, conos unidos por el vértice (como una copa). Luz: 9 centelleos.' } },
+  { id: 'b_iso', s: { body: 'pillar', bands: ['k', 'r', 'k'], top: 'balls', tc: 'k' },
+    n: { en: 'Isolated danger', he: 'סכנה מבודדת', es: 'Peligro aislado' },
+    d: { en: 'Black with a red band and two black balls: a small danger with safe water all around. Don\'t pass close. White light, flashes in pairs.', he: 'שחור עם פס אדום ושני כדורים שחורים: סכנה קטנה שמסביבה מים בטוחים. אל תתקרבו. אור לבן, הבהובים בזוגות.', es: 'Negra con banda roja y dos esferas negras: un peligro pequeño con aguas seguras alrededor. No se acerque. Luz blanca, destellos de dos en dos.' } },
+  { id: 'b_safe', s: { body: 'pillar', stripes: ['r', 'w'], top: 'ball', tc: 'r' },
+    n: { en: 'Safe water', he: 'מים בטוחים', es: 'Aguas navegables' },
+    d: { en: 'Red and white vertical stripes with one red ball: safe water all around, e.g. the middle of a channel or the approach to a harbour. White light.', he: 'פסים אנכיים אדום-לבן וכדור אדום: מים בטוחים מסביב, למשל אמצע ערוץ או הגישה לנמל. אור לבן.', es: 'Franjas verticales rojas y blancas con una esfera roja: aguas seguras alrededor, como el centro de un canal o la recalada. Luz blanca.' } },
+  { id: 'b_special', s: { body: 'can', bands: ['y'], top: 'x', tc: 'y' },
+    n: { en: 'Special area', he: 'אזור מיוחד', es: 'Zona especial' },
+    d: { en: 'Yellow with a yellow X: cables, pipelines, a swimming or military exercise zone. Check the chart. Yellow light.', he: 'צהוב עם X צהוב: כבלים, צנרת, אזור רחצה או אימונים. בדקו במפה. אור צהוב.', es: 'Amarilla con aspa amarilla: cables, tuberías, zona de baño o de ejercicios. Consulte la carta. Luz amarilla.' } },
+  { id: 'b_wreck', s: { body: 'pillar', stripes: ['b', 'y', 'b', 'y'], top: 'cross', tc: 'y' },
+    n: { en: 'New wreck, not yet on charts', he: 'ספינה טרופה חדשה שעדיין אינה במפות', es: 'Naufragio nuevo, aún no cartografiado' },
+    d: { en: 'Blue and yellow stripes with a yellow cross: an emergency mark for a fresh wreck. Light alternates blue and yellow.', he: 'פסים כחולים וצהובים וצלב צהוב: סימון חירום לטביעה חדשה. אור כחול וצהוב לסירוגין.', es: 'Franjas azules y amarillas con cruz amarilla: marca de emergencia para un naufragio reciente. Luz azul y amarilla alternas.' } },
+];
+
+const ITEMS = [
+  ...Object.keys(PHONETIC).map(L => ({ id: L, t: 'flags', n: FLAG_MEANINGS[L], quiz: L !== 'R' })),
+  ...LIGHTS.map(x => ({ ...x, t: 'lights' })),
+  ...SHAPES.map(x => ({ ...x, t: 'shapes' })),
+  ...BUOYS.map(x => ({ ...x, t: 'buoys' })),
+];
+const byId = Object.fromEntries(ITEMS.map(it => [it.id, it]));
+
+/* ── Drawing ─────────────────────────────────────────────────────── */
+const FC = { r: '#d42a2a', b: '#1f4fb8', y: '#f7c900', w: '#ffffff', k: '#111111' };
+const poly = (pts, c) => `<polygon points="${pts}" fill="${FC[c] || c}"/>`;
+const rect = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${FC[c] || c}"/>`;
+const quarters = (a, b) => rect(0, 0, 30, 20, a) + rect(30, 0, 30, 20, b) + rect(0, 20, 30, 20, b) + rect(30, 20, 30, 20, a);
+
+function flagBody(L) {
+  switch (L) {
+    case 'A': return rect(0, 0, 30, 40, 'w') + poly('30,0 60,0 45,20 60,40 30,40', 'b');
+    case 'B': return poly('0,0 60,0 45,20 60,40 0,40', 'r');
+    case 'C': return ['b', 'w', 'r', 'w', 'b'].map((c, i) => rect(0, i * 8, 60, 8, c)).join('');
+    case 'D': return rect(0, 0, 60, 40, 'y') + rect(0, 10, 60, 20, 'b');
+    case 'E': return rect(0, 0, 60, 20, 'b') + rect(0, 20, 60, 20, 'r');
+    case 'F': return rect(0, 0, 60, 40, 'w') + poly('30,0 60,20 30,40 0,20', 'r');
+    case 'G': return [0, 1, 2, 3, 4, 5].map(i => rect(i * 10, 0, 10, 40, i % 2 ? 'b' : 'y')).join('');
+    case 'H': return rect(0, 0, 30, 40, 'w') + rect(30, 0, 30, 40, 'r');
+    case 'I': return rect(0, 0, 60, 40, 'y') + `<circle cx="30" cy="20" r="10" fill="${FC.k}"/>`;
+    case 'J': return rect(0, 0, 60, 40, 'b') + rect(0, 13.33, 60, 13.34, 'w');
+    case 'K': return rect(0, 0, 30, 40, 'y') + rect(30, 0, 30, 40, 'b');
+    case 'L': return quarters('y', 'k');
+    case 'M': return rect(0, 0, 60, 40, 'b') + `<path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/>`;
+    case 'N': { let s = ''; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) s += rect(i * 15, j * 10, 15, 10, (i + j) % 2 ? 'w' : 'b'); return s; }
+    case 'O': return poly('0,0 60,40 0,40', 'y') + poly('0,0 60,0 60,40', 'r');
+    case 'P': return rect(0, 0, 60, 40, 'b') + rect(20, 13.33, 20, 13.34, 'w');
+    case 'Q': return rect(0, 0, 60, 40, 'y');
+    case 'R': return rect(0, 0, 60, 40, 'r') + rect(25, 0, 10, 40, 'y') + rect(0, 15, 60, 10, 'y');
+    case 'S': return rect(0, 0, 60, 40, 'w') + rect(20, 13.33, 20, 13.34, 'b');
+    case 'T': return rect(0, 0, 20, 40, 'r') + rect(20, 0, 20, 40, 'w') + rect(40, 0, 20, 40, 'b');
+    case 'U': return quarters('r', 'w');
+    case 'V': return rect(0, 0, 60, 40, 'w') + `<path d="M0 0L60 40M60 0L0 40" stroke="${FC.r}" stroke-width="8"/>`;
+    case 'W': return rect(0, 0, 60, 40, 'b') + rect(8, 6, 44, 28, 'w') + rect(18, 13, 24, 14, 'r');
+    case 'X': return rect(0, 0, 60, 40, 'w') + rect(25, 0, 10, 40, 'b') + rect(0, 15, 60, 10, 'b');
+    case 'Y': { let s = rect(0, 0, 60, 40, 'y'); for (let x = -40; x < 60; x += 16) s += poly(`${x},40 ${x + 8},40 ${x + 48},0 ${x + 40},0`, 'r'); return s; }
+    case 'Z': return poly('0,0 60,0 30,20', 'y') + poly('0,0 30,20 0,40', 'k') + poly('0,40 30,20 60,40', 'r') + poly('60,0 60,40 30,20', 'b');
+  }
+}
+function flagSvg(L) {
+  const outline = L === 'A' || L === 'B' ? 'M0.5 0.5H59.5L44.5 20L59.5 39.5H0.5Z' : 'M0.5 0.5H59.5V39.5H0.5Z';
+  return `<svg viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg">${flagBody(L)}<path d="${outline}" fill="none" stroke="#30363d"/></svg>`;
+}
+
+const LC = { w: '#fff6d5', r: '#ff3b30', g: '#22e39a', y: '#ffc02e' };
+
+// Light positions follow the COLREG arcs: masthead lights shine over the forward 225°,
+// sidelights 112.5° each side, the sternlight (and towing light) the aft 135°; the rest are all-round.
+function lightList(s, a) {
+  const out = [];
+  const side = a === 'port' || a === 'stbd';
+  const X = u => a === 'port' ? 100 + u : a === 'stbd' ? 100 - u : 100;
+  const add = (c, x, y, mast, blink) => out.push({ c, x, y, mast, blink });
+  (s.stack || []).forEach((c, i) => add(c, X(-5), 8 + i * 9, true));
+  if (s.flash) add('y', X(-5), 22, true, true);
+  if (s.mine) {
+    add('g', X(-30), 24, true);
+    if (side) add('g', X(-30), 32);
+    else { add('g', 86, 32); add('g', 114, 32); }
+  }
+  if (s.anchor) add('w', X(-58), 50, true);
+  if (a !== 'stern') {
+    for (let i = 0; i < (s.mh || 0); i++) add('w', X(-30), 50 - i * 9, true);
+    if (s.aft) add('w', X(28), 38, true);
+    if (s.sides) {
+      if (a === 'bow') { add('r', 122, 62); add('g', 78, 62); }
+      else add(a === 'port' ? 'r' : 'g', X(-14), 62);
+    }
+  } else {
+    if (s.stern) add('w', 100, 66);
+    if (s.tow) add('y', 100, 57);
+  }
+  return out;
+}
+// Colours top to bottom plus which vertical column each light is in: an observer can judge
+// left/right spacing but not absolute height, so this is what makes two vessels look alike.
+function signature(s, a) {
+  const ls = lightList(s, a).slice().sort((p, q) => p.y - q.y || p.x - q.x);
+  const cols = [...new Set(ls.map(l => l.x))].sort((p, q) => p - q);
+  return ls.map(l => l.c + (l.blink ? '*' : '') + cols.indexOf(l.x)).join(' ');
+}
+
+function lamp(l) {
+  const c = LC[l.c];
+  const g = `<circle cx="${l.x}" cy="${l.y}" r="7" fill="${c}" opacity=".16"/><circle cx="${l.x}" cy="${l.y}" r="4" fill="${c}" opacity=".45"/><circle cx="${l.x}" cy="${l.y}" r="2.3" fill="${c}"/><circle cx="${l.x}" cy="${l.y}" r="1" fill="#fff" opacity=".8"/>`;
+  return l.blink ? `<g class="blink">${g}</g>` : g;
+}
+
+function lightsSvg(s, a, hull) {
+  const lights = lightList(s, a);
+  let g = `<rect width="200" height="100" fill="#040a15"/><rect y="80" width="200" height="20" fill="#071325"/>`;
+  if (hull) {
+    const st = 'fill="#1b2635" stroke="#33445a" stroke-width="1"';
+    if (a === 'port' || a === 'stbd') {
+      const X = u => a === 'port' ? 100 + u : 100 - u;
+      g += `<polygon points="${X(-64)},68 ${X(62)},68 ${X(58)},80 ${X(-52)},80" ${st}/>`;
+      g += `<rect x="${Math.min(X(-22), X(12))}" y="56" width="34" height="12" ${st}/>`;
+    } else {
+      g += `<polygon points="76,68 124,68 114,80 86,80" ${st}/><rect x="88" y="56" width="24" height="12" ${st}/>`;
+    }
+    for (const l of lights) if (l.mast) g += `<line x1="${l.x}" y1="${l.y}" x2="${l.x}" y2="62" stroke="#33445a" stroke-width="1.5"/>`;
+    if (s.mine && a !== 'port' && a !== 'stbd') g += `<line x1="86" y1="32" x2="114" y2="32" stroke="#33445a" stroke-width="1.5"/>`;
+  }
+  for (const l of lights) g += lamp(l);
+  return `<svg viewBox="24 2 152 84" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+function shape(kind, x, y) {
+  const k = FC.k;
+  switch (kind) {
+    case 'ball': return `<circle cx="${x}" cy="${y}" r="5.5" fill="${k}"/>`;
+    case 'diamond': return `<polygon points="${x},${y - 7} ${x + 5.5},${y} ${x},${y + 7} ${x - 5.5},${y}" fill="${k}"/>`;
+    case 'cyl': return `<rect x="${x - 5}" y="${y - 6.5}" width="10" height="13" fill="${k}"/>`;
+    case 'up': return `<polygon points="${x - 6},${y + 6} ${x + 6},${y + 6} ${x},${y - 6}" fill="${k}"/>`;
+    case 'down': return `<polygon points="${x - 6},${y - 6} ${x + 6},${y - 6} ${x},${y + 6}" fill="${k}"/>`;
+  }
+}
+
+function shapesSvg(s) {
+  let g = `<rect width="200" height="100" fill="#9cc3e2"/><rect y="78" width="200" height="22" fill="#2f6b93"/>`;
+  const hullC = 'fill="#273241"';
+  if (s.dive) {
+    g += `<polygon points="62,70 140,70 132,80 70,80" ${hullC}/><line x1="100" y1="70" x2="100" y2="20" stroke="#273241" stroke-width="2"/>`;
+    g += `<svg x="101" y="21" width="27" height="18" viewBox="0 0 60 40">${flagBody('A')}</svg>`;
+    g += `<circle cx="120" cy="86" r="2" fill="#fff" opacity=".7"/><circle cx="126" cy="90" r="1.5" fill="#fff" opacity=".7"/>`;
+    return `<svg viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+  }
+  g += `<polygon points="28,66 172,66 164,80 42,80" ${hullC}/><rect x="112" y="54" width="40" height="12" ${hullC}/>`;
+  g += `<line x1="100" y1="66" x2="100" y2="6" stroke="#273241" stroke-width="2"/>`;
+  if (s.sail) g += `<polygon points="103,10 103,62 146,62" fill="#f1f5f9" opacity=".92"/>`;
+  if (s.fore) {
+    g += `<line x1="40" y1="66" x2="40" y2="26" stroke="#273241" stroke-width="1.5"/>`;
+    s.fore.forEach((k, i) => { g += shape(k, 40, 33 + i * 15); });
+  }
+  if (s.mast) {
+    g += `<line x1="100" y1="8" x2="100" y2="${8 + s.mast.length * 15}" stroke="#111" stroke-width=".8"/>`;
+    s.mast.forEach((k, i) => { g += shape(k, 100, 15 + i * 15); });
+  }
+  if (s.mine) {
+    g += `<line x1="80" y1="22" x2="120" y2="22" stroke="#273241" stroke-width="2"/>`;
+    g += shape('ball', 100, 10) + shape('ball', 82, 29) + shape('ball', 118, 29);
+  }
+  return `<svg viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+let uid = 0;
+const BC = { r: '#d42a2a', g: '#13945a', y: '#f7c900', k: '#151515', w: '#f8fafc', b: '#1f4fb8' };
+const BODIES = {
+  can: { d: 'M42 92V52H78V92Z', top: 52 },
+  cone: { d: 'M40 92L58 46H62L80 92Z', top: 46 },
+  pillar: { d: 'M36 92H84L75 82L70 40H50L45 82Z', top: 40 },
+};
+function topmark(kind, c) {
+  const f = BC[c];
+  const up = y => `<polygon points="51,${y + 6} 69,${y + 6} 60,${y - 6}" fill="${f}"/>`;
+  const dn = y => `<polygon points="51,${y - 6} 69,${y - 6} 60,${y + 6}" fill="${f}"/>`;
+  switch (kind) {
+    case 'can': return `<rect x="53" y="20" width="14" height="13" fill="${f}"/>`;
+    case 'up': return up(26);
+    case 'upup': return up(13) + up(29);
+    case 'downdown': return dn(13) + dn(29);
+    case 'updown': return up(13) + dn(29);
+    case 'downup': return dn(13) + up(29);
+    case 'ball': return `<circle cx="60" cy="24" r="7" fill="${f}"/>`;
+    case 'balls': return `<circle cx="60" cy="13" r="6" fill="${f}"/><circle cx="60" cy="28" r="6" fill="${f}"/>`;
+    case 'x': return `<path d="M52 16L68 32M68 16L52 32" stroke="${f}" stroke-width="4.5" stroke-linecap="square"/>`;
+    case 'cross': return `<path d="M60 12V36M49 24H71" stroke="${f}" stroke-width="4.5"/>`;
+  }
+}
+function buoySvg(s) {
+  const id = 'bc' + (++uid);
+  const body = BODIES[s.body];
+  let fill = '';
+  if (s.bands) {
+    const h = (92 - body.top) / s.bands.length;
+    s.bands.forEach((c, i) => { fill += `<rect x="30" y="${body.top + i * h}" width="60" height="${h + .5}" fill="${BC[c]}"/>`; });
+  } else {
+    const w = 48 / s.stripes.length / 2;
+    for (let i = 0; i < s.stripes.length * 2; i++) fill += `<rect x="${36 + i * w}" y="${body.top}" width="${w + .5}" height="${92 - body.top}" fill="${BC[s.stripes[i % s.stripes.length]]}"/>`;
+  }
+  const g = `<rect width="120" height="110" fill="#9cc3e2"/>`
+    + `<line x1="60" y1="${body.top}" x2="60" y2="8" stroke="#273241" stroke-width="2"/>`
+    + topmark(s.top, s.tc)
+    + `<clipPath id="${id}"><path d="${body.d}"/></clipPath><g clip-path="url(#${id})">${fill}</g>`
+    + `<path d="${body.d}" fill="none" stroke="#273241" stroke-width="1"/>`
+    + `<rect y="90" width="120" height="20" fill="#2f6b93"/><path d="M0 90Q15 87 30 90T60 90T90 90T120 90" fill="none" stroke="#cfe3f3" stroke-width="1" opacity=".6"/>`;
+  return `<svg viewBox="0 0 120 110" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const FW_COLORS = ['#60a5fa', '#f87171', '#fde047', '#ffffff', '#22e39a'];
+function launchFireworks() {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const angle = Math.PI * 2 * i / 65;
+      const spd   = 2 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 2,
+        alpha: 1, color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+  const end = Date.now() + 3000;
+  let lastBurst = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (now - lastBurst > 420 && Date.now() < end - 500) {
+      burst(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.1 + Math.random() * 0.4));
+      lastBurst = now;
+    }
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    particles.splice(0, particles.length, ...particles.filter(p => p.alpha > 0));
+    if (Date.now() < end || particles.length > 0) requestAnimationFrame(frame);
+    else document.body.removeChild(canvas);
+  }
+  burst(canvas.width * 0.5, canvas.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+createApp({
+  setup() {
+    const lang       = ref('en');
+    const topic      = ref('flags');
+    const mode       = ref('meaning');
+    const order      = ref([]);
+    const idx        = ref(0);
+    const results    = ref({});
+    const best       = ref({});
+    const tries      = ref(0);
+    const locked     = ref(false);
+    const feedback   = ref(null);
+    const choices    = ref([]);
+    const wrongPicks = ref([]);
+    const aspect     = ref(null);
+    const hull       = ref(false);
+
+    const isRTL = computed(() => lang.value === 'he');
+    const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
+    const nameOf = id => byId[id].n[lang.value];
+    const titleOf = id => byId[id].t === 'flags' ? `${T('flagWord')} ${id} · ${PHONETIC[id]}` : nameOf(id);
+    const descOf = id => byId[id].t === 'flags' ? nameOf(id) : byId[id].d[lang.value];
+    const finished = computed(() => order.value.length > 0 && idx.value >= order.value.length);
+    const target = computed(() => finished.value ? null : order.value[idx.value]);
+    const bestKey = computed(() => mode.value + ':' + topic.value);
+    const inTopic = it => topic.value === 'mix' || it.t === topic.value;
+    const pool = computed(() => ITEMS.filter(it => it.quiz !== false && inTopic(it)).map(it => it.id));
+    const learnItems = computed(() => ITEMS.filter(inTopic));
+    const hasLights = computed(() => topic.value === 'lights' || topic.value === 'mix');
+    const counts = computed(() => {
+      const c = { ok: 0, help: 0, miss: 0 };
+      for (const v of Object.values(results.value)) c[v]++;
+      return c;
+    });
+
+    function pic(id, a) {
+      const it = byId[id];
+      if (it.t === 'flags') return flagSvg(id);
+      if (it.t === 'lights') return lightsSvg(it.s, a || 'port', hull.value);
+      if (it.t === 'shapes') return shapesSvg(it.s);
+      return buoySvg(it.s);
+    }
+    const picClass = id => byId[id].t === 'flags' ? 'flag' : byId[id].t === 'buoys' ? 'buoy' : '';
+
+    // Some vessels look identical from some angles (e.g. any sternlight from astern), so the angle
+    // is picked to make the target distinguishable, and look-alike distractors are left out.
+    function makeChoices() {
+      const t = target.value;
+      if (!t) { choices.value = []; aspect.value = null; return; }
+      const it = byId[t];
+      const same = ITEMS.filter(o => o.t === it.t && o.id !== t && o.quiz !== false);
+      let others = same;
+      if (it.t === 'lights') {
+        const unique = a => same.every(o => signature(o.s, a) !== signature(it.s, a));
+        const as = shuffle(ASPECTS);
+        aspect.value = as.find(unique) || as[0];
+        const sig = signature(it.s, aspect.value);
+        others = same.filter(o => signature(o.s, aspect.value) !== sig);
+      } else {
+        aspect.value = null;
+        const nm = nameOf(t);
+        others = same.filter(o => nameOf(o.id) !== nm);
+      }
+      choices.value = shuffle([t, ...shuffle(others).slice(0, 3).map(o => o.id)]);
+      wrongPicks.value = [];
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          topic: topic.value, mode: mode.value, order: order.value, idx: idx.value,
+          results: results.value, best: best.value, hull: hull.value,
+        }));
+      } catch {}
+    }
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!s) return false;
+        if (TOPICS.includes(s.topic)) topic.value = s.topic;
+        if (MODES.includes(s.mode)) mode.value = s.mode;
+        best.value = s.best || {};
+        hull.value = !!s.hull;
+        if (Array.isArray(s.order) && s.order.length && s.order.every(id => byId[id])) {
+          order.value = s.order;
+          idx.value = Math.min(s.idx || 0, s.order.length);
+          results.value = s.results || {};
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function nextQuestion() {
+      tries.value = 0; feedback.value = null; locked.value = false;
+      makeChoices();
+      save();
+    }
+    function advance(delay) {
+      locked.value = true;
+      save();
+      setTimeout(() => {
+        idx.value++;
+        if (finished.value) {
+          if (counts.value.ok > (best.value[bestKey.value] || 0)) best.value = { ...best.value, [bestKey.value]: counts.value.ok };
+          if (counts.value.ok === order.value.length) launchFireworks();
+        }
+        nextQuestion();
+      }, delay);
+    }
+    function choose(id) {
+      if (locked.value) return;
+      const t = target.value;
+      if (id === t) {
+        results.value = { ...results.value, [t]: tries.value === 0 ? 'ok' : 'help' };
+        feedback.value = { kind: 'ok', text: () => '✓' };
+        return advance(2600);
+      }
+      tries.value++;
+      wrongPicks.value = [...wrongPicks.value, id];
+      feedback.value = { kind: 'bad', text: () => T('wrong') };
+    }
+    function reveal() {
+      if (locked.value) return;
+      results.value = { ...results.value, [target.value]: 'miss' };
+      feedback.value = { kind: 'bad', text: () => T('itWas') + ' ↓' };
+      advance(3400);
+    }
+    function newRound() {
+      order.value = shuffle(pool.value).slice(0, ROUND);
+      idx.value = 0; results.value = {};
+      nextQuestion();
+    }
+    function setTopic(t) {
+      if (topic.value === t || locked.value) return;
+      topic.value = t;
+      if (mode.value === 'learn') save(); else newRound();
+    }
+    function setMode(m) {
+      if (mode.value === m || locked.value) return;
+      mode.value = m;
+      if (m === 'learn') save(); else newRound();
+    }
+    function toggleHull() {
+      hull.value = !hull.value;
+      save();
+    }
+    function resetBest() { best.value = {}; save(); }
+    function setLang(l) {
+      lang.value = l;
+      document.documentElement.setAttribute('lang', l);
+      document.documentElement.setAttribute('dir', l === 'he' ? 'rtl' : 'ltr');
+      document.title = T('title');
+    }
+
+    onMounted(() => {
+      if (load()) nextQuestion(); else newRound();
+      const urlLang = new URLSearchParams(location.search).get('lang');
+      setLang(LANGS.includes(urlLang) ? urlLang : 'en');
+    });
+
+    return {
+      TOPICS, MODES, ASPECTS, lang, isRTL, T, nameOf, titleOf, descOf, topic, mode, order, idx, results, best, bestKey,
+      locked, feedback, choices, wrongPicks, aspect, hull, finished, target, counts, learnItems, hasLights,
+      pic, picClass, choose, reveal, newRound, setTopic, setMode, toggleHull, resetBest, setLang,
+    };
+  },
+}).mount('#app');
+</script>
+</body>
+</html>
