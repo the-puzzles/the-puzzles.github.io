@@ -10,6 +10,7 @@ index.html        — game gallery / landing page
 manifest.json     — PWA manifest
 sw.js             — service worker
 icon.svg          — app icon
+theme.js          — hidden Design Lab (site-wide theme layer)
 ```
 
 ## Stack
@@ -28,6 +29,10 @@ icon.svg          — app icon
 ## Hidden Education section
 
 Private educational games live in the `Education` category (`hidden: true` in `CATEGORIES`). It is only shown after tapping the site title 5 times quickly (toggles `index-edu` in localStorage). Hidden categories are excluded from chips and search.
+
+## Design Lab (hidden)
+
+`theme.js` is loaded by every page right after `common.css`. Holding a page title (`h1`, `.site-title`, `.page-title`) for 2 s opens a panel with palette presets, hue/saturation/contrast filters, background, font, corners and UI size. Settings live in localStorage `design-lab` and apply site-wide. Colours are repainted with a full-screen `backdrop-filter` layer, so games need no changes — just include `<script src="theme.js"></script>` in new pages.
 
 ## Visual conventions
 
