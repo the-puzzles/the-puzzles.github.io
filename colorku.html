@@ -696,6 +696,9 @@ function generateColorku(diff) {
   };
 }
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = Object.keys(COLOR_HEX).map(k => ({ hex: COLOR_HEX[k], ...COLOR_LABELS[k] }));
+
 createApp({
   setup() {
     const currentLevelIdx = ref(0);

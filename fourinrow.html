@@ -446,6 +446,9 @@ function bestMove(board, ai) {
 
 // ── Vue app ─────────────────────────────────────────────────────────────
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = [{ hex: '#ef4444', en: 'Red', he: 'אדום', es: 'Rojo' }, { hex: '#eab308', en: 'Yellow', he: 'צהוב', es: 'Amarillo' }];
+
 createApp({
   components: { NetPanel },
   setup() {

@@ -613,6 +613,9 @@ function launchFireworks(player) {
 
 const SAVE_KEY = 'checkers-save';
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = [{ hex: '#f1f5f9', en: 'White', he: 'לבן', es: 'Blancas' }, { hex: '#111111', en: 'Black', he: 'שחור', es: 'Negras' }];
+
 createApp({
   components: { NetPanel },
   setup() {

@@ -488,6 +488,9 @@ function launchFireworks(player) {
 
 const SAVE_KEY = 'reversi-save';
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = [{ hex: '#111111', en: 'Black', he: 'שחור', es: 'Negras' }, { hex: '#f1f5f9', en: 'White', he: 'לבן', es: 'Blancas' }];
+
 createApp({
   components: { NetPanel },
   setup() {

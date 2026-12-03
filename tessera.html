@@ -804,6 +804,9 @@ function generateTessera(diff) {
   return { name: `Random · ${diff}`, rows, cols, dots, shapes };
 }
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = Object.keys(COLOR_HEX).map(k => ({ hex: COLOR_HEX[k], ...COLOR_NAMES[k] }));
+
 createApp({
   setup() {
     const currentLevelIdx = ref(0);

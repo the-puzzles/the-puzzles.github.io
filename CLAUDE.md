@@ -34,6 +34,14 @@ Private educational games live in the `Education` category (`hidden: true` in `C
 
 `theme.js` is loaded by every page right after `common.css`. Holding a page title (`h1`, `.site-title`, `.page-title`) for 2 s opens a panel with palette presets, hue/saturation/contrast filters, background, font, corners and UI size. Settings live in localStorage `design-lab` and apply site-wide. Colours are repainted with a full-screen `backdrop-filter` layer, so games need no changes — just include `<script src="theme.js"></script>` in new pages.
 
+If a game names players or pieces by colour ("Orange's turn"), declare those words before `createApp` so the Design Lab renames them to the colour actually shown:
+
+```js
+window.DESIGN_COLOR_WORDS = [{ hex: '#f97316', en: 'Orange', he: 'כתום', es: 'Naranja' }, …];
+```
+
+Use the piece's real colour (pure `#111111` / `#f1f5f9` for black/white sides). Don't declare words that describe real-world colours (flags, buoys, maps): those must stay true.
+
 ## Visual conventions
 
 - Dark theme: `background: #0d1117`, text `#c9d1d9`, borders `#30363d / #21262d`.

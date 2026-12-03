@@ -582,6 +582,9 @@ function storeSeedPositions(n) {
 
 const SAVE_KEY = 'mancala-save';
 
+// Lets the Design Lab rename these colours when it repaints the page (see theme.js).
+window.DESIGN_COLOR_WORDS = [{ hex: '#f59e0b', en: 'Amber', he: 'ענבר', es: 'Ámbar' }, { hex: '#2dd4bf', en: 'Teal', he: 'טורקיז', es: 'Turquesa' }];
+
 createApp({
   components: { NetPanel },
   setup() {

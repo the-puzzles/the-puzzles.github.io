@@ -58,6 +58,171 @@
     return f.join(' ');
   }
 
+  /* ── Colour words ──────────────────────────────────────────────────
+     A game that names players or pieces by colour declares them, e.g.
+       window.DESIGN_COLOR_WORDS = [{ hex: '#f97316', en: 'Orange', he: 'כתום', es: 'Naranja' }, …]
+     and while a filter is on, those words are renamed to whatever colour is now shown.
+     It's opt-in because elsewhere colour words describe the real world (flags, buoys)
+     and must stay true. */
+
+  // CSS filter functions as sRGB matrices, per the Filter Effects spec, applied in the same order.
+  function filterRgb(rgb) {
+    let [r, g, b] = rgb;
+    const clamp = v => Math.min(1, Math.max(0, v));
+    const mat = m => { [r, g, b] = [m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b].map(clamp); };
+    if (s.invert) { const a = s.invert / 100; [r, g, b] = [r, g, b].map(v => a * (1 - v) + (1 - a) * v); }
+    if (s.hue) {
+      const t = s.hue * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
+      mat([.213 + c * .787 - n * .213, .715 - c * .715 - n * .715, .072 - c * .072 + n * .928,
+           .213 - c * .213 + n * .143, .715 + c * .285 + n * .140, .072 - c * .072 - n * .283,
+           .213 - c * .213 - n * .787, .715 - c * .715 + n * .715, .072 + c * .928 + n * .072]);
+    }
+    if (s.sat !== 100) {
+      const k = s.sat / 100;
+      mat([.213 + .787 * k, .715 - .715 * k, .072 - .072 * k, .213 - .213 * k, .715 + .285 * k, .072 - .072 * k, .213 - .213 * k, .715 - .715 * k, .072 + .928 * k]);
+    }
+    if (s.contrast !== 100) { const k = s.contrast / 100; [r, g, b] = [r, g, b].map(v => clamp((v - .5) * k + .5)); }
+    if (s.bright !== 100) { const k = s.bright / 100; [r, g, b] = [r, g, b].map(v => clamp(v * k)); }
+    if (s.sepia) {
+      const a = 1 - s.sepia / 100;
+      mat([.393 + .607 * a, .769 - .769 * a, .189 - .189 * a, .349 - .349 * a, .686 + .314 * a, .168 - .168 * a, .272 - .272 * a, .534 - .534 * a, .131 + .869 * a]);
+    }
+    if (s.gray) {
+      const a = 1 - s.gray / 100;
+      mat([.2126 + .7874 * a, .7152 - .7152 * a, .0722 - .0722 * a, .2126 - .2126 * a, .7152 + .2848 * a, .0722 - .0722 * a, .2126 - .2126 * a, .7152 - .7152 * a, .0722 + .9278 * a]);
+    }
+    return [r, g, b];
+  }
+
+  function hexRgb(hex) {
+    const h = hex.replace('#', '');
+    const f = h.length === 3 ? h.split('').map(c => c + c) : h.match(/../g);
+    return f.map(x => parseInt(x, 16) / 255);
+  }
+
+  function category([r, g, b]) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (l < .13) return 'black';
+    if (sat < .18 || d < .14) return l > .75 ? 'white' : l < .25 ? 'black' : 'gray';
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    if ((h < 50) && l < .32) return 'brown';
+    if (h < 14 || h >= 340) return l > .72 ? 'pink' : 'red';
+    if (h < 42) return 'orange';
+    if (h < 66) return 'yellow';
+    if (h < 160) return 'green';
+    if (h < 186) return 'teal';
+    if (h < 200) return 'cyan';
+    if (h < 250) return 'blue';
+    if (h < 290) return 'purple';
+    return 'pink';
+  }
+
+  // es: [singular, feminine plural] because chess-like games name sides "Blancas" / "Negras".
+  const NAMES = {
+    red:    { en: 'Red',    he: 'אדום',   es: ['Rojo', 'Rojas'] },
+    orange: { en: 'Orange', he: 'כתום',   es: ['Naranja', 'Naranjas'] },
+    yellow: { en: 'Yellow', he: 'צהוב',   es: ['Amarillo', 'Amarillas'] },
+    green:  { en: 'Green',  he: 'ירוק',   es: ['Verde', 'Verdes'] },
+    teal:   { en: 'Teal',   he: 'טורקיז', es: ['Turquesa', 'Turquesas'] },
+    cyan:   { en: 'Cyan',   he: 'תכלת',   es: ['Cian', 'Cianes'] },
+    blue:   { en: 'Blue',   he: 'כחול',   es: ['Azul', 'Azules'] },
+    purple: { en: 'Purple', he: 'סגול',   es: ['Morado', 'Moradas'] },
+    pink:   { en: 'Pink',   he: 'ורוד',   es: ['Rosa', 'Rosas'] },
+    brown:  { en: 'Brown',  he: 'חום',    es: ['Marrón', 'Marrones'] },
+    gray:   { en: 'Gray',   he: 'אפור',   es: ['Gris', 'Grises'] },
+    white:  { en: 'White',  he: 'לבן',    es: ['Blanco', 'Blancas'] },
+    black:  { en: 'Black',  he: 'שחור',   es: ['Negro', 'Negras'] },
+  };
+
+  function matchCase(word, model) {
+    if (model === model.toUpperCase() && model !== model.toLowerCase()) return word.toUpperCase();
+    if (model[0] === model[0].toLowerCase()) return word.toLowerCase();
+    return word;
+  }
+
+  let wordTable = null, wordRe = null;
+  function buildWords() {
+    const list = window.DESIGN_COLOR_WORDS;
+    if (!Array.isArray(list) || !list.length) return false;
+    wordTable = new Map();
+    for (const w of list) {
+      for (const lang of ['en', 'he', 'es']) {
+        if (!w[lang]) continue;
+        wordTable.set(w[lang].toLowerCase(), { hex: w.hex, lang, plural: lang === 'es' && /as$/i.test(w[lang]) });
+      }
+    }
+    const alts = [...wordTable.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    wordRe = new RegExp(`(?<![\\p{L}])(${alts.join('|')})(?![\\p{L}])`, 'giu');
+    return true;
+  }
+
+  // hex → new colour category, or null to keep the game's word: either the colour still reads the
+  // same (keeps nice names like Amber or Violet), or another declared colour lands on the same name,
+  // where renaming would make two players indistinguishable (e.g. both "Gray" in Mono).
+  function targets() {
+    const hexes = [...new Set([...wordTable.values()].map(e => e.hex.toLowerCase()))];
+    const after = new Map(hexes.map(h => [h, category(filterRgb(hexRgb(h)))]));
+    const out = new Map();
+    for (const h of hexes) {
+      const a = after.get(h);
+      const clash = hexes.some(o => o !== h && after.get(o) === a);
+      out.set(h, clash || a === category(hexRgb(h)) ? null : a);
+    }
+    return out;
+  }
+
+  function rename(text, map) {
+    if (!filterString()) return text;
+    return text.replace(wordRe, m => {
+      const e = wordTable.get(m.toLowerCase());
+      const after = map.get(e.hex.toLowerCase());
+      if (!after) return m;
+      const n = NAMES[after][e.lang];
+      return matchCase(Array.isArray(n) ? n[e.plural ? 1 : 0] : n, m);
+    });
+  }
+
+  // Remember each node's original text so renaming is always done from the source and can be undone.
+  const origText = new WeakMap();
+  const ATTRS = ['title', 'aria-label', 'placeholder'];
+  function relabelNode(node, get, set, key, map) {
+    let rec = origText.get(node);
+    if (!rec) origText.set(node, rec = {});
+    const cur = get();
+    const src = rec[key] && cur === rec[key].shown ? rec[key].orig : cur;
+    const out = rename(src, map);
+    rec[key] = { orig: src, shown: out };
+    if (out !== cur) set(out);
+  }
+  function relabel() {
+    if (!wordTable && !buildWords()) return;
+    const map = targets();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const p = n.parentNode;
+      if (!p || !p.closest || p.closest('#design-lab, script, style')) continue;
+      relabelNode(n, () => n.nodeValue, v => { n.nodeValue = v; }, 'text', map);
+    }
+    for (const a of ATTRS) {
+      document.body.querySelectorAll(`[${a}]`).forEach(elm => {
+        if (!elm.closest('#design-lab')) relabelNode(elm, () => elm.getAttribute(a), v => elm.setAttribute(a, v), a, map);
+      });
+    }
+  }
+  let relabelQueued = false;
+  function queueRelabel() {
+    if (relabelQueued) return;
+    relabelQueued = true;
+    requestAnimationFrame(() => { relabelQueued = false; relabel(); });
+  }
+  function watchText() {
+    if (!buildWords()) return;
+    new MutationObserver(queueRelabel).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    queueRelabel();
+  }
+
   function apply() {
     let css = `${TITLE_SEL} { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }`;
     if (BGS[s.bg]) css += `html, body { background: ${BGS[s.bg]} !important; }`;
@@ -80,6 +245,7 @@
       veil = null;
     }
     if (panel) syncPanel();
+    if (wordTable) queueRelabel();
   }
 
   /* ── Panel ─────────────────────────────────────────────────────── */
@@ -178,5 +344,8 @@
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(TITLE_SEL)) e.preventDefault(); });
 
   apply();
-  if (!document.body) document.addEventListener('DOMContentLoaded', apply);
+  // Games declare DESIGN_COLOR_WORDS in their own scripts at the end of <body>, so wait for those.
+  const ready = () => { apply(); watchText(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
 })();
