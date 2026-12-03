@@ -86,6 +86,7 @@ Use the piece's real colour (pure `#111111` / `#f1f5f9` for black/white sides). 
 | World Flags     | `worldflags-save` |
 | Sea Signals     | `seasignals-save` |
 | Roman Numerals  | `roman-save` |
+| Chess           | `chess-save` |
 
 New games: use `<gamename>-save`.
 
