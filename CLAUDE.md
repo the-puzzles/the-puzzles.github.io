@@ -72,6 +72,7 @@ Private educational games live in the `Education` category (`hidden: true` in `C
 | World Capitals  | `worldcapitals-save` |
 | World Flags     | `worldflags-save` |
 | Sea Signals     | `seasignals-save` |
+| Roman Numerals  | `roman-save` |
 
 New games: use `<gamename>-save`.
 

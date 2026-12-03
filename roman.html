@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roman Numerals</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 20px 16px 48px; }
+#app { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.top-bar { max-width: 600px; }
+
+h1 {
+  font-size: 2rem; font-weight: 900; letter-spacing: .08em; text-align: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  background: linear-gradient(135deg, #eab308, #a855f7);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 2px;
+}
+.tagline { color: #6e7681; font-size: .82rem; margin-bottom: 16px; text-align: center; max-width: 480px; }
+
+.score-bar { display: flex; gap: 10px; margin-bottom: 14px; }
+.score-item {
+  background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+  padding: 6px 14px; min-width: 70px; text-align: center;
+}
+.score-label { font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: #6e7681; }
+.score-val { font-size: 1.2rem; font-weight: 800; }
+.score-ok   .score-val { color: #eab308; }
+.score-help .score-val { color: #fb923c; }
+.score-miss .score-val { color: #f87171; }
+.score-left .score-val { color: #8b949e; }
+
+.mode-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+.mode-bar.last { margin-bottom: 14px; }
+.mode-btn {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  border-radius: 8px; padding: 5px 12px; font-size: .78rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.mode-btn.active { background: #2a1f05; border-color: #eab308; color: #eab308; }
+.mode-btn:hover:not(.active) { color: #c9d1d9; border-color: #6e7681; }
+
+.tablet {
+  --w: min(480px, calc(100vw - 32px));
+  width: var(--w); min-height: 9.5rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: linear-gradient(180deg, #1d1a16, #15130f);
+  border: 1px solid #3b3326; border-radius: 14px; padding: 16px; margin-bottom: 12px;
+  box-shadow: inset 0 0 30px rgba(0,0,0,.45);
+}
+.tablet small { font-size: .72rem; font-weight: 600; color: #8b7d63; }
+.carved {
+  font-family: Georgia, 'Times New Roman', serif; font-weight: 700; letter-spacing: .12em;
+  font-size: clamp(2rem, 11vw, 3.4rem); color: #f3e3bd; line-height: 1.1; text-align: center;
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(234,179,8,.15);
+  word-break: break-all; animation: pop .3s ease-out;
+}
+.carved.num { letter-spacing: .04em; font-family: inherit; font-weight: 800; }
+@keyframes pop { from { transform: scale(.95); opacity: 0; } }
+
+.status {
+  height: 2.2rem; display: flex; align-items: center; justify-content: center;
+  font-size: .92rem; font-weight: 600; color: #8b949e; text-align: center;
+}
+.status.ok  { color: #eab308; }
+.status.bad { color: #f87171; }
+
+.answer-row { display: flex; gap: 8px; width: min(480px, calc(100vw - 32px)); margin-bottom: 10px; }
+.answer {
+  flex: 1; min-width: 0; padding: 11px 14px; border-radius: 10px; direction: ltr; text-align: center;
+  background: #161b22; border: 2px solid #30363d; color: #e6edf3;
+  font-size: 1.4rem; font-weight: 700; font-family: Georgia, serif; letter-spacing: .1em; min-height: 3.2rem;
+}
+input.answer:focus { outline: none; border-color: #eab308; }
+.answer.shake { animation: shake .35s; border-color: #f87171; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.btn {
+  background: #2a1f05; border: 2px solid #eab308; color: #eab308;
+  padding: 10px 16px; border-radius: 10px; font-size: .88rem; font-weight: 700;
+  font-family: inherit; cursor: pointer; transition: opacity .15s;
+}
+.btn:hover:not(:disabled) { opacity: .85; }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: min(480px, calc(100vw - 32px)); margin-bottom: 12px; direction: ltr; }
+.key {
+  background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 8px 4px;
+  color: #f3e3bd; font-family: Georgia, serif; font-size: 1.35rem; font-weight: 700; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+}
+.key small { font-family: 'Segoe UI', system-ui, sans-serif; font-size: .62rem; color: #6e7681; font-weight: 600; }
+.key:hover:not(:disabled) { border-color: #eab308; }
+.key:disabled { opacity: .4; cursor: default; }
+.key.util { color: #8b949e; font-family: inherit; font-size: 1.1rem; justify-content: center; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; direction: ltr; }
+.chip {
+  border-radius: 8px; padding: 4px 9px; text-align: center; border: 1px solid;
+  font-family: Georgia, serif; font-weight: 700; font-size: 1rem; line-height: 1.15;
+}
+.chip small { display: block; font-family: 'Segoe UI', system-ui, sans-serif; font-size: .66rem; font-weight: 600; opacity: .85; }
+.chip.p3 { color: #c084fc; border-color: #6b21a8; background: #1e1029; }
+.chip.p2 { color: #60a5fa; border-color: #1e3a8a; background: #0d1a30; }
+.chip.p1 { color: #4ade80; border-color: #166534; background: #0b2016; }
+.chip.p0 { color: #eab308; border-color: #854d0e; background: #231a05; }
+.plus { color: #484f58; align-self: center; font-weight: 700; }
+.explain { min-height: 3.6rem; margin-bottom: 10px; width: min(480px, calc(100vw - 32px)); }
+
+.btn-ghost {
+  background: none; border: 1px solid #30363d; color: #8b949e;
+  padding: 7px 14px; border-radius: 8px; font-size: .8rem; font-weight: 600;
+  font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.btn-ghost:hover:not(:disabled) { color: #c9d1d9; border-color: #6e7681; }
+.btn-ghost:disabled { opacity: .4; cursor: default; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
+
+.summary {
+  background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+  padding: 18px 16px; width: min(600px, calc(100vw - 32px)); margin-bottom: 14px; text-align: center;
+}
+.summary-title { font-size: 1.3rem; font-weight: 800; color: #e6edf3; margin-bottom: 4px; }
+.summary-sub { color: #8b949e; font-size: .85rem; margin-bottom: 14px; }
+.review { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; direction: ltr; }
+.review div { font-size: .85rem; font-weight: 600; }
+.review b { font-family: Georgia, serif; }
+.review .ok { color: #eab308; } .review .help { color: #fb923c; } .review .miss { color: #f87171; }
+
+.learn { width: min(600px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.panel { background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 14px; }
+.panel h2 { font-size: .95rem; color: #e6edf3; margin-bottom: 10px; }
+.symbols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; direction: ltr; }
+.symbol { text-align: center; background: #1d1a16; border: 1px solid #3b3326; border-radius: 8px; padding: 8px 2px; }
+.symbol b { display: block; font-family: Georgia, serif; font-size: 1.6rem; color: #f3e3bd; }
+.symbol span { font-size: .8rem; color: #8b949e; font-weight: 600; }
+.rules { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: .85rem; line-height: 1.45; }
+.rules li b { color: #eab308; font-family: Georgia, serif; letter-spacing: .05em; }
+.converter input { width: 100%; margin-bottom: 10px; font-size: 1.2rem; }
+.conv-result { font-size: .95rem; font-weight: 700; color: #e6edf3; text-align: center; margin-bottom: 10px; direction: ltr; }
+.conv-result.bad { color: #f87171; font-weight: 600; font-size: .85rem; }
+
+.footer-row { display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ T('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
+    </div>
+  </div>
+
+  <h1>{{ T('title') }}</h1>
+  <p class="tagline">{{ T('tagline') }}</p>
+
+  <div v-if="mode !== 'learn'" class="score-bar">
+    <div class="score-item score-ok"><div class="score-label">{{ T('correct') }}</div><div class="score-val">{{ counts.ok }}</div></div>
+    <div class="score-item score-help"><div class="score-label">{{ T('helped') }}</div><div class="score-val">{{ counts.help }}</div></div>
+    <div class="score-item score-miss"><div class="score-label">{{ T('missed') }}</div><div class="score-val">{{ counts.miss }}</div></div>
+    <div class="score-item score-left"><div class="score-label">{{ T('left') }}</div><div class="score-val">{{ order.length - idx }}</div></div>
+  </div>
+
+  <div class="mode-bar">
+    <button v-for="m in MODES" :key="m" class="mode-btn" :class="{active: mode === m}" @click="setMode(m)">{{ T(m) }}</button>
+  </div>
+  <div v-if="mode !== 'learn'" class="mode-bar last">
+    <button v-for="l in LEVELS" :key="l.id" class="mode-btn" dir="ltr" :class="{active: level === l.id}" @click="setLevel(l.id)">{{ T(l.id) }}</button>
+  </div>
+
+  <div v-if="mode === 'learn'" class="learn">
+    <div class="panel">
+      <h2>{{ T('symbolsTitle') }}</h2>
+      <div class="symbols">
+        <div v-for="[v, r] in SYMBOLS" :key="r" class="symbol"><b>{{ r }}</b><span>{{ v }}</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>{{ T('rulesTitle') }}</h2>
+      <ul class="rules">
+        <li v-for="(r, i) in RULES" :key="i" v-html="r[lang] || r.en"></li>
+      </ul>
+    </div>
+    <div class="panel converter">
+      <h2>{{ T('convTitle') }}</h2>
+      <input v-model="conv" class="answer" :placeholder="T('convPlaceholder')" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <template v-if="convResult">
+        <div class="conv-result" :class="{bad: convResult.error}">{{ convResult.error ? T(convResult.error) : convResult.text }}</div>
+        <div v-if="!convResult.error" class="chips">
+          <template v-for="(c, i) in convResult.parts" :key="i">
+            <span v-if="i" class="plus">+</span>
+            <div class="chip" :class="'p' + c.place">{{ c.r }}<small>{{ c.v }}</small></div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <template v-else-if="!finished">
+    <div class="tablet">
+      <small>{{ mode === 'read' ? T('askRead') : T('askWrite') }}</small>
+      <div :key="target" class="carved" :class="{num: mode === 'write'}">{{ mode === 'read' ? toRoman(target) : target }}</div>
+    </div>
+
+    <div class="status" :class="feedback && feedback.kind">{{ feedback ? feedback.text() : '' }}</div>
+
+    <form v-if="mode === 'read'" class="answer-row" @submit.prevent="submit">
+      <input ref="inputEl" v-model="guess" class="answer" :class="{shake}" inputmode="numeric" pattern="[0-9]*"
+        autocomplete="off" :placeholder="T('placeholderNum')" :disabled="locked">
+      <button class="btn" type="submit" :disabled="locked || !guess.trim()">{{ T('check') }}</button>
+    </form>
+    <template v-else>
+      <div class="answer-row">
+        <div class="answer" :class="{shake}">{{ guess }}</div>
+        <button class="btn" @click="submit" :disabled="locked || !guess">{{ T('check') }}</button>
+      </div>
+      <div class="keys">
+        <button v-for="[v, r] in SYMBOLS" :key="r" class="key" @click="press(r)" :disabled="locked">{{ r }}<small>{{ v }}</small></button>
+        <button class="key util" @click="backspace" :disabled="locked || !guess">⌫</button>
+      </div>
+    </template>
+
+    <div class="explain">
+      <div v-if="showParts" class="chips">
+        <template v-for="(c, i) in parts(target)" :key="i">
+          <span v-if="i" class="plus">+</span>
+          <div class="chip" :class="'p' + c.place">{{ locked || mode === 'read' ? c.r : '?' }}<small>{{ locked || mode === 'write' ? c.v : '?' }}</small></div>
+        </template>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn-ghost" @click="hint" :disabled="locked || showParts">💡 {{ T('hint') }}</button>
+      <button class="btn-ghost" @click="reveal" :disabled="locked">{{ T('reveal') }}</button>
+    </div>
+  </template>
+
+  <div v-else class="summary">
+    <div class="summary-title">{{ counts.ok }} / {{ order.length }}</div>
+    <div class="summary-sub">{{ T('best') }}: {{ best[bestKey] || 0 }} / {{ order.length }} · {{ T('done') }}</div>
+    <div class="review">
+      <div v-for="n in order" :key="n" :class="results[n]"><b>{{ toRoman(n) }}</b> = {{ n }}</div>
+    </div>
+  </div>
+
+  <div v-if="mode !== 'learn'" class="footer-row">
+    <button class="btn-ghost" @click="newRound">{{ T('newRound') }}</button>
+    <button class="btn-ghost" @click="resetBest">{{ T('resetBest') }}</button>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed, nextTick, onMounted, onBeforeUnmount } = Vue;
+
+const SAVE_KEY = 'roman-save';
+const LANGS = ['en', 'he', 'es'];
+const MODES = ['read', 'write', 'learn'];
+const LEVELS = [
+  { id: 'lv10', lo: 1, hi: 10 },
+  { id: 'lv50', lo: 1, hi: 50 },
+  { id: 'lv100', lo: 1, hi: 100 },
+  { id: 'lv1000', lo: 1, hi: 1000 },
+  { id: 'lvYears', lo: 1066, hi: 2030 },
+  { id: 'lvAll', lo: 1, hi: 3999 },
+];
+const ROUND = 10;
+const SYMBOLS = [[1, 'I'], [5, 'V'], [10, 'X'], [50, 'L'], [100, 'C'], [500, 'D'], [1000, 'M']];
+const SYM_VAL = Object.fromEntries(SYMBOLS.map(([v, r]) => [r, v]));
+const DIGITS = [
+  ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'],
+  ['', 'X', 'XX', 'XXX', 'XL', 'L', 'LX', 'LXX', 'LXXX', 'XC'],
+  ['', 'C', 'CC', 'CCC', 'CD', 'D', 'DC', 'DCC', 'DCCC', 'CM'],
+  ['', 'M', 'MM', 'MMM'],
+];
+
+const STRINGS = {
+  back:      { en: 'All Games', he: 'כל המשחקים', es: 'Todos los juegos' },
+  title:     { en: 'ROMAN NUMERALS', he: 'ספרות רומיות', es: 'NÚMEROS ROMANOS' },
+  tagline:   { en: 'Read and write numbers the way the Romans carved them: I, V, X, L, C, D, M.',
+               he: 'קראו וכתבו מספרים כמו שהרומאים חרטו אותם: I, V, X, L, C, D, M.',
+               es: 'Lee y escribe números como los tallaban los romanos: I, V, X, L, C, D, M.' },
+  correct:   { en: 'Correct', he: 'נכון', es: 'Bien' },
+  helped:    { en: 'Helped', he: 'בעזרה', es: 'Con ayuda' },
+  missed:    { en: 'Missed', he: 'פספוס', es: 'Fallos' },
+  left:      { en: 'Left', he: 'נותרו', es: 'Quedan' },
+  read:      { en: '📜 Read', he: '📜 קריאה', es: '📜 Leer' },
+  write:     { en: '✍️ Write', he: '✍️ כתיבה', es: '✍️ Escribir' },
+  learn:     { en: '📖 Learn', he: '📖 לימוד', es: '📖 Aprender' },
+  lv10:      { en: '1–10', he: '1–10', es: '1–10' },
+  lv50:      { en: '1–50', he: '1–50', es: '1–50' },
+  lv100:     { en: '1–100', he: '1–100', es: '1–100' },
+  lv1000:    { en: '1–1000', he: '1–1000', es: '1–1000' },
+  lvYears:   { en: '🏛️ Years', he: '🏛️ שנים', es: '🏛️ Años' },
+  lvAll:     { en: '1–3999', he: '1–3999', es: '1–3999' },
+  askRead:   { en: 'What number is this?', he: 'איזה מספר זה?', es: '¿Qué número es este?' },
+  askWrite:  { en: 'Write it in Roman numerals', he: 'כתבו בספרות רומיות', es: 'Escríbelo en números romanos' },
+  placeholderNum: { en: 'Number', he: 'מספר', es: 'Número' },
+  check:     { en: 'Check', he: 'בדיקה', es: 'Comprobar' },
+  hint:      { en: 'Break it down', he: 'פירוק', es: 'Descomponer' },
+  reveal:    { en: 'Show answer', he: 'הצג תשובה', es: 'Ver respuesta' },
+  wrong:     { en: 'Not quite — try again', he: 'לא בדיוק — נסו שוב', es: 'No exactamente, inténtalo otra vez' },
+  tooBig:    { en: 'Too big', he: 'גדול מדי', es: 'Demasiado grande' },
+  tooSmall:  { en: 'Too small', he: 'קטן מדי', es: 'Demasiado pequeño' },
+  nonStd:    { en: 'Same value, but not the standard way — shorter, with subtraction', he: 'אותו ערך, אבל לא בכתיב התקני — קצר יותר, בעזרת חיסור', es: 'Mismo valor, pero no es la forma estándar: más corta, con resta' },
+  invalid:   { en: 'That isn\'t a valid Roman numeral', he: 'זה לא מספר רומי תקין', es: 'Eso no es un número romano válido' },
+  itWas:     { en: 'It was', he: 'התשובה', es: 'Era' },
+  newRound:  { en: 'New round', he: 'סבב חדש', es: 'Nueva ronda' },
+  resetBest: { en: 'Reset best', he: 'אפס שיא', es: 'Borrar récord' },
+  best:      { en: 'Best', he: 'שיא', es: 'Récord' },
+  done:      { en: 'Round complete', he: 'הסבב הסתיים', es: 'Ronda terminada' },
+  symbolsTitle: { en: 'The seven symbols', he: 'שבעת הסמלים', es: 'Los siete símbolos' },
+  rulesTitle:   { en: 'The rules', he: 'הכללים', es: 'Las reglas' },
+  convTitle:    { en: 'Try it: type a number or a Roman numeral', he: 'נסו: הקלידו מספר או מספר רומי', es: 'Pruébalo: escribe un número o un número romano' },
+  convPlaceholder: { en: 'e.g. 1994 or MCMXCIV', he: 'למשל 1994 או MCMXCIV', es: 'p. ej. 1994 o MCMXCIV' },
+  range:     { en: 'Roman numerals go from 1 to 3999', he: 'ספרות רומיות הן מ-1 עד 3999', es: 'Los números romanos van del 1 al 3999' },
+};
+
+const RULES = [
+  { en: 'Big to small means <b>add</b>: <b>VI</b> = 5 + 1 = 6, <b>LXX</b> = 50 + 10 + 10 = 70.',
+    he: 'מגדול לקטן — <b>מחברים</b>: <b>VI</b> = 5 + 1 = 6, <b>LXX</b> = 50 + 10 + 10 = 70.',
+    es: 'De mayor a menor se <b>suma</b>: <b>VI</b> = 5 + 1 = 6, <b>LXX</b> = 50 + 10 + 10 = 70.' },
+  { en: 'A small symbol before a bigger one means <b>subtract</b>: <b>IV</b> = 4, <b>IX</b> = 9.',
+    he: 'סמל קטן לפני סמל גדול — <b>מחסרים</b>: <b>IV</b> = 4, <b>IX</b> = 9.',
+    es: 'Un símbolo pequeño antes de uno mayor se <b>resta</b>: <b>IV</b> = 4, <b>IX</b> = 9.' },
+  { en: 'Only six pairs subtract: <b>IV IX XL XC CD CM</b> (4, 9, 40, 90, 400, 900). So 99 is XCIX, not IC.',
+    he: 'רק שישה זוגות מחסרים: <b>IV IX XL XC CD CM</b> (4, 9, 40, 90, 400, 900). לכן 99 הוא XCIX ולא IC.',
+    es: 'Solo seis parejas restan: <b>IV IX XL XC CD CM</b> (4, 9, 40, 90, 400, 900). Así, 99 es XCIX, no IC.' },
+  { en: 'No symbol repeats more than three times in a row (<b>III</b> = 3, but 4 is <b>IV</b>). <b>V</b>, <b>L</b> and <b>D</b> never repeat.',
+    he: 'אף סמל לא חוזר יותר משלוש פעמים ברצף (<b>III</b> = 3, אבל 4 הוא <b>IV</b>). <b>V</b>, <b>L</b> ו-<b>D</b> לעולם לא חוזרים.',
+    es: 'Ningún símbolo se repite más de tres veces seguidas (<b>III</b> = 3, pero 4 es <b>IV</b>). <b>V</b>, <b>L</b> y <b>D</b> nunca se repiten.' },
+  { en: 'Write big numbers place by place: 1994 = 1000 + 900 + 90 + 4 = <b>M CM XC IV</b> → <b>MCMXCIV</b>.',
+    he: 'מספר גדול כותבים לפי ספרות: 1994 = 1000 + 900 + 90 + 4 = <b>M CM XC IV</b> ← <b>MCMXCIV</b>.',
+    es: 'Los números grandes se escriben por cifras: 1994 = 1000 + 900 + 90 + 4 = <b>M CM XC IV</b> → <b>MCMXCIV</b>.' },
+  { en: 'There is no zero, and the largest standard numeral is <b>MMMCMXCIX</b> = 3999. You still see them on clocks, book chapters, kings (Louis XIV) and film credits.',
+    he: 'אין אפס, והמספר התקני הגדול ביותר הוא <b>MMMCMXCIX</b> = 3999. רואים אותם עד היום בשעונים, בפרקי ספרים, בשמות מלכים (לואי ה-XIV) ובכתוביות של סרטים.',
+    es: 'No existe el cero, y el mayor número estándar es <b>MMMCMXCIX</b> = 3999. Aún se ven en relojes, capítulos, reyes (Luis XIV) y créditos de películas.' },
+];
+
+function toRoman(n) {
+  return DIGITS[3][Math.floor(n / 1000)] + DIGITS[2][Math.floor(n / 100) % 10] + DIGITS[1][Math.floor(n / 10) % 10] + DIGITS[0][n % 10];
+}
+function parts(n) {
+  const out = [];
+  for (let p = 3; p >= 0; p--) {
+    const d = Math.floor(n / 10 ** p) % 10;
+    if (d) out.push({ r: DIGITS[p][d], v: d * 10 ** p, place: p });
+  }
+  return out;
+}
+// Reads any string of Roman symbols with the add/subtract rule, so a non-standard spelling
+// like IIII or IC still gets a value and can be told apart from plain nonsense.
+function looseValue(s) {
+  if (!s || /[^IVXLCDM]/.test(s)) return null;
+  let total = 0;
+  for (let i = 0; i < s.length; i++) {
+    const v = SYM_VAL[s[i]], next = SYM_VAL[s[i + 1]] || 0;
+    total += v < next ? -v : v;
+  }
+  return total > 0 ? total : null;
+}
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function pickNumbers(level) {
+  const { lo, hi } = LEVELS.find(l => l.id === level);
+  const set = new Set();
+  const count = Math.min(ROUND, hi - lo + 1);
+  while (set.size < count) set.add(lo + Math.floor(Math.random() * (hi - lo + 1)));
+  return shuffle([...set]);
+}
+
+const FW_COLORS = ['#eab308', '#a855f7', '#f3e3bd', '#fde047', '#c084fc'];
+function launchFireworks() {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const angle = Math.PI * 2 * i / 65;
+      const spd   = 2 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 2,
+        alpha: 1, color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+  const end = Date.now() + 3000;
+  let lastBurst = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (now - lastBurst > 420 && Date.now() < end - 500) {
+      burst(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.1 + Math.random() * 0.4));
+      lastBurst = now;
+    }
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    particles.splice(0, particles.length, ...particles.filter(p => p.alpha > 0));
+    if (Date.now() < end || particles.length > 0) requestAnimationFrame(frame);
+    else document.body.removeChild(canvas);
+  }
+  burst(canvas.width * 0.5, canvas.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+createApp({
+  setup() {
+    const lang      = ref('en');
+    const mode      = ref('read');
+    const level     = ref('lv10');
+    const order     = ref([]);
+    const idx       = ref(0);
+    const results   = ref({});
+    const best      = ref({});
+    const guess     = ref('');
+    const tries     = ref(0);
+    const locked    = ref(false);
+    const shake     = ref(false);
+    const feedback  = ref(null);
+    const showParts = ref(false);
+    const inputEl   = ref(null);
+    const conv      = ref('');
+
+    const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
+    const finished = computed(() => order.value.length > 0 && idx.value >= order.value.length);
+    const target = computed(() => finished.value ? null : order.value[idx.value]);
+    const bestKey = computed(() => mode.value + ':' + level.value);
+    const counts = computed(() => {
+      const c = { ok: 0, help: 0, miss: 0 };
+      for (const v of Object.values(results.value)) c[v]++;
+      return c;
+    });
+
+    const convResult = computed(() => {
+      const s = conv.value.trim().toUpperCase();
+      if (!s) return null;
+      if (/^\d+$/.test(s)) {
+        const n = +s;
+        if (n < 1 || n > 3999) return { error: 'range' };
+        return { text: `${n} = ${toRoman(n)}`, parts: parts(n) };
+      }
+      const v = looseValue(s);
+      if (v === null || v > 3999) return { error: 'invalid' };
+      if (toRoman(v) !== s) return { error: 'nonStd' };
+      return { text: `${s} = ${v}`, parts: parts(v) };
+    });
+
+    function save() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          mode: mode.value, level: level.value, order: order.value, idx: idx.value, results: results.value, best: best.value,
+        }));
+      } catch {}
+    }
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!s) return false;
+        if (MODES.includes(s.mode)) mode.value = s.mode;
+        if (LEVELS.some(l => l.id === s.level)) level.value = s.level;
+        best.value = s.best || {};
+        if (Array.isArray(s.order) && s.order.length && s.order.every(n => Number.isInteger(n) && n >= 1 && n <= 3999)) {
+          order.value = s.order;
+          idx.value = Math.min(s.idx || 0, s.order.length);
+          results.value = s.results || {};
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function focusInput() {
+      nextTick(() => { if (inputEl.value && matchMedia('(hover: hover)').matches) inputEl.value.focus(); });
+    }
+    function nextQuestion() {
+      guess.value = ''; tries.value = 0; feedback.value = null; locked.value = false; showParts.value = false;
+      save();
+      focusInput();
+    }
+    function advance(delay) {
+      locked.value = true;
+      showParts.value = true;
+      save();
+      setTimeout(() => {
+        idx.value++;
+        if (finished.value) {
+          if (counts.value.ok > (best.value[bestKey.value] || 0)) best.value = { ...best.value, [bestKey.value]: counts.value.ok };
+          if (counts.value.ok === order.value.length) launchFireworks();
+        }
+        nextQuestion();
+      }, delay);
+    }
+    function fail(key) {
+      tries.value++;
+      feedback.value = { kind: 'bad', text: () => T(key) };
+      shake.value = false;
+      nextTick(() => { shake.value = true; setTimeout(() => { shake.value = false; }, 400); });
+    }
+    function submit() {
+      if (locked.value || !guess.value.trim()) return;
+      const t = target.value;
+      if (mode.value === 'read') {
+        const n = parseInt(guess.value, 10);
+        if (n === t) return succeed();
+        return fail(isNaN(n) ? 'wrong' : n > t ? 'tooBig' : 'tooSmall');
+      }
+      const g = guess.value;
+      if (g === toRoman(t)) return succeed();
+      const v = looseValue(g);
+      if (v === t) return fail('nonStd');
+      if (v === null) return fail('invalid');
+      fail(v > t ? 'tooBig' : 'tooSmall');
+    }
+    function succeed() {
+      const t = target.value;
+      results.value = { ...results.value, [t]: tries.value === 0 && !showParts.value ? 'ok' : 'help' };
+      feedback.value = { kind: 'ok', text: () => `✓ ${toRoman(t)} = ${t}` };
+      advance(1800);
+    }
+    function reveal() {
+      if (locked.value) return;
+      const t = target.value;
+      results.value = { ...results.value, [t]: 'miss' };
+      guess.value = mode.value === 'read' ? String(t) : toRoman(t);
+      feedback.value = { kind: 'bad', text: () => `${T('itWas')}: ${toRoman(t)} = ${t}` };
+      advance(3000);
+    }
+    function hint() {
+      if (locked.value) return;
+      showParts.value = true;
+      focusInput();
+    }
+    function press(r) {
+      if (locked.value || guess.value.length >= 15) return;
+      guess.value += r;
+      if (feedback.value && feedback.value.kind === 'bad') feedback.value = null;
+    }
+    function backspace() {
+      if (!locked.value) guess.value = guess.value.slice(0, -1);
+    }
+    function onKey(e) {
+      if (mode.value !== 'write' || finished.value || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toUpperCase();
+      if (SYM_VAL[k]) { press(k); e.preventDefault(); }
+      else if (e.key === 'Backspace') { backspace(); e.preventDefault(); }
+      else if (e.key === 'Enter') { submit(); e.preventDefault(); }
+    }
+
+    function newRound() {
+      order.value = pickNumbers(level.value);
+      idx.value = 0; results.value = {};
+      nextQuestion();
+    }
+    function setMode(m) {
+      if (mode.value === m || locked.value) return;
+      mode.value = m;
+      if (m === 'learn') save(); else newRound();
+    }
+    function setLevel(l) {
+      if (level.value === l || locked.value) return;
+      level.value = l;
+      newRound();
+    }
+    function resetBest() { best.value = {}; save(); }
+    function setLang(l) {
+      lang.value = l;
+      document.documentElement.setAttribute('lang', l);
+      document.documentElement.setAttribute('dir', l === 'he' ? 'rtl' : 'ltr');
+      document.title = T('title');
+    }
+
+    onMounted(() => {
+      if (load()) nextQuestion(); else newRound();
+      const urlLang = new URLSearchParams(location.search).get('lang');
+      setLang(LANGS.includes(urlLang) ? urlLang : 'en');
+      window.addEventListener('keydown', onKey);
+    });
+    onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+
+    return {
+      MODES, LEVELS, SYMBOLS, RULES, lang, T, mode, level, order, idx, results, best, bestKey, guess, locked, shake,
+      feedback, showParts, inputEl, conv, convResult, finished, target, counts,
+      toRoman, parts, submit, reveal, hint, press, backspace, newRound, setMode, setLevel, resetBest, setLang,
+    };
+  },
+}).mount('#app');
+</script>
+</body>
+</html>
