@@ -70,6 +70,8 @@ h1 {
 }
 .item.movable { cursor: grab; }
 .item.out { opacity: .35; }
+.item.locked { opacity: .4; }
+.pick-note { width: 100%; color: #fde047; font-size: .74rem; }
 .rot-handle { cursor: grab; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
 .hit { fill: transparent; }
@@ -227,7 +229,7 @@ h1 {
       <rect x="0" y="500" width="400" height="8" fill="#334155"/>
       <g :data-f="frame">
         <g v-for="it in drawItems()" :key="it.key" class="item"
-           :class="{movable: it.part && !running, out: isOut(it)}"
+           :class="{movable: it.part && !running, out: isOut(it), locked: isLocked(it)}"
            :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
@@ -235,7 +237,7 @@ h1 {
           <circle v-if="isPicked(it)" class="pick-ring" :r="selR(it)"></circle>
         </g>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
-           :class="{movable: b.item.part && !running, out: isOut(b.item)}"
+           :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item)}"
            :transform="'translate(' + b.x + ' ' + b.y + ')'"
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
@@ -289,6 +291,7 @@ h1 {
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
     <span>{{ T('pickHint').replace('{n}', picked.length) }}</span>
+    <span v-if="pickNote" class="pick-note">🔒 {{ T('pickLocked') }}</span>
     <button class="btn" :disabled="!picked.length" @click="makeLink">{{ T('makeLink') }}</button>
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
@@ -811,6 +814,7 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Add a 🎯 goal and make your machine work once to share it as a challenge.', he: 'הוסיפו 🎯 מטרה והפעילו את המכונה בהצלחה פעם אחת כדי לשתף אותה כאתגר.', es: 'Añade una 🎯 meta y haz funcionar tu máquina una vez para compartirla como reto.' },
   pickHint:    { en: 'Tap the parts your friend must place ({n} chosen)', he: 'הקישו על החלקים שהחבר יצטרך להציב ({n} נבחרו)', es: 'Toca las piezas que tu amigo tendrá que colocar ({n} elegidas)' },
+  pickLocked:  { en: 'Goals and wired parts stay in place. Pick a ball, plank, spring…', he: 'מטרות וחלקים מחוברים נשארים במקום. בחרו כדור, קרש, קפיץ…', es: 'Las metas y las piezas conectadas se quedan fijas. Elige una bola, tabla, muelle…' },
   makeLink:    { en: 'Create link', he: 'צור קישור', es: 'Crear enlace' },
   cancel:      { en: 'Cancel', he: 'ביטול', es: 'Cancelar' },
   shareTitle:  { en: 'Send this challenge', he: 'שלחו את האתגר', es: 'Envía este reto' },
@@ -1402,9 +1406,18 @@ const app = createApp({
       picked.value = [];
       selUid.value = null;
     }
+    // goals and wired parts stay fixed so the shared level keeps its goals and wires
+    const pickable = part => !GOAL_TYPES[part.type] && !part.link && !placed.value.some(p => p.link === 'u' + part.uid);
+    const isLocked = it => picking.value && it.part && !pickable(it.part);
+    const pickNote = ref(false);
+    let pickNoteTimer = 0;
     function togglePick(part) {
-      // wired parts stay fixed so the link survives in the shared level
-      if (GOAL_TYPES[part.type] || part.link || placed.value.some(p => p.link === 'u' + part.uid)) return;
+      if (!pickable(part)) {
+        pickNote.value = true;
+        clearTimeout(pickNoteTimer);
+        pickNoteTimer = setTimeout(() => { pickNote.value = false; }, 2500);
+        return;
+      }
       picked.value = picked.value.includes(part.uid) ? picked.value.filter(u => u !== part.uid) : [...picked.value, part.uid];
     }
     function makeLink() {
@@ -1501,7 +1514,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      isLocked, pickNote, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
