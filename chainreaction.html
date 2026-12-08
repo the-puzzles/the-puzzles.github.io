@@ -1636,56 +1636,53 @@ const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 
 
 const PartShape = {
   props: ['it', 'time'],
-  // Parts mutate their simulation state in place, so every computed that reads it also reads
-  // `time` (which changes every frame); otherwise Vue would cache the first value for the run.
+  // Parts mutate their simulation state in place, so every computed reads `time` first (it changes
+  // every frame); one that skips it, even on an early return, is cached by Vue for the whole run.
   computed: {
-    ty() { return this.it.item ? this.it.kind : this.it.type; },
-    rot() { return 'rotate(' + (this.it.rot || 0) + ')'; },
-    len() { return (PART[this.ty] || {}).len || 0; },
-    r() { return BALL[this.ty] ? BALL[this.ty].r : 0; },
-    spin() { return 'rotate(' + ((this.it.ang || 0) * 180 / Math.PI) + ')'; },
-    flash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
-    arc() { return 'M30 -30A60 60 0 0 1 -30 30'; },
-    squash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
-    beltOff() { return this.it.seg && !this.it.seg.belt ? 0 : ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
+    ty() { this.time; return this.it.item ? this.it.kind : this.it.type; },
+    rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
+    len() { this.time; return (PART[this.ty] || {}).len || 0; },
+    r() { this.time; return BALL[this.ty] ? BALL[this.ty].r : 0; },
+    spin() { this.time; return 'rotate(' + ((this.it.ang || 0) * 180 / Math.PI) + ')'; },
+    flash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
+    arc() { this.time; return 'M30 -30A60 60 0 0 1 -30 30'; },
+    squash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
+    beltOff() { this.time; return this.it.seg && !this.it.seg.belt ? 0 : ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
     magOn() { this.time; return !this.it.magnet || this.it.magnet.on; },
     fanOn() { this.time; return this.it.fan ? this.it.fan.on : !this.it.off; },
-    fanSpin() { return this.fanOn ? this.time * 28 : 0.6; },
+    fanSpin() { this.time; return this.fanOn ? this.time * 28 : 0.6; },
     seeDeg() { this.time; return (this.it.rotor ? this.it.rotor.th : (this.it.flip ? SEE_A : -SEE_A)) * 180 / Math.PI; },
-    hw() { return (this.it.w || 70) / 2; },
-    h() { return this.it.h || 50; },
+    hw() { this.time; return (this.it.w || 70) / 2; },
+    h() { this.time; return this.it.h || 50; },
     ok() { this.time; return this.it.basket && this.it.basket.ok; },
-    bellSwing() {
+    bellSwing() { this.time;
       const b = this.it.bell; if (!b || !b.rung) return 0;
       const d = this.time - b.ringT; return Math.sin(d * 26) * 20 * Math.exp(-d * 2.2);
     },
-    rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
+    rings() { this.time; const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
     motorOn() { this.time; return this.it.motor ? this.it.motor.on : !this.it.sleep; },
-    motorSpin() { this.time; const m = this.it.motor; return m && m.on ? ((this.time - m.onT) * 540) % 360 : 0; },
+    motorSpin() { this.time; this.time; const m = this.it.motor; return m && m.on ? ((this.time - m.onT) * 540) % 360 : 0; },
     lampOn() { this.time; return this.it.lamp ? this.it.lamp.on : !this.it.flip; },
-    lensHot() {
-      this.time;
+    lensHot() { this.time;
       const g = this.it.lens;
       return g && g.hot ? [g.hot[0] - g.x, g.hot[1] - g.y] : null;
     },
-    lensEdge() {
+    lensEdge() { this.time;
       const h = this.lensHot; if (!h) return ['0 0', '0 0'];
       const d = Math.hypot(h[0], h[1]) || 1, px = -h[1] / d * 10, py = h[0] / d * 10;
       return [px + ' ' + py, -px + ' ' + -py];
     },
-    lensHeat() { this.time; const g = this.it.lens; return g ? Math.min(1, g.heat / BURN_T) : 0; },
+    lensHeat() { this.time; this.time; const g = this.it.lens; return g ? Math.min(1, g.heat / BURN_T) : 0; },
     candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
-    rocketT() {
-      this.time;
+    rocketT() { this.time;
       const k = this.it.rocket;
       if (!k) return this.rot;
       const deg = Math.atan2(k.dy, k.dx) * 180 / Math.PI;
       return 'translate(' + (k.x - this.it.x) + ' ' + (k.y - this.it.y) + ') rotate(' + deg + ')';
     },
-    rocketFlame() { const k = this.it.rocket; return k && k.v ? 0.6 + 0.4 * Math.sin(this.time * 60) : 0; },
-    asleep() {
-      this.time;
+    rocketFlame() { this.time; const k = this.it.rocket; return k && k.v ? 0.6 + 0.4 * Math.sin(this.time * 60) : 0; },
+    asleep() { this.time;
       const it = this.it;
       if (!it.sleep) return false;
       if (it.fan) return !it.fan.on;
@@ -1693,30 +1690,29 @@ const PartShape = {
       if (it.seg && it.seg.beltOn !== undefined) return !it.seg.belt;
       return true;
     },
-    portalColor() {
-      this.time;
+    portalColor() { this.time;
       const p = this.it.portal;
       if (!p) return '#38bdf8';
       if (!p.pair) return '#64748b';
       return PORTAL_COLORS[Math.floor(p.k / 2) % PORTAL_COLORS.length][p.k % 2];
     },
     portalPaired() { this.time; return !this.it.portal || !!this.it.portal.pair; },
-    portalFlash() { const p = this.it.portal; const d = p && p.warpT ? this.time - p.warpT : 9; return d < 0.3 ? 1 - d / 0.3 : 0; },
-    ropeEnd() {
+    portalFlash() { this.time; const p = this.it.portal; const d = p && p.warpT ? this.time - p.warpT : 9; return d < 0.3 ? 1 - d / 0.3 : 0; },
+    ropeEnd() { this.time;
       const a = (this.it.rot || 0) * Math.PI / 180;
       return [Math.cos(a) * ROPE_L, Math.sin(a) * ROPE_L];
     },
-    snipAngle() { const s = this.it.scissors; const d = s ? this.time - s.snipT : 9; return d < 0.25 ? 4 : 18; },
-    timerLeft() { return Math.max(0, Math.ceil((this.it.secs || 10) - this.time)); },
-    timerArc() {
+    snipAngle() { this.time; const s = this.it.scissors; const d = s ? this.time - s.snipT : 9; return d < 0.25 ? 4 : 18; },
+    timerLeft() { this.time; return Math.max(0, Math.ceil((this.it.secs || 10) - this.time)); },
+    timerArc() { this.time;
       const f = Math.min(1, this.time / (this.it.secs || 10));
       if (f <= 0) return '';
       if (f >= 1) return 'M0 -14A14 14 0 1 1 -0.01 -14Z';
       const a = f * 2 * Math.PI, x = 14 * Math.sin(a), y = -14 * Math.cos(a);
       return `M0 0L0 -14A14 14 0 ${f > .5 ? 1 : 0} 1 ${x} ${y}Z`;
     },
-    starGone() { const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
-    gateOp() { const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
+    starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
+    gateOp() { this.time; const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
   },
   template: `
   <g>
