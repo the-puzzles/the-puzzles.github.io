@@ -194,6 +194,8 @@ h1 .y { color: var(--accent2); }
   touch-action: manipulation;
 }
 .mode-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.side-bar { align-items: center; }
+.side-label { font-size: 0.72rem; color: #6e7681; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .mode-btn.active { background: var(--accent1-dim); border-color: var(--accent1); color: var(--accent1); }
 
 /* ── Controls ────────────────────────────────────────────────── */
@@ -305,6 +307,12 @@ h1 .y { color: var(--accent2); }
     <button class="mode-btn" :class="{active: mode==='easy'}" @click="setMode('easy')">{{ t('easy') }}</button>
     <button class="mode-btn" :class="{active: mode==='hard'}" @click="setMode('hard')">{{ t('hard') }}</button>
     <button class="mode-btn" :class="{active: mode==='net'}"  @click="setMode('net')">{{ t('net') }}</button>
+  </div>
+
+  <div v-if="mode === 'easy' || mode === 'hard'" class="mode-bar side-bar">
+    <span class="side-label">{{ t('sideLabel') }}</span>
+    <button class="mode-btn" :class="{active: humanSide === 1}" @click="setSide(1)">{{ t('sideFirst') }}</button>
+    <button class="mode-btn" :class="{active: humanSide === 2}" @click="setSide(2)">{{ t('sideSecond') }}</button>
   </div>
 
   <div class="controls">
@@ -456,6 +464,8 @@ createApp({
     const mode    = ref('2p');
     const board   = ref(Array(R*C).fill(0));
     const turn    = ref(1);
+    const humanSide = ref(1);
+    const vsAI = () => mode.value === 'easy' || mode.value === 'hard';
     const phase   = ref('playing');
     const winner  = ref(null);
     const winLine = ref(null);
@@ -488,7 +498,7 @@ createApp({
 
     const isMyTurn = computed(() => {
       if (mode.value === 'net') return netCtrl.isMyTurn(turn.value);
-      if (mode.value !== '2p') return turn.value === 1;
+      if (mode.value !== '2p') return turn.value === humanSide.value;
       return true;
     });
 
@@ -503,7 +513,7 @@ createApp({
       if (phase.value !== 'playing' || aiThink.value) return;
       if (mode.value === 'net') {
         if (!netCtrl.isMyTurn(turn.value)) return;
-      } else if (mode.value !== '2p' && turn.value === 2) return;
+      } else if (mode.value !== '2p' && turn.value !== humanSide.value) return;
       if (!canDrop(col)) return;
       makeMove(col);
     }
@@ -540,16 +550,23 @@ createApp({
         return;
       }
       turn.value = turn.value === 1 ? 2 : 1;
-      if (mode.value !== '2p' && mode.value !== 'net' && turn.value === 2) {
-        aiThink.value = true;
-        setTimeout(() => {
-          aiThink.value = false;
-          const mv = mode.value === 'hard' ? bestMove([...board.value], 2)
-                   : (() => { const v = validCols(board.value); return v[Math.floor(Math.random()*v.length)] ?? -1; })();
-          if (mv >= 0) makeMove(mv);
-        }, 420);
-      }
+      if (vsAI() && turn.value !== humanSide.value) runAI();
     }
+
+    // a reset while the computer is thinking must not let its old move land on the new board
+    let aiToken = 0;
+    function runAI() {
+      aiThink.value = true;
+      const tok = ++aiToken;
+      setTimeout(() => {
+        if (tok !== aiToken) return;
+        aiThink.value = false;
+        const mv = mode.value === 'hard' ? bestMove([...board.value], 3 - humanSide.value)
+                 : (() => { const v = validCols(board.value); return v[Math.floor(Math.random()*v.length)] ?? -1; })();
+        if (mv >= 0) makeMove(mv);
+      }, 420);
+    }
+    function setSide(side) { humanSide.value = side; resetBoard(); save(); }
 
     function resetBoard() {
       board.value = Array(R*C).fill(0);
@@ -559,6 +576,8 @@ createApp({
       winLine.value = null;
       aiThink.value = false;
       dropAnim.value = null;
+      aiToken++;
+      if (vsAI() && humanSide.value === 2) runAI();
     }
 
     function newGame() {
@@ -579,6 +598,7 @@ createApp({
         humanScores: humanScores.value,
         aiScores: aiScores.value,
         mode: mode.value === 'net' ? '2p' : mode.value,
+        humanSide: humanSide.value,
       }));
     }
 
@@ -589,7 +609,9 @@ createApp({
         if (s.aiScores)    aiScores.value    = s.aiScores;
         if (s.scores && !s.humanScores) humanScores.value = s.scores;
         if (s.mode) mode.value = s.mode;
+        if (s.humanSide === 2) humanSide.value = 2;
       } catch {}
+      if (vsAI() && humanSide.value === 2) runAI();
       const urlLang = new URLSearchParams(location.search).get('lang');
       if (urlLang && ["en","he","es"].includes(urlLang)) lang.value = urlLang;
     });
@@ -604,6 +626,9 @@ createApp({
       thinking: { en: 'Thinking…',    he: 'חושב…',        es: 'Pensando…' },
       wins:     { en: 'wins!',        he: 'ניצח!',        es: '¡gana!' },
       draw:     { en: 'Draw!',        he: 'תיקו!',        es: '¡Empate!' },
+      sideLabel:  { en: 'Play as:', he: 'משחק בתור:', es: 'Juegas con:' },
+      sideFirst:  { en: 'Red (first)', he: 'אדום (ראשון)', es: 'Rojo (primero)' },
+      sideSecond: { en: 'Yellow (second)', he: 'צהוב (שני)', es: 'Amarillo (segundo)' },
       m2p:      { en: '2 Players',    he: '2 שחקנים',    es: '2 Jugadores' },
       easy:     { en: 'Easy',         he: 'קל',           es: 'Fácil' },
       hard:     { en: 'Hard',         he: 'קשה',          es: 'Difícil' },
@@ -659,7 +684,7 @@ createApp({
     });
 
     return {
-      lang, isRTL, t, mode, board, turn, phase, winner, winLine,
+      humanSide, setSide, lang, isRTL, t, mode, board, turn, phase, winner, winLine,
       scores, aiThink, hover, dropAnim, statusClass, netCtrl, isMyTurn,
       canDrop, drop, newGame, setMode, resetScores,
     };
