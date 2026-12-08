@@ -448,7 +448,8 @@ const W = 400, H = 500, G = 900, DT = 1 / 240;
 const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
 const ROPE_L = 110, ROCKET_V = 300;
-const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4;
+// fire reaches about as far as a flame's glow is drawn, so touching looks like burning
+const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4, FIRE_R = 22;
 const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
 
 const BALL = {
@@ -692,23 +693,24 @@ function burn(w, live) {
   }
   if (!fires.length) return;
   const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
-  for (const c of w.candles) if (!c.lit && near(c.fx, c.fy, 14)) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const c of w.candles) if (!c.lit && near(c.fx, c.fy, FIRE_R)) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
   for (const r of w.ropes) {
-    if (r.cut || !r.ball || !r.ball.alive) continue;
-    const abx = r.ball.x - r.x, aby = r.ball.y - r.y, l2 = abx * abx + aby * aby;
+    if (r.cut) continue;
+    const [ex, ey] = r.ball && r.ball.alive ? [r.ball.x, r.ball.y] : [r.ex, r.ey];
+    const abx = ex - r.x, aby = ey - r.y, l2 = abx * abx + aby * aby || 1;
     const hit = fires.some(([fx, fy]) => {
       const u = Math.max(0, Math.min(1, ((fx - r.x) * abx + (fy - r.y) * aby) / l2));
-      return Math.hypot(r.x + abx * u - fx, r.y + aby * u - fy) < 9;
+      return Math.hypot(r.x + abx * u - fx, r.y + aby * u - fy) < FIRE_R;
     });
     if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
   }
   for (const b of live) {
-    if (b.alive && b.kind === 'balloon' && near(b.x, b.y, b.r + 6)) {
+    if (b.alive && b.kind === 'balloon' && near(b.x, b.y, b.r + FIRE_R / 2)) {
       b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); w.events.push({ t: 'pop' });
     }
   }
   for (const s of w.segs) {
-    if (s.target && !s.target.popped && near(s.ax, s.ay, 22)) {
+    if (s.target && !s.target.popped && near(s.ax, s.ay, 16 + FIRE_R / 2)) {
       s.target.popped = true; s.open = true; w.popped[s.target.id] = true;
       w.pops.push({ x: s.ax, y: s.ay, t: w.t }); w.events.push({ t: 'pop' });
     }
