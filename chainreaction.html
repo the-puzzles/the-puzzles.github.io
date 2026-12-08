@@ -1687,6 +1687,25 @@ const SHOWCASES = [
       { type: 'bell', id: 'bl', x: 378, y: 466 }, { type: 'wall', ax: 378, ay: 480, bx: 378, by: 500, t: 2 },
     ],
   },
+  {
+    name: { en: 'Wind, gears and a winch', he: 'רוח, גלגלי שיניים וכננת', es: 'Viento, engranajes y un torno' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'star', id: 's1' }, { type: 'bell', ball: 'b' }, { type: 'basket', id: 'k' }],
+    items: [
+      // a marble rolls down and bumps the sleeping fan awake
+      { type: 'wall', ax: 20, ay: 60, bx: 120, by: 80 }, { type: 'marble', id: 'm1', x: 35, y: 48 },
+      { type: 'fan', id: 'f', x: 190, y: 262, rot: 0, sleep: true },
+      // the wind spins a windmill, which belts gear 1; gear 2 meshes and turns the other way
+      { type: 'windmill', id: 'wm', x: 300, y: 262 },
+      { type: 'gear', id: 'g1', x: 330, y: 110, drive: 'wm' }, { type: 'gear', id: 'g2', x: 330, y: 152 },
+      // gear 1 winches the pulley: the bowling ball rises through the star into the bell
+      { type: 'pulley', id: 'p', x: 80, y: 180, drive: 'g1' }, { type: 'bowling', id: 'b', x: 122, y: 268 },
+      { type: 'star', id: 's1', x: 122, y: 215 }, { type: 'bell', id: 'bl', x: 122, y: 168 },
+      // gear 2 runs a conveyor backwards, carrying a marble into the basket
+      { type: 'conveyor', id: 'c', x: 270, y: 430, drive: 'g2' }, { type: 'marble', id: 'm2', x: 320, y: 412 },
+      { type: 'basket', id: 'k', x: 160, y: 500, w: 74, h: 45, kind: 'marble' },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
