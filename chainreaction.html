@@ -767,6 +767,8 @@ const LEVELS = [
   },
 ];
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
 
 const STRINGS = {
@@ -1505,6 +1507,8 @@ const app = createApp({
     onMounted(() => {
       load();
       rebuild();
+      // fetching the QR library early lets the service worker cache it for offline sharing
+      loadQr().catch(() => {});
       openChallenge();
       window.addEventListener('hashchange', openChallenge);
       const urlLang = new URLSearchParams(location.search).get('lang');
