@@ -130,6 +130,8 @@ h1 {
   padding: 6px 14px; font-size: 0.82rem; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.15s;
 }
 .mode-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.side-bar { align-items: center; }
+.side-label { font-size: 0.72rem; color: #6e7681; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .mode-btn.active { background: #241b12; border-color: #e9dcc5; color: #f3ead9; }
 
 .btn-row { display: flex; gap: 10px; }
@@ -232,6 +234,12 @@ h1 {
     <button class="mode-btn" :class="{active: mode==='net'}"  @click="setMode('net')">{{ UI.modeNet }}</button>
   </div>
 
+  <div v-if="mode === 'easy' || mode === 'hard'" class="mode-bar side-bar">
+    <span class="side-label">{{ UI.sideLabel }}</span>
+    <button class="mode-btn" :class="{active: humanSide === 1}" @click="setSide(1)">{{ UI.sideFirst }}</button>
+    <button class="mode-btn" :class="{active: humanSide === 2}" @click="setSide(2)">{{ UI.sideSecond }}</button>
+  </div>
+
   <div class="btn-row">
     <button class="new-game-btn" @click="newGame()">{{ UI.newGame }}</button>
     <button class="icon-btn" @click="undo" :disabled="!canUndo" :title="UI.undo">↶</button>
@@ -270,6 +278,9 @@ const STRINGS = {
   newGame:    { en: 'New Game', he: 'משחק חדש', es: 'Nueva partida' },
   undo:       { en: 'Undo', he: 'ביטול מהלך', es: 'Deshacer' },
   resetScores:{ en: 'Reset scores', he: 'אפס ניקוד', es: 'Reiniciar puntos' },
+  sideLabel:  { en: 'Play as:', he: 'משחק בתור:', es: 'Juegas con:' },
+  sideFirst:  { en: '⚪ White (first)', he: '⚪ לבן (ראשון)', es: '⚪ Blancas (primero)' },
+  sideSecond: { en: '⚫ Black (second)', he: '⚫ שחור (שני)', es: '⚫ Negras (segundo)' },
   mode2p:     { en: '👥 2 Players', he: '👥 2 שחקנים', es: '👥 2 Jugadores' },
   modeEasy:   { en: '🤖 Easy', he: '🤖 קל', es: '🤖 Fácil' },
   modeHard:   { en: '🤖 Hard', he: '🤖 קשה', es: '🤖 Difícil' },
@@ -643,6 +654,8 @@ createApp({
     const aiScores    = ref([0, 0, 0]);
     const movesEl   = ref(null);
     let aiTimer = null;
+    const humanSide = ref(1);
+    const vsAI = () => ['easy', 'hard'].includes(mode.value);
 
     const scoresRef = () => ['easy', 'hard'].includes(mode.value) ? aiScores : humanScores;
     const scores = computed(() => scoresRef().value);
@@ -685,6 +698,7 @@ createApp({
     provide('_netplay', netCtrl);
 
     const localSide = computed(() => {
+      if (vsAI()) return humanSide.value;
       if (mode.value !== 'net' || netCtrl.netStatus !== 'connected') return 1;
       return netCtrl.isMyTurn(1) || (!netCtrl.isMyTurn(2) && netCtrl.netRole === 'host') ? 1 : 2;
     });
@@ -703,7 +717,7 @@ createApp({
     const canAct = computed(() => {
       if (over.value || aiThink.value || promo.value) return false;
       if (mode.value === 'net') return netCtrl.netStatus === 'connected' && netCtrl.isMyTurn(turn.value);
-      return mode.value === '2p' || turn.value === 1;
+      return mode.value === '2p' || turn.value === humanSide.value;
     });
     const canUndo = computed(() => mode.value !== 'net' && !aiThink.value && stack.value.length > 1);
 
@@ -766,7 +780,7 @@ createApp({
       nextTick(() => { if (movesEl.value) movesEl.value.scrollTop = movesEl.value.scrollHeight; });
       if (over.value) { finish(); return; }
       save();
-      if (['easy', 'hard'].includes(mode.value) && turn.value === 2) {
+      if (vsAI() && turn.value !== humanSide.value) {
         aiThink.value = true;
         aiTimer = setTimeout(doAiMove, 380);
       }
@@ -774,7 +788,7 @@ createApp({
 
     function doAiMove() {
       aiTimer = null;
-      if (!['easy', 'hard'].includes(mode.value) || turn.value !== 2 || over.value) { aiThink.value = false; return; }
+      if (!vsAI() || turn.value === humanSide.value || over.value) { aiThink.value = false; return; }
       const seen = new Set(stack.value.map(e => posKey(e.pos)));
       const m = mode.value === 'hard' ? hardMove(pos.value, seen) : easyMove(pos.value, seen);
       aiThink.value = false;
@@ -802,7 +816,7 @@ createApp({
       if (!canUndo.value) return;
       let n = 1;
       // Against the computer, take back the computer's reply too so it's your move again.
-      if (['easy', 'hard'].includes(mode.value) && turn.value === 1 && stack.value.length > 2) n = 2;
+      if (vsAI() && turn.value === humanSide.value && stack.value.length > 2) n = 2;
       stack.value = stack.value.slice(0, -n);
       selected.value = null;
       save();
@@ -815,7 +829,10 @@ createApp({
       selected.value = null;
       promo.value = null;
       save();
+      // playing Black: the computer opens with White
+      if (vsAI() && humanSide.value === 2) { aiThink.value = true; aiTimer = setTimeout(doAiMove, 500); }
     }
+    function setSide(side) { if (humanSide.value === side) return; humanSide.value = side; resetBoard(); }
     function newGame() {
       resetBoard();
       if (mode.value === 'net') netCtrl.send({ type: 'newgame' });
@@ -827,7 +844,7 @@ createApp({
     function save() {
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({
-          lang: lang.value, mode: mode.value === 'net' ? '2p' : mode.value,
+          lang: lang.value, mode: mode.value === 'net' ? '2p' : mode.value, humanSide: humanSide.value,
           humanScores: humanScores.value, aiScores: aiScores.value,
           game: mode.value === 'net' ? null : stack.value,
         }));
@@ -840,13 +857,14 @@ createApp({
         const urlLang = new URLSearchParams(location.search).get('lang');
         if (urlLang && ['en', 'he', 'es'].includes(urlLang)) lang.value = urlLang;
         if (['2p', 'easy', 'hard'].includes(d.mode)) mode.value = d.mode;
+        if (d.humanSide === 2) humanSide.value = 2;
         if (d.humanScores) humanScores.value = d.humanScores;
         if (d.aiScores) aiScores.value = d.aiScores;
         if (Array.isArray(d.game) && d.game.length && d.game.every(e => e.pos && Array.isArray(e.pos.b) && e.pos.b.length === 64)) stack.value = d.game;
       } catch {}
     }
     load();
-    if (['easy', 'hard'].includes(mode.value) && turn.value === 2 && !over.value) {
+    if (vsAI() && turn.value !== humanSide.value && !over.value) {
       aiThink.value = true;
       aiTimer = setTimeout(doAiMove, 600);
     }
@@ -857,7 +875,7 @@ createApp({
     });
 
     return {
-      lang, mode, pos, turn, selected, promo, aiThink, scores, isRTL, UI, netCtrl, over, resultText, checked,
+      humanSide, setSide, lang, mode, pos, turn, selected, promo, aiThink, scores, isRTL, UI, netCtrl, over, resultText, checked,
       lastMove, moveNo, targets, canAct, canUndo, capturedBy, advantage, movePairs, flipped, order, movesEl,
       glyph, isWhite, sqColor, isBottomRow, isLeftCol, ownPiece,
       clickSq, choosePromo, undo, newGame, resetScores, setLang, setMode,
