@@ -392,6 +392,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
+  <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="connecting" class="connect-hint">🔌 {{ T('connectHint') }}</p>
   <div class="sel-bar" v-show="!picking">
     <template v-if="selPart && !running">
@@ -447,6 +448,7 @@ const W = 400, H = 500, G = 900, DT = 1 / 240;
 const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
 const ROPE_L = 110, ROCKET_V = 300;
+const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4;
 const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
 
 const BALL = {
@@ -473,6 +475,9 @@ const PART = {
   scissors:  { step: 45 },
   portal:    {},
   rocket:    { step: 45 },
+  lamp:      { step: 45, flip: true },
+  lens:      {},
+  candle:    { flip: true },
   basket:    {},
   bell:      {},
   star:      {},
@@ -493,7 +498,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -592,6 +597,22 @@ function buildWorld(level, placed) {
         it.rocket.seg = { ax: 0, ay: 0, bx: 0, by: 0, t: 7, e: 0.6, mu: 0.003, rocket: it.rocket, kvx: 0, kvy: 0 };
         w.rockets.push(it.rocket);
         break;
+      case 'lamp':
+        // flip means "starts switched off"; a wired button switches it on
+        it.lamp = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), on: !it.flip && !linked.has(it.id) };
+        seg(x - Math.cos(a) * 6, y - Math.sin(a) * 6, x - Math.cos(a) * 6, y - Math.sin(a) * 6, 8);
+        w.lamps.push(it.lamp);
+        break;
+      case 'lens':
+        it.lens = { x, y, heat: 0, hot: null };
+        w.lenses.push(it.lens);
+        break;
+      case 'candle':
+        // flip means "starts lit"
+        it.candle = { x, y, fx: x, fy: y - 22, lit: !!it.flip, litT: it.flip ? 0 : -9 };
+        seg(x, y - 9, x, y + 12, 6);
+        w.candles.push(it.candle);
+        break;
       case 'portal':
         it.portal = { x, y, k: w.portals.length, pair: null };
         w.portals.push(it.portal);
@@ -650,9 +671,50 @@ function trigger(w, id) {
   for (const s of w.belts) if (s.id === id) s.belt = s.beltOn;
   for (const m of w.magnets) if (m.id === id) m.on = true;
   for (const k of w.rockets) if (k.id === id) launch(w, k);
+  for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
 }
 
+// Lit candles and focused light set things off: ropes burn through, balloons and targets pop,
+// rockets launch and other candles catch fire.
+function burn(w, live) {
+  const fires = [];
+  for (const c of w.candles) if (c.lit) fires.push([c.fx, c.fy]);
+  for (const g of w.lenses) {
+    const l = w.lamps.find(l => {
+      if (!l.on) return false;
+      const rx = g.x - l.x, ry = g.y - l.y, along = rx * l.dx + ry * l.dy;
+      return along > 10 && along < LAMP_L && Math.abs(rx * l.dy - ry * l.dx) < LAMP_HW;
+    });
+    g.hot = l ? [g.x + l.dx * FOCAL, g.y + l.dy * FOCAL] : null;
+    g.heat = l ? g.heat + DT : 0;
+    if (g.hot && g.heat > BURN_T) fires.push(g.hot);
+  }
+  if (!fires.length) return;
+  const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
+  for (const c of w.candles) if (!c.lit && near(c.fx, c.fy, 14)) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const r of w.ropes) {
+    if (r.cut || !r.ball || !r.ball.alive) continue;
+    const abx = r.ball.x - r.x, aby = r.ball.y - r.y, l2 = abx * abx + aby * aby;
+    const hit = fires.some(([fx, fy]) => {
+      const u = Math.max(0, Math.min(1, ((fx - r.x) * abx + (fy - r.y) * aby) / l2));
+      return Math.hypot(r.x + abx * u - fx, r.y + aby * u - fy) < 9;
+    });
+    if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
+  }
+  for (const b of live) {
+    if (b.alive && b.kind === 'balloon' && near(b.x, b.y, b.r + 6)) {
+      b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); w.events.push({ t: 'pop' });
+    }
+  }
+  for (const s of w.segs) {
+    if (s.target && !s.target.popped && near(s.ax, s.ay, 22)) {
+      s.target.popped = true; s.open = true; w.popped[s.target.id] = true;
+      w.pops.push({ x: s.ax, y: s.ay, t: w.t }); w.events.push({ t: 'pop' });
+    }
+  }
+  for (const k of w.rockets) if (!k.v && !k.done && near(k.x - k.dx * 16, k.y - k.dy * 16, 16)) launch(w, k);
+}
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
@@ -810,6 +872,7 @@ function step(w) {
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
       if (live[i].alive && live[j].alive) collideBalls(w, live[i], live[j]);
+  burn(w, live);
   // a ball arriving through a portal stays locked until it has left the exit,
   // otherwise it would bounce straight back
   for (const b of live) {
@@ -1363,6 +1426,13 @@ const STRINGS = {
   g_power:     { en: '⚡ Machines', he: '⚡ מכונות', es: '⚡ Máquinas' },
   g_tricks:    { en: '✨ Tricks', he: '✨ טריקים', es: '✨ Trucos' },
   p_rope:      { en: 'Rope', he: 'חבל', es: 'Cuerda' },
+  g_fire:      { en: '🔥 Light & fire', he: '🔥 אור ואש', es: '🔥 Luz y fuego' },
+  p_lamp:      { en: 'Light bulb', he: 'נורה', es: 'Bombilla' },
+  p_lens:      { en: 'Magnifying glass', he: 'זכוכית מגדלת', es: 'Lupa' },
+  p_candle:    { en: 'Candle', he: 'נר', es: 'Vela' },
+  lampHint:    { en: '💡 Shines the way it points. ⇄ makes it start switched off; a wired button switches it on.', he: '💡 מאירה לכיוון שאליו היא מצביעה. ⇄ גורם לה להתחיל כבויה; כפתור מחובר מדליק אותה.', es: '💡 Ilumina hacia donde apunta. ⇄ hace que empiece apagada; un botón conectado la enciende.' },
+  lensHint:    { en: '🔍 Put it in a light beam: the focused light sets things on fire just past the glass.', he: '🔍 שימו אותה באלומת אור: האור המרוכז מצית דברים קצת אחרי הזכוכית.', es: '🔍 Ponla en un haz de luz: la luz concentrada prende fuego justo después del cristal.' },
+  candleHint:  { en: '🔥 Its flame burns ropes, pops balloons, lights rockets and other candles. ⇄ lights it from the start.', he: '🔥 הלהבה שורפת חבלים, מפוצצת בלונים, מדליקה טילים ונרות אחרים. ⇄ מדליק אותו מההתחלה.', es: '🔥 Su llama quema cuerdas, revienta globos, enciende cohetes y otras velas. ⇄ la enciende desde el principio.' },
   p_rocket:    { en: 'Rocket', he: 'טיל', es: 'Cohete' },
   sleepTip:    { en: 'Sleep until a ball bumps it', he: 'לישון עד שכדור נוגע בו', es: 'Dormir hasta que una bola lo toque' },
   sleepHint:   { en: '💤 Sleeping: it starts working when a ball bumps into it.', he: '💤 ישן: הוא יתחיל לעבוד כשכדור ייתקל בו.', es: '💤 Dormido: empieza a funcionar cuando una bola lo toca.' },
@@ -1449,10 +1519,11 @@ const TRAY_GROUPS = [
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor', 'button'] },
   { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
+  { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
-const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true };
+const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true };
 // danger zones and timers are rules rather than goals, but like goals they always stay with the level
 const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
@@ -1467,7 +1538,7 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 // these positions.
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
-  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket'];
+  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle'];
 const partChunk = p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
   b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + ((p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
@@ -1525,12 +1596,12 @@ function loadQr() {
 const workshopGoals = parts => parts.map(p => GOAL_TYPES[p.type] && goalOf(p.type, 'u' + p.uid)).filter(Boolean);
 const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6', '#facc15']];
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -1562,6 +1633,19 @@ const PartShape = {
     },
     rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
+    lampOn() { this.time; return this.it.lamp ? this.it.lamp.on : !this.it.flip; },
+    lensHot() {
+      this.time;
+      const g = this.it.lens;
+      return g && g.hot ? [g.hot[0] - g.x, g.hot[1] - g.y] : null;
+    },
+    lensEdge() {
+      const h = this.lensHot; if (!h) return ['0 0', '0 0'];
+      const d = Math.hypot(h[0], h[1]) || 1, px = -h[1] / d * 10, py = h[0] / d * 10;
+      return [px + ' ' + py, -px + ' ' + -py];
+    },
+    lensHeat() { this.time; const g = this.it.lens; return g ? Math.min(1, g.heat / BURN_T) : 0; },
+    candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
     rocketT() {
       this.time;
       const k = this.it.rocket;
@@ -1685,6 +1769,37 @@ const PartShape = {
       <rect x="-9" y="-6" width="18" height="8" rx="2" fill="url(#cr-steel)" stroke="#1e293b"/>
       <circle r="3" fill="#e2e8f0"/>
       <circle class="hit" r="16"/>
+    </g>
+    <g v-else-if="ty === 'lamp'" :transform="rot">
+      <path v-if="lampOn" d="M14 -9L260 -24L260 24L14 9Z" fill="#fde68a" opacity=".13"/>
+      <circle v-if="lampOn" cx="9" r="16" fill="#fde047" opacity=".25"/>
+      <rect x="-12" y="-6" width="9" height="12" rx="2" fill="#64748b" stroke="#1e293b"/>
+      <path d="M-3 -6H1M-3 -2H1M-3 2H1M-3 6H1" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="9" r="9" :fill="lampOn ? '#fef08a' : '#475569'" stroke="#1e293b" stroke-width="1.2"/>
+      <path d="M5 -2Q9 -6 13 -2" fill="none" :stroke="lampOn ? '#ca8a04' : '#94a3b8'" stroke-width="1.4"/>
+      <rect class="hit" x="-14" y="-14" width="36" height="28"/>
+    </g>
+    <g v-else-if="ty === 'lens'">
+      <template v-if="lensHot">
+        <path :d="'M' + lensEdge[0] + 'L' + lensHot[0] + ' ' + lensHot[1] + 'L' + lensEdge[1] + 'Z'" fill="#fde68a" opacity=".3"/>
+        <circle :cx="lensHot[0]" :cy="lensHot[1]" :r="3 + lensHeat * 4" fill="#fb923c" :opacity=".5 + lensHeat * .5"/>
+      </template>
+      <line x1="8" y1="8" x2="17" y2="17" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+      <circle r="11" fill="#bae6fd" opacity=".35"/>
+      <circle r="11" fill="none" stroke="#94a3b8" stroke-width="3"/>
+      <path d="M-5 -5A7 7 0 0 1 2 -7" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/>
+      <circle class="hit" r="18"/>
+    </g>
+    <g v-else-if="ty === 'candle'">
+      <circle v-if="candleLit" cy="-24" r="14" fill="#fb923c" opacity=".18"/>
+      <rect x="-5" y="-9" width="10" height="21" rx="2" fill="#fef3c7" stroke="#d6a26a" stroke-width="1"/>
+      <rect x="-9" y="11" width="18" height="4" rx="1.5" fill="#94a3b8"/>
+      <line x1="0" y1="-9" x2="0" y2="-14" stroke="#1e293b" stroke-width="1.4"/>
+      <g v-if="candleLit" :transform="'translate(0 -16) scale(' + (1 + .12 * Math.sin(time * 23)) + ' ' + (1 + .15 * Math.sin(time * 17)) + ')'">
+        <path d="M0 -14Q6 -5 3 0Q0 3 -3 0Q-6 -5 0 -14Z" fill="#f97316"/>
+        <path d="M0 -8Q3 -3 1.5 0Q0 1.5 -1.5 0Q-3 -3 0 -8Z" fill="#fde047"/>
+      </g>
+      <rect class="hit" x="-12" y="-34" width="24" height="50"/>
     </g>
     <g v-else-if="ty === 'rocket'" :transform="rocketT">
       <path v-if="rocketFlame" :d="'M-16 -5L' + (-26 - rocketFlame * 10) + ' 0L-16 5Z'" fill="#fb923c"/>
@@ -1854,6 +1969,7 @@ const Sound = (() => {
     star: () => [1319, 1760, 2637].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.1, delay: i * 0.07 })),
     gate: () => { noise({ dur: 0.3, vol: 0.18, f: 400 }); tone({ f: 220, f2: 110, type: 'sawtooth', dur: 0.2, vol: 0.04 }); },
     goal: () => tone({ f: 660, f2: 990, type: 'triangle', dur: 0.22, vol: 0.14 }),
+    ignite: () => { noise({ dur: 0.5, vol: 0.3, f: 700, q: 0.5 }); tone({ f: 200, f2: 520, type: 'sawtooth', dur: 0.3, vol: 0.05 }); },
     rocket: () => { noise({ dur: 0.6, vol: 0.35, f: 500, q: 0.4 }); tone({ f: 90, f2: 300, type: 'sawtooth', dur: 0.45, vol: 0.07 }); },
     warp: () => tone({ f: 280, f2: 1400, type: 'sine', dur: 0.22, vol: 0.12 }),
     snip: () => { noise({ dur: 0.05, vol: 0.35, f: 4000, q: 2 }); noise({ dur: 0.05, vol: 0.25, f: 5200, q: 2 }); },
