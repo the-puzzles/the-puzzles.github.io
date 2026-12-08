@@ -1335,15 +1335,15 @@ const SAVE_KEY = 'chainreaction-save';
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
-  { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor'] },
+  { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor', 'button'] },
   { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
-  { id: 'g_goals', types: ['basket', 'bell', 'star', 'button', 'target', 'danger', 'timer'] },
+  { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
 const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true };
 // danger zones and timers are rules rather than goals, but like goals they always stay with the level
-const GOAL_TYPES = { basket: true, bell: true, star: true, button: true, target: true, danger: true, timer: true };
+const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
 const goalOf = (type, id) => type === 'target' ? { type: 'pop', ball: id }
   : type === 'danger' || type === 'timer' ? null : { type, id };
 const EXTRA_TYPES = PART_TYPES.filter(t => !GOAL_TYPES[t]);

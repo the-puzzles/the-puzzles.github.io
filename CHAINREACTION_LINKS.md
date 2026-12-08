@@ -73,7 +73,7 @@ saved layout; **Try it yourself** clears the board.
 | par | How many parts the creator took out, in base 36. Three stars means solving with that many or fewer. |
 | name | The creator's name (URL-encoded, optional) |
 
-Goals are not stored separately: every basket, bell, star, button and target balloon among the
+Goals are not stored separately: every basket, bell, star and target balloon among the
 fixed parts is a goal. Danger zones and timers are rules that come along the same way.
 
 A challenge can only be shared after the machine has reached its goals once, so every shared
