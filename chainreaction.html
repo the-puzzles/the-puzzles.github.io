@@ -127,6 +127,36 @@ h1 {
 .tray-item.empty { opacity: .35; cursor: default; }
 .tray-item.empty .count { background: #30363d; color: #8b949e; }
 
+.pick-ring { fill: none; stroke: #fb7185; stroke-width: 2.5; stroke-dasharray: 3 3; pointer-events: none; }
+.btn.share { background: #2a0f16; border-color: #fb7185; color: #fb7185; }
+.share-hint { color: #6e7681; font-size: .72rem; text-align: center; max-width: 340px; margin: -2px 0 8px; }
+.pick-bar {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; max-width: 360px;
+  background: #2a0f16; border: 1px solid #fb7185; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px;
+  font-size: .8rem; color: #fecdd3; text-align: center;
+}
+.pick-bar .btn { padding: 5px 12px; font-size: .8rem; }
+.lv-btn.challenge small { color: #fb7185; letter-spacing: 0; }
+.modal {
+  position: fixed; inset: 0; z-index: 300; background: rgba(1,4,9,.75);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-box {
+  background: #161b22; border: 1px solid #30363d; border-radius: 16px; padding: 18px; width: min(360px, 100%);
+  display: flex; flex-direction: column; align-items: center; gap: 10px; max-height: 92vh; overflow: auto;
+}
+.modal-box h3 { font-size: 1.05rem; color: #e6edf3; }
+.name-row { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #8b949e; width: 100%; }
+.name-row input, .modal-box .link {
+  flex: 1; min-width: 0; background: #0d1117; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px;
+  padding: 7px 10px; font-family: inherit; font-size: .85rem;
+}
+.modal-box .link { width: 100%; direction: ltr; font-size: .72rem; color: #8b949e; }
+.qr { width: 220px; height: 220px; background: #fff; border-radius: 10px; padding: 6px; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.modal-box .small { font-size: .72rem; color: #6e7681; text-align: center; }
+.modal-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.modal-row .btn { padding: 6px 14px; font-size: .82rem; }
 .help { color: #6e7681; font-size: .74rem; text-align: center; max-width: 420px; margin-top: 14px; line-height: 1.5; }
 .reset-link { background: none; border: none; color: #484f58; font-size: .7rem; cursor: pointer; margin-top: 8px; font-family: inherit; }
 .reset-link:hover { color: #8b949e; }
@@ -150,6 +180,9 @@ h1 {
   <div class="levels">
     <button v-for="(lv, i) in LEVELS" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
       <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
+    </button>
+    <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
+      <b>🔗</b><small>{{ T('challenge') }}</small>
     </button>
     <button class="lv-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">
       <b>🛠️</b><small>{{ T('sandbox') }}</small>
@@ -197,6 +230,7 @@ h1 {
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
           <circle v-if="isSel(it)" class="sel-ring" :r="selR(it)"></circle>
+          <circle v-if="isPicked(it)" class="pick-ring" :r="selR(it)"></circle>
         </g>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
            :class="{movable: b.item.part && !running, out: isOut(b.item)}"
@@ -204,6 +238,7 @@ h1 {
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
           <circle v-if="isSel(b.item)" class="sel-ring" :r="b.r + 7"></circle>
+          <circle v-if="isPicked(b.item)" class="pick-ring" :r="b.r + 7"></circle>
         </g>
         <g v-if="handle()" class="rot-handle" @pointerdown="handleDown($event)">
           <line :x1="handle().px" :y1="handle().py" :x2="handle().hx" :y2="handle().hy" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7" pointer-events="none"></line>
@@ -220,8 +255,10 @@ h1 {
       <div v-if="level.sandbox" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
       <p v-if="level.sandbox">{{ T('works') }}</p>
+      <p v-else-if="level.challenge">{{ T('challengeWin') }}</p>
       <p v-else>{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</p>
-      <button v-if="level.sandbox" class="btn" @click="stop">{{ T('reset') }}</button>
+      <button v-if="level.sandbox" class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
+      <button v-else-if="level.challenge" class="btn" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goLevel(levelIdx + 1)">{{ T('next') }}</button>
       <button v-else class="btn" @click="goLevel(-1)">{{ T('sandbox') }}</button>
     </div>
@@ -230,6 +267,9 @@ h1 {
   <div class="side">
   <div class="goal-card">
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
+    <template v-else-if="level.challenge">
+      <b>🔗 {{ T('challenge') }}<template v-if="level.name"> {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
+    </template>
     <template v-else>
       <b>{{ L(level.name) }}</b>{{ L(level.goal) }}
       <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
@@ -241,10 +281,17 @@ h1 {
   <div class="controls">
     <button v-if="!running" class="btn go" @click="start">▶ {{ T('start') }}</button>
     <button v-else class="btn go stop" @click="stop">↺ {{ T('reset') }}</button>
-    <button class="btn ghost" :disabled="running || !placed.length" @click="clearParts">{{ T('clear') }}</button>
+    <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
+    <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
+  </div>
+  <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
+  <div v-if="picking" class="pick-bar">
+    <span>{{ T('pickHint').replace('{n}', picked.length) }}</span>
+    <button class="btn" :disabled="!picked.length" @click="makeLink">{{ T('makeLink') }}</button>
+    <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
 
-  <div class="sel-bar">
+  <div class="sel-bar" v-show="!picking">
     <template v-if="selPart && !running">
       <b>{{ T('p_' + selPart.type) }}</b>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL')" @click="rotate(-1)">↺</button>
@@ -268,6 +315,20 @@ h1 {
 
   <p class="help">{{ T('help') }}</p>
   </div>
+  </div>
+  <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
+    <div class="modal-box">
+      <h3>🔗 {{ T('shareTitle') }}</h3>
+      <label class="name-row">{{ T('yourName') }} <input v-model="shareName" maxlength="20"></label>
+      <div class="qr" v-html="qrSvg"></div>
+      <p class="small">{{ T('scanMe') }}</p>
+      <input class="link" readonly :value="shareLink" @focus="$event.target.select()">
+      <div class="modal-row">
+        <button class="btn" @click="copyLink">{{ copied ? T('copied') : T('copy') }}</button>
+        <button v-if="canSend" class="btn" @click="sendLink">{{ T('sendBtn') }}</button>
+        <button class="btn ghost" @click="shareOpen = false">{{ T('close') }}</button>
+      </div>
+    </div>
   </div>
   <button class="reset-link" @click="resetProgress">{{ T('resetProgress') }}</button>
 </div>
@@ -727,6 +788,23 @@ const STRINGS = {
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
   p_star:      { en: 'Star', he: 'כוכב', es: 'Estrella' },
   p_button:    { en: 'Button', he: 'כפתור', es: 'Botón' },
+  share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
+  shareHint:   { en: 'Add a 🎯 goal and make your machine work once to share it as a challenge.', he: 'הוסיפו 🎯 מטרה והפעילו את המכונה בהצלחה פעם אחת כדי לשתף אותה כאתגר.', es: 'Añade una 🎯 meta y haz funcionar tu máquina una vez para compartirla como reto.' },
+  pickHint:    { en: 'Tap the parts your friend must place ({n} chosen)', he: 'הקישו על החלקים שהחבר יצטרך להציב ({n} נבחרו)', es: 'Toca las piezas que tu amigo tendrá que colocar ({n} elegidas)' },
+  makeLink:    { en: 'Create link', he: 'צור קישור', es: 'Crear enlace' },
+  cancel:      { en: 'Cancel', he: 'ביטול', es: 'Cancelar' },
+  shareTitle:  { en: 'Send this challenge', he: 'שלחו את האתגר', es: 'Envía este reto' },
+  yourName:    { en: 'Your name', he: 'השם שלכם', es: 'Tu nombre' },
+  scanMe:      { en: 'Scan with a phone camera, or send the link.', he: 'סרקו במצלמת הטלפון או שלחו את הקישור.', es: 'Escanéalo con la cámara del móvil o envía el enlace.' },
+  copy:        { en: 'Copy link', he: 'העתק קישור', es: 'Copiar enlace' },
+  copied:      { en: 'Copied ✓', he: 'הועתק ✓', es: 'Copiado ✓' },
+  sendBtn:     { en: 'Send…', he: 'שלח…', es: 'Enviar…' },
+  close:       { en: 'Close', he: 'סגור', es: 'Cerrar' },
+  challenge:   { en: 'Challenge', he: 'אתגר', es: 'Reto' },
+  from:        { en: 'from {n}', he: 'מאת {n}', es: 'de {n}' },
+  challengeGoal: { en: 'Reach every goal: fill each basket, ring each bell, collect each star and press each button.', he: 'הגיעו לכל המטרות: מלאו כל סל, צלצלו בכל פעמון, אספו כל כוכב ולחצו על כל כפתור.', es: 'Alcanza todas las metas: llena cada cesta, toca cada campana, recoge cada estrella y pulsa cada botón.' },
+  challengeWin:  { en: 'Challenge solved! Build one back in the Workshop.', he: 'פתרתם את האתגר! בנו אחד בחזרה בסדנה.', es: '¡Reto resuelto! Crea uno de vuelta en el Taller.' },
+  shareText:   { en: 'Can you solve my Chain Reaction machine?', he: 'תצליחו לפתור את המכונה שלי בתגובת שרשרת?', es: '¿Puedes resolver mi máquina de Reacción en cadena?' },
   works:       { en: 'It works! Your machine reached every goal.', he: 'זה עובד! המכונה שלכם הגיעה לכל המטרות.', es: '¡Funciona! Tu máquina alcanzó todas las metas.' },
   p_plank:     { en: 'Plank', he: 'קרש', es: 'Tabla' },
   p_longplank: { en: 'Long plank', he: 'קרש ארוך', es: 'Tabla larga' },
@@ -756,6 +834,47 @@ const TRAY_GROUPS = [
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'button'] },
 ];
 const GOAL_TYPES = { basket: true, bell: true, star: true, button: true };
+
+// A challenge travels inside the link: one 7-character base-36 chunk per fixed part
+// (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
+const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
+function encodeChallenge(fixed, inv) {
+  const f = fixed.map(p => PART_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
+    b36(((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0)).join('');
+  return 'v1.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('');
+}
+function decodeChallenge(code) {
+  const [v, f, i, ...rest] = (code || '').split('.');
+  if (v !== 'v1' || !f || f.length % 7 || !i) return null;
+  const items = [];
+  for (let k = 0; k < f.length; k += 7) {
+    const type = PART_TYPES[parseInt(f[k], 36)];
+    const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
+    if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
+    items.push({ type, id: 'c' + k / 7, x, y, rot: parseInt(f[k + 5], 36) * 15, flip: f[k + 6] === '1' });
+  }
+  const inv = {};
+  for (const ch of i) {
+    const t = PART_TYPES[parseInt(ch, 36)];
+    if (!t) return null;
+    inv[t] = (inv[t] || 0) + 1;
+  }
+  let name = '';
+  try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
+  const goals = items.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: p.id }));
+  if (!goals.length) return null;
+  return { challenge: true, code: [v, f, i].join('.'), name, items, inv, goals, par: i.length };
+}
+const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
+let qrLoading = null;
+function loadQr() {
+  if (window.qrcode) return Promise.resolve();
+  return qrLoading || (qrLoading = new Promise((ok, fail) => {
+    const el = document.createElement('script');
+    el.src = QR_SRC; el.onload = ok; el.onerror = () => { qrLoading = null; fail(); };
+    document.head.appendChild(el);
+  }));
+}
 const workshopGoals = parts => parts.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: 'u' + p.uid }));
 const ROT_OFF = { spring: -90, curve: 45 };
 const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
@@ -966,7 +1085,7 @@ function launchFireworks() {
   requestAnimationFrame(frame);
 }
 
-const { createApp, ref, shallowRef, computed, onMounted, onBeforeUnmount } = Vue;
+const { createApp, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } = Vue;
 
 const app = createApp({
   setup() {
@@ -980,11 +1099,22 @@ const app = createApp({
     const lastStars = ref(0);
     const selUid   = ref(null);
     const svgEl    = ref(null);
+    const challenge = shallowRef(null);
+    const picking  = ref(false);
+    const picked   = ref([]);
+    const shareOpen = ref(false);
+    const shareName = ref('');
+    const shareCode = ref('');
+    const qrSvg    = ref('');
+    const copied   = ref(false);
+    const canSend  = !!navigator.share;
+    let verifiedSig = '';
     let layouts = {}, world = null, drag = null, uidSeq = 1, raf = 0, lastTs = 0, acc = 0;
 
     const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
     const L = obj => obj[lang.value] || obj.en;
-    const level = computed(() => levelIdx.value === -1 ? { ...SANDBOX, goals: workshopGoals(placed.value) } : LEVELS[levelIdx.value]);
+    const level = computed(() => levelIdx.value === -1 ? { ...SANDBOX, goals: workshopGoals(placed.value) }
+      : levelIdx.value === -2 && challenge.value ? challenge.value : LEVELS[levelIdx.value]);
     const selPart = computed(() => placed.value.find(p => p.uid === selUid.value) || null);
 
     const statusText = computed(() => {
@@ -998,7 +1128,9 @@ const app = createApp({
     function persist() {
       layouts[levelIdx.value] = placed.value;
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts }));
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts,
+          challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
+          name: shareName.value }));
       } catch (e) {}
     }
     function load() {
@@ -1008,7 +1140,9 @@ const app = createApp({
         stars.value = s.stars || {};
         layouts = s.layouts || {};
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
-        if (s.level === -1 || LEVELS[s.level]) levelIdx.value = s.level;
+        shareName.value = s.name || '';
+        if (s.challenge) challenge.value = decodeChallenge(s.challenge);
+        if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
         placed.value = layouts[levelIdx.value] || [];
       } catch (e) {}
     }
@@ -1059,13 +1193,14 @@ const app = createApp({
       window[f]('pointercancel', onUp);
     }
     function trayDown(type, e) {
-      if (running.value || left(type) <= 0) return;
+      if (running.value || picking.value || left(type) <= 0) return;
       e.preventDefault();
       drag = { type, sx: e.clientX, sy: e.clientY, moved: false, part: null, ox: 0, oy: 0, out: false };
       listen(true);
     }
     function partDown(it, e) {
       if (running.value || !it.part) return;
+      if (picking.value) { e.stopPropagation(); togglePick(it.part); return; }
       e.stopPropagation(); e.preventDefault();
       const p = toWorld(e);
       drag = { part: it.part, sx: e.clientX, sy: e.clientY, moved: false, ox: it.part.x - p.x, oy: it.part.y - p.y, out: false,
@@ -1199,7 +1334,8 @@ const app = createApp({
     }
     function win() {
       result.value = 'win';
-      if (level.value.sandbox) { launchFireworks(); return; }
+      if (level.value.sandbox) { verifiedSig = layoutSig(); launchFireworks(); return; }
+      if (level.value.challenge) { lastStars.value = 3; launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
       lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
       const i = levelIdx.value;
@@ -1208,7 +1344,64 @@ const app = createApp({
       launchFireworks();
     }
 
+    const layoutSig = () => JSON.stringify(placed.value);
+    const verified = () => !!verifiedSig && verifiedSig === layoutSig();
+    const isPicked = it => picking.value && it.part && picked.value.includes(it.part.uid);
+    function startPick() {
+      if (!verified()) return;
+      picking.value = true;
+      picked.value = [];
+      selUid.value = null;
+    }
+    function togglePick(part) {
+      if (GOAL_TYPES[part.type]) return;
+      picked.value = picked.value.includes(part.uid) ? picked.value.filter(u => u !== part.uid) : [...picked.value, part.uid];
+    }
+    function makeLink() {
+      const parts = placed.value;
+      const inv = parts.filter(p => picked.value.includes(p.uid)).map(p => p.type);
+      if (!inv.length) return;
+      shareCode.value = encodeChallenge(parts.filter(p => !picked.value.includes(p.uid)), inv);
+      picking.value = false;
+      copied.value = false;
+      shareOpen.value = true;
+    }
+    const shareLink = computed(() => {
+      if (!shareCode.value) return '';
+      const name = shareName.value.trim();
+      return location.origin + location.pathname + '#c=' + shareCode.value + (name ? '.' + encodeURIComponent(name) : '');
+    });
+    async function drawQr() {
+      if (!shareOpen.value) return;
+      try {
+        await loadQr();
+        const q = window.qrcode(0, 'L');
+        q.addData(shareLink.value);
+        q.make();
+        qrSvg.value = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      } catch (e) { qrSvg.value = ''; }
+    }
+    watch([shareLink, shareOpen], drawQr);
+    watch(shareName, () => persist());
+    async function copyLink() {
+      try { await navigator.clipboard.writeText(shareLink.value); copied.value = true; } catch (e) {}
+    }
+    async function sendLink() {
+      try { await navigator.share({ title: T('title'), text: T('shareText'), url: shareLink.value }); } catch (e) {}
+    }
+    function openChallenge() {
+      const m = location.hash.match(/[#&]c=([^&]+)/);
+      const lv = m && decodeChallenge(m[1]);
+      if (!lv) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      const fresh = !challenge.value || challenge.value.code !== lv.code;
+      challenge.value = lv;
+      if (fresh) layouts[-2] = [];
+      goLevel(-2);
+    }
+
     function goLevel(i) {
+      picking.value = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       running.value = false;
@@ -1248,13 +1441,17 @@ const app = createApp({
     onMounted(() => {
       load();
       rebuild();
+      openChallenge();
+      window.addEventListener('hashchange', openChallenge);
       const urlLang = new URLSearchParams(location.search).get('lang');
       setLang(LANGS.includes(urlLang) ? urlLang : 'en');
       window.addEventListener('keydown', onKey);
     });
-    onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); listen(false); });
+    onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
+      challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
       trayDown, partDown, boardDown, rotate, flip, removeSel, clearParts, start, stop, goLevel, resetProgress, setLang,
