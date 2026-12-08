@@ -156,6 +156,8 @@ h1 {
   font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.15s;
 }
 .mode-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.side-bar { align-items: center; }
+.side-label { font-size: 0.72rem; color: #6e7681; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .mode-btn.active { background: #091c14; border-color: #10b981; color: #34d399; }
 
 /* ── Buttons ─────────────────────────────────────────────────────── */
@@ -259,6 +261,12 @@ h1 {
     <button class="mode-btn" :class="{active: mode==='net'}"  @click="setMode('net')">{{ UI.modeNet }}</button>
   </div>
 
+  <div v-if="mode === 'easy' || mode === 'hard'" class="mode-bar side-bar">
+    <span class="side-label">{{ UI.sideLabel }}</span>
+    <button class="mode-btn" :class="{active: humanSide === 1}" @click="setSide(1)">{{ UI.sideFirst }}</button>
+    <button class="mode-btn" :class="{active: humanSide === 2}" @click="setSide(2)">{{ UI.sideSecond }}</button>
+  </div>
+
   <div class="mode-bar">
     <button class="mode-btn" :class="{active: startDots===2}" @click="setStartDots(2)">{{ UI.dots2 }}</button>
     <button class="mode-btn" :class="{active: startDots===3}" @click="setStartDots(3)">{{ UI.dots3 }}</button>
@@ -286,6 +294,9 @@ const STRINGS = {
   wins:        { en: 'wins!',          he: 'ניצח!',         es: '¡gana!',           ar: 'فاز!' },
   thinking:    { en: 'Thinking…',      he: 'חושב…',         es: 'Pensando…',        ar: 'يفكر…' },
   noRoute:     { en: "Can't draw here",he: 'לא ניתן לצייר', es: 'No se puede trazar',ar: 'لا يمكن الرسم' },
+  sideLabel:   { en: 'Play as:', he: 'משחק בתור:', es: 'Juegas como:', ar: 'العب بصفتك:' },
+  sideFirst:   { en: 'Player 1 (first)', he: 'שחקן 1 (ראשון)', es: 'Jugador 1 (primero)', ar: 'لاعب 1 (أولاً)' },
+  sideSecond:  { en: 'Player 2 (second)', he: 'שחקן 2 (שני)', es: 'Jugador 2 (segundo)', ar: 'لاعب 2 (ثانياً)' },
   mode2p:      { en: '👥 2 Players',  he: '👥 2 שחקנים',   es: '👥 2 Jugadores',   ar: '👥 لاعبان' },
   modeEasy:    { en: '🤖 Easy',        he: '🤖 קל',          es: '🤖 Fácil',         ar: '🤖 سهل' },
   modeHard:    { en: '🤖 Hard',        he: '🤖 קשה',         es: '🤖 Difícil',       ar: '🤖 صعب' },
@@ -481,6 +492,8 @@ createApp({
     const edges     = ref([]);
     const selected  = ref(null);
     const current   = ref(1);
+    const humanSide = ref(1);
+    const vsAI = () => mode.value === 'easy' || mode.value === 'hard';
     const phase     = ref('playing');
     const humanScores = ref({1:0,2:0});
     const aiScores    = ref({1:0,2:0});
@@ -517,7 +530,7 @@ createApp({
     const canInteract = computed(() => {
       if (phase.value !== 'playing' || aiThink.value) return false;
       if (mode.value === 'net') return netCtrl.netStatus === 'connected' && netCtrl.isMyTurn(current.value);
-      return mode.value === '2p' || current.value === 1;
+      return mode.value === '2p' || current.value === humanSide.value;
     });
     const statusText = computed(() => {
       const ui=UI.value;
@@ -627,7 +640,7 @@ createApp({
         save(); return;
       }
       current.value=current.value===1?2:1;
-      if(mode.value!=='2p'&&mode.value!=='net'&&current.value===2) triggerAI();
+      if(vsAI()&&current.value!==humanSide.value) triggerAI();
     }
 
     function clickDot(id) {
@@ -657,9 +670,13 @@ createApp({
     }
 
     /* ── AI ───────────────────────────────────────────────────────── */
+    // a reset while the computer is thinking must not let its old move land on the new board
+    let aiToken=0;
     function triggerAI(){
       aiThink.value=true;
+      const tok=++aiToken;
       setTimeout(()=>{
+        if(tok!==aiToken) return;
         aiThink.value=false;
         const mv=getAIMove();
         if(mv) makeMove(mv.fromId,mv.toId);
@@ -701,15 +718,18 @@ createApp({
       });
       edges.value=[];selected.value=null;current.value=1;
       phase.value='playing';aiThink.value=false;flashMsg.value='';
+      aiToken++;
       if (mode.value === 'net') netCtrl.send({ type: 'newgame' });
+      if (vsAI() && humanSide.value === 2) triggerAI();
     }
+    function setSide(side)   {humanSide.value=side;newGame();save();}
     function setMode(m)      {mode.value=m;newGame();save();}
     function setStartDots(n) {startDots.value=n; newGame();save();}
     function setLang(l)      {lang.value=l;save();}
     function resetScores()   {humanScores.value={1:0,2:0};aiScores.value={1:0,2:0};newGame();save();}
 
     function save(){
-      try{localStorage.setItem(SAVE_KEY,JSON.stringify({lang:lang.value,mode:mode.value==='net'?'2p':mode.value,startDots:startDots.value,humanScores:humanScores.value,aiScores:aiScores.value}));}catch{}
+      try{localStorage.setItem(SAVE_KEY,JSON.stringify({lang:lang.value,mode:mode.value==='net'?'2p':mode.value,startDots:startDots.value,humanSide:humanSide.value,humanScores:humanScores.value,aiScores:aiScores.value}));}catch{}
     }
     function load(){
       try{
@@ -718,6 +738,7 @@ createApp({
         if(s.lang)        lang.value=s.lang;
         if(s.mode)        mode.value=s.mode;
         if(s.startDots)   startDots.value=s.startDots;
+        if(s.humanSide===2) humanSide.value=2;
         if(s.humanScores) humanScores.value=s.humanScores;
         if(s.aiScores)    aiScores.value=s.aiScores;
         if(s.scores&&!s.humanScores) humanScores.value=s.scores;
@@ -735,7 +756,7 @@ createApp({
     });
 
     return {
-      lang,mode,startDots,dots,edges,selected,current,phase,scores,aiThink,flashMsg,netCtrl,
+      humanSide,setSide,lang,mode,startDots,dots,edges,selected,current,phase,scores,aiThink,flashMsg,netCtrl,
       isRTL,UI,statusText,statusClass,
       dotVisClass,dotHitClass,clickDot,onSvgClick,
       newGame,setMode,setStartDots,setLang,resetScores,
