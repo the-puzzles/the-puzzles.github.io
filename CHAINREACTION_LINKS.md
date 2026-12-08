@@ -22,7 +22,7 @@ Every part on the board becomes exactly 7 characters, all base-36 digits (`0–9
 | 2–3 | `0k` | x ÷ 10 (`0k` = 20, so x = 200) |
 | 4–5 | `0k` | y ÷ 10 (y = 200) |
 | 6 | `1` | Rotation ÷ 15° (`1` = 15°). For a **timer** this holds its seconds instead. |
-| 7 | `0` | `1` if flipped (conveyors, seesaws) |
+| 7 | `0` | Flags, added together: `1` flipped (conveyors, seesaws), `2` sleeping (💤 fans, conveyors, magnets) |
 
 This works because parts snap to a 10-unit grid on a 400 × 500 board and rotate in 15° steps,
 so every value fits in one or two base-36 characters.
