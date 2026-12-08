@@ -23,6 +23,18 @@ h1 {
 }
 .tagline { color: #6e7681; font-size: .82rem; margin-bottom: 14px; text-align: center; max-width: 480px; }
 
+.worlds { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 560px; margin-bottom: 8px; }
+.world-tab {
+  display: flex; align-items: center; gap: 6px; background: #161b22; border: 1px solid #30363d; color: #8b949e;
+  border-radius: 10px; padding: 4px 10px 4px 7px; font-family: inherit; cursor: pointer; transition: all .15s;
+}
+.world-tab .w-icon { font-size: 1.15rem; }
+.world-tab .w-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.world-tab b { font-size: .74rem; }
+.world-tab small { font-size: .62rem; color: #fde047; }
+.world-tab.active { border-color: #a3e635; color: #e6edf3; background: #1a2410; }
+.world-tab.done:not(.active) { border-color: #4d7c0f; }
+.world-tab:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
 .levels { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 520px; margin-bottom: 12px; }
 .lv-btn {
   background: #161b22; border: 1px solid #30363d; color: #8b949e; border-radius: 8px;
@@ -216,8 +228,15 @@ h1 {
   <h1>{{ T('title') }}</h1>
   <p class="tagline">{{ T('tagline') }}</p>
 
+  <div class="worlds">
+    <button v-for="(w, k) in worlds()" :key="k" class="world-tab" :class="{active: worldView === k, done: w.got === w.max}"
+            @click="worldView = k">
+      <span class="w-icon">{{ w.icon }}</span>
+      <span class="w-text"><b>{{ L(w.name) }}</b><small>★ {{ w.got }}/{{ w.max }}</small></span>
+    </button>
+  </div>
   <div class="levels">
-    <button v-for="(lv, i) in LEVELS" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
+    <button v-for="i in worldLevels()" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
       <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
     </button>
     <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
@@ -1257,6 +1276,16 @@ const STRINGS = {
   p_balloon:   { en: 'Balloon', he: 'בלון', es: 'Globo' },
 };
 const LANGS = ['en', 'he', 'es'];
+// levels are shown in worlds of this many; a new world appears as soon as levels spill into it
+const WORLD_SIZE = 6;
+const WORLD_INFO = [
+  { icon: '🌱', name: { en: 'Basics', he: 'ראשית', es: 'Primeros pasos' } },
+  { icon: '⚙️', name: { en: 'Gadgets', he: 'מתקנים', es: 'Artilugios' } },
+  { icon: '🧩', name: { en: 'Tricky', he: 'מאתגר', es: 'Con truco' } },
+  { icon: '🏆', name: { en: 'Masters', he: 'אלופים', es: 'Maestros' } },
+  { icon: '🔥', name: { en: 'Legends', he: 'אגדות', es: 'Leyendas' } },
+  { icon: '🚀', name: { en: 'Beyond', he: 'מעבר', es: 'Más allá' } },
+];
 const SAVE_KEY = 'chainreaction-save';
 
 const TRAY_GROUPS = [
@@ -1706,6 +1735,22 @@ const app = createApp({
     const lastStars = ref(0);
     const selUid   = ref(null);
     const svgEl    = ref(null);
+    const worldView = ref(0);
+    const worldOf = i => Math.floor(i / WORLD_SIZE);
+    function worlds() {
+      const n = Math.ceil(LEVELS.length / WORLD_SIZE);
+      return Array.from({ length: n }, (_, k) => {
+        const from = k * WORLD_SIZE, to = Math.min(LEVELS.length, from + WORLD_SIZE);
+        let got = 0;
+        for (let i = from; i < to; i++) got += stars.value[i] || 0;
+        const info = WORLD_INFO[k] || { icon: '⭐', name: { en: 'World ' + (k + 1), he: 'עולם ' + (k + 1), es: 'Mundo ' + (k + 1) } };
+        return { ...info, got, max: (to - from) * 3 };
+      });
+    }
+    const worldLevels = () => {
+      const from = worldView.value * WORLD_SIZE;
+      return Array.from({ length: Math.min(WORLD_SIZE, LEVELS.length - from) }, (_, k) => from + k);
+    };
     const soundOn  = ref(true);
     const fails    = ref(0);
     const hintsShown = ref(0);
@@ -2142,6 +2187,7 @@ const app = createApp({
       layouts[levelIdx.value] = watching.value ? watching.value.prev : placed.value;
       watching.value = null;
       levelIdx.value = i;
+      if (i >= 0) worldView.value = worldOf(i);
       placed.value = layouts[i] || [];
       selUid.value = null;
       rebuild();
@@ -2174,6 +2220,7 @@ const app = createApp({
 
     onMounted(() => {
       load();
+      if (levelIdx.value >= 0) worldView.value = worldOf(levelIdx.value);
       rebuild();
       // fetching the QR library early lets the service worker cache it for offline sharing
       loadQr().catch(() => {});
@@ -2186,7 +2233,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
