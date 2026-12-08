@@ -72,7 +72,18 @@
       background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.6) 50%, transparent 70%);
       transform: translateX(-130%); animation: dl-sheen 3.8s ease-in-out infinite; }
     @keyframes dl-sheen { 0%, 62% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
-    .card:hover, .tile:hover, [class*="tray-item"]:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 16px 40px rgba(30,0,60,.45), 0 0 30px rgba(255,255,255,.35) !important; }`;
+    .card:hover, .tile:hover, [class*="tray-item"]:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 16px 40px rgba(30,0,60,.45), 0 0 30px rgba(255,255,255,.35) !important; }
+    /* Phones: a still gradient and no blur keep scrolling smooth and save battery. */
+    @media (hover: none) and (pointer: coarse), (max-width: 700px) {
+      body { animation: none !important; background-size: 100% 100% !important; }
+      .card, .tile, [class*="score-item"], [class*="goal-card"], [class*="tray-item"], [class*="panel"], .tablet, .learn-card, .opt, input, select, textarea {
+        -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: rgba(30,6,50,.42) !important; }
+      button::after, .btn::after, .mode-btn::after, .play-btn::after, .lv-btn::after { animation-duration: 7s; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body, h1, .site-title { animation: none !important; }
+      button::after, .btn::after, .mode-btn::after, .play-btn::after, .lv-btn::after { display: none !important; }
+    }`;
   const SHINES = { off: '', gloss: GLOSS, sparkle: SPARKLE };
 
   const BGS = { orig: null, black: '#000000', navy: '#0a1630', plum: '#1c0f26', forest: '#0c1a12', espresso: '#1b130c', slate: '#1e2430' };
