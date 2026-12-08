@@ -1703,6 +1703,70 @@ const LEVELS = [
       {type: 'basket', id: 'k', x: 360, y: 500, w: 80, h: 45},
     ],
   },
+  {
+    name: {en: 'Fuse line', he: 'קו הפתיל', es: 'Línea de mecha'},
+    goal: {en: 'Get the fire from the lit candle to the dynamite so it blasts the bricks away.', he: 'העבירו את האש מהנר הדולק אל הדינמיט כדי שיפוצץ את הלבנים.', es: 'Lleva el fuego de la vela encendida hasta la dinamita para que vuele los ladrillos.'},
+    par: 1, inv: {candle: 1},
+    goals: [{type: 'basket', id: 'k'}],
+    hint: [{type: 'candle', x: 280, y: 160}],
+    items: [
+      {type: 'wall', ax: 20, ay: 200, bx: 200, by: 240},
+      {type: 'marble', id: 'm', x: 40, y: 190},
+      {type: 'brick', id: 'br', x: 212, y: 220},
+      {type: 'brick', id: 'br2', x: 212, y: 176},
+      {type: 'dynamite', id: 'd', x: 300, y: 160},
+      {type: 'candle', x: 265, y: 155, flip: true},
+      {type: 'basket', id: 'k', x: 330, y: 500, w: 90, h: 75},
+    ],
+  },
+  {
+    name: {en: 'Chain blast', he: 'פיצוץ בשרשרת', es: 'Explosión en cadena'},
+    goal: {en: 'The lit dynamite is too far from the bricks. Add a stick that its blast will set off.', he: 'הדינמיט הדולק רחוק מדי מהלבנים. הוסיפו מקל שהפיצוץ שלו יפעיל.', es: 'La dinamita encendida está demasiado lejos de los ladrillos. Añade otra que su explosión active.'},
+    par: 1, inv: {dynamite: 1},
+    goals: [{type: 'basket', id: 'k'}],
+    hint: [{type: 'dynamite', x: 300, y: 160}],
+    items: [
+      {type: 'wall', ax: 20, ay: 200, bx: 200, by: 240},
+      {type: 'marble', id: 'm', x: 40, y: 190},
+      {type: 'brick', id: 'br', x: 212, y: 220},
+      {type: 'brick', id: 'br2', x: 212, y: 176},
+      {type: 'candle', x: 370, y: 162, flip: true},
+      {type: 'dynamite', id: 'd1', x: 385, y: 162},
+      {type: 'basket', id: 'k', x: 330, y: 500, w: 90, h: 75},
+    ],
+  },
+  {
+    name: {en: 'Punch relay', he: 'שליחות אגרוף', es: 'Relevo de puñetazo'},
+    goal: {en: 'Punch the steel ball onto the button so the cannon pops both balloons.', he: 'תנו אגרוף לכדור הפלדה אל הכפתור כדי שהתותח יפוצץ את שני הבלונים.', es: 'Golpea la bola de acero hasta el botón para que el cañón reviente los dos globos.'},
+    par: 1, inv: {punch: 1},
+    goals: [{type: 'pop', ball: 't1'}, {type: 'pop', ball: 't2'}],
+    hint: [{type: 'punch', x: 180, y: 160}],
+    items: [
+      {type: 'wall', ax: 20, ay: 60, bx: 120, by: 80},
+      {type: 'marble', id: 'm', x: 35, y: 48},
+      {type: 'wall', ax: 200, ay: 300, bx: 300, by: 300},
+      {type: 'steel', id: 's', x: 250, y: 289},
+      {type: 'button', id: 'bt', x: 340, y: 497, link: 'cn'},
+      {type: 'cannon', id: 'cn', x: 40, y: 440, rot: 315},
+      {type: 'target', id: 't1', x: 85, y: 396},
+      {type: 'target', id: 't2', x: 131, y: 359},
+    ],
+  },
+  {
+    name: {en: 'Double gear', he: 'גלגל כפול', es: 'Engranaje doble'},
+    goal: {en: 'Link the gear on the motor to the gear on the conveyor. Watch which way the conveyor turns!', he: 'חברו את גלגל המנוע לגלגל של המסוע. שימו לב לאיזה כיוון המסוע מסתובב!', es: 'Une el engranaje del motor con el de la cinta. ¡Fíjate hacia dónde gira la cinta!'},
+    par: 2, inv: {gear: 2},
+    goals: [{type: 'basket', id: 'k'}],
+    hint: [{type: 'gear', x: 140, y: 160}, {type: 'gear', x: 180, y: 160}],
+    items: [
+      {type: 'motor', id: 'mo', x: 50, y: 80},
+      {type: 'gear', id: 'g1', x: 100, y: 160, drive: 'mo'},
+      {type: 'gear', id: 'g4', x: 220, y: 160},
+      {type: 'conveyor', id: 'c', x: 230, y: 330, drive: 'g4'},
+      {type: 'marble', id: 'm', x: 200, y: 312},
+      {type: 'basket', id: 'k', x: 70, y: 500, w: 90, h: 50},
+    ],
+  },
 ];
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
@@ -1977,6 +2041,7 @@ const WORLD_INFO = [
   { icon: '🏆', name: { en: 'Masters', he: 'אלופים', es: 'Maestros' } },
   { icon: '🔥', name: { en: 'Legends', he: 'אגדות', es: 'Leyendas' } },
   { icon: '🚀', name: { en: 'Beyond', he: 'מעבר', es: 'Más allá' } },
+  { icon: '🌟', name: { en: 'Inventors', he: 'ממציאים', es: 'Inventores' } },
 ];
 const SAVE_KEY = 'chainreaction-save';
 
