@@ -326,7 +326,10 @@ h1 {
         <button class="btn" @click="endWatching">✏️ {{ T('tryYourself') }}</button>
         <button class="btn ghost" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
       </template>
-      <button v-else-if="level.sandbox" class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
+      <template v-else-if="level.sandbox">
+        <button class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
+        <button class="btn ghost" @click="stop">{{ T('cancel') }}</button>
+      </template>
       <button v-else-if="level.challenge" class="btn" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goLevel(levelIdx + 1)">{{ T('next') }}</button>
       <button v-else class="btn" @click="goLevel(-1)">{{ T('sandbox') }}</button>
