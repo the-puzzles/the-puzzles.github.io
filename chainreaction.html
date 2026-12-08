@@ -276,6 +276,9 @@ h1 {
         <radialGradient id="cr-steel-ball" cx=".35" cy=".3" r=".75">
           <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#cbd5e1"/><stop offset=".8" stop-color="#475569"/><stop offset="1" stop-color="#1e293b"/>
         </radialGradient>
+        <radialGradient id="cr-cannonball" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#9ca3af"/><stop offset=".45" stop-color="#374151"/><stop offset="1" stop-color="#030712"/>
+        </radialGradient>
         <radialGradient id="cr-balloon" cx=".35" cy=".3" r=".8">
           <stop offset="0" stop-color="#fecdd3"/><stop offset=".4" stop-color="#fb7185"/><stop offset="1" stop-color="#9f1239"/>
         </radialGradient>
@@ -311,6 +314,10 @@ h1 {
           <line :x1="handle().px" :y1="handle().py" :x2="handle().hx" :y2="handle().hy" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7" pointer-events="none"></line>
           <circle :cx="handle().hx" :cy="handle().hy" r="13" fill="#fde047" stroke="#0d1117" stroke-width="2"></circle>
           <path :transform="'translate(' + handle().hx + ' ' + handle().hy + ')'" d="M-5 -2A5.5 5.5 0 1 1 -2 5M-5 -2L-6.5 -6.5M-5 -2L-0.5 -3" fill="none" stroke="#0d1117" stroke-width="2" stroke-linecap="round"></path>
+        </g>
+        <g v-for="(b, i) in booms()" :key="'boom' + i" :transform="'translate(' + b.x + ' ' + b.y + ')'" pointer-events="none">
+          <circle :r="20 + b.f * 110" fill="#fb923c" :opacity=".55 * (1 - b.f)"></circle>
+          <circle :r="10 + b.f * 60" fill="#fde047" :opacity=".8 * (1 - b.f)"></circle>
         </g>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
@@ -403,6 +410,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
+  <p v-if="selPart && !running && !connecting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
   <p v-if="selPart && !running && !belting && selPart.type === 'motor'" class="connect-hint">{{ T('motorHint') }}</p>
@@ -420,6 +428,7 @@ h1 {
       </template>
       <button v-if="SLEEPY[selPart.type]" class="icon-btn" :class="{on: selPart.sleep}" :title="T('sleepTip')" @click="toggleSleep">💤</button>
       <button v-if="selPart.type === 'motor' && level.sandbox" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
+      <button v-if="selPart.type === 'windmill' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
     </template>
@@ -463,6 +472,9 @@ const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
 const ROPE_L = 110, ROCKET_V = 300;
 // fire reaches about as far as a flame's glow is drawn, so touching looks like burning
+const GEAR_R = 20, GEAR_OM = 10, LIFT_DX = 42, LIFT_DROP = 110, LIFT_MAX = 75;
+const FUSE_T = 0.6, DYN_FUSE = 1.0, BLAST_R = 120, BLAST_V = 950, CANNON_V = 650;
+const PUNCH_L = 50, PUNCH_V = 650, WIND_T = 0.3;
 const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4, FIRE_R = 22, CATCH_T = 0.3;
 const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
 
@@ -472,6 +484,7 @@ const BALL = {
   rubber:  { r: 12, m: 0.8, e: 0.9 },
   steel:   { r: 9,  m: 2.5, e: 0.3 },
   balloon: { r: 17, m: 0.3, e: 0.4, lift: 1.4 },
+  cannonball: { r: 11, m: 8, e: 0.1 },
 };
 const PART = {
   plank:     { len: 110, step: 15 },
@@ -494,6 +507,12 @@ const PART = {
   lens:      {},
   candle:    { flip: true },
   motor:     {},
+  gear:      {},
+  pulley:    {},
+  cannon:    { step: 45 },
+  dynamite:  {},
+  windmill:  {},
+  punch:     { flip: true },
   basket:    {},
   bell:      {},
   star:      {},
@@ -514,7 +533,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -573,7 +592,9 @@ function buildWorld(level, placed) {
       case 'brick': {
         const c = [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(([lx, ly]) =>
           [x + lx * Math.cos(a) - ly * Math.sin(a), y + lx * Math.sin(a) + ly * Math.cos(a)]);
-        for (let k = 0; k < 4; k++) seg(...c[k], ...c[(k + 1) % 4], 3);
+        it.brickSegs = [];
+        for (let k = 0; k < 4; k++) it.brickSegs.push(seg(...c[k], ...c[(k + 1) % 4], 3));
+        (w.bricks || (w.bricks = [])).push(it);
         break;
       }
       case 'magnet':
@@ -613,6 +634,48 @@ function buildWorld(level, placed) {
         it.rocket.seg = { ax: 0, ay: 0, bx: 0, by: 0, t: 7, e: 0.6, mu: 0.003, rocket: it.rocket, kvx: 0, kvy: 0 };
         w.rockets.push(it.rocket);
         break;
+      case 'gear':
+        it.gear = { id: it.id, x, y, om: 0, ang: 0, drive: it.drive, mesh: [] };
+        seg(x, y, x, y, GEAR_R, { gear: it.gear, mu: 0.05 });
+        w.gears.push(it.gear);
+        break;
+      case 'pulley': {
+        // two buckets on one rope: the heavier side sinks and lifts the other
+        const lift = { x, y, d: 0, v: 0, loadL: 0, loadR: 0, segs: [] };
+        for (const side of [-1, 1]) for (const [x1, y1, x2, y2] of [[-22, 0, 22, 0], [-22, -30, -22, 0], [22, -30, 22, 0]])
+          lift.segs.push({ side, lx1: x1, ly1: y1, lx2: x2, ly2: y2, ax: 0, ay: 0, bx: 0, by: 0, t: 3, e: 0.6, mu: 0.003, kvx: 0, kvy: 0, lift });
+        seg(x, y, x, y, 10);
+        it.lift = lift;
+        w.lifts.push(lift);
+        placeLift(lift);
+        break;
+      }
+      case 'cannon': {
+        const dx = Math.cos(a), dy = Math.sin(a);
+        it.cannon = { id: it.id, x, y, dx, dy, fx: x - dx * 20, fy: y - dy * 20, litT: -1, fired: false, fireT: -9 };
+        seg(x - dx * 14, y - dy * 14, x + dx * 14, y + dy * 14, 9);
+        w.cannons.push(it.cannon);
+        break;
+      }
+      case 'dynamite':
+        it.dyn = { id: it.id, x, y, fx: x, fy: y - 20, litT: -1, fuse: DYN_FUSE, boomed: false };
+        it.dyn.seg = seg(x, y - 8, x, y + 10, 8);
+        w.dynamites.push(it.dyn);
+        break;
+      case 'windmill':
+        it.wind = { id: it.id, x, y, link: it.link, ang: 0, spin: 0, spunT: 0, fired: false };
+        seg(x, y + 4, x, y + 46, 3);
+        w.windmills.push(it.wind);
+        break;
+      case 'punch': {
+        const dir = it.flip ? -1 : 1;
+        it.punch = { id: it.id, x, y, dir, ext: 0, state: 'idle', holdT: 0, tx: x - dir * 8, ty: y - 14 };
+        seg(x - dir * 16, y, x - dir * 2, y, 10);
+        it.punch.glove = { ax: 0, ay: 0, bx: 0, by: 0, t: 10, e: 0.8, mu: 0.003, kvx: 0, kvy: 0 };
+        w.punches.push(it.punch);
+        placePunch(it.punch);
+        break;
+      }
       case 'motor':
         it.motor = { id: it.id, x, y, on: !linked.has(it.id), onT: 0 };
         seg(x - 12, y + 4, x + 12, y + 4, 10, { wake: it.sleep && it.id });
@@ -674,6 +737,9 @@ function buildWorld(level, placed) {
     const m = it && it.drive && w.motors.find(m => m.id === it.drive);
     if (m) { s.drive = m.id; s.belt = m.on ? s.beltOn : 0; }
   }
+  for (const g of w.gears) {
+    for (const o of w.gears) if (o !== g && Math.hypot(o.x - g.x, o.y - g.y) < GEAR_R * 2 + 8) g.mesh.push(o);
+  }
   for (let i = 0; i + 1 < w.portals.length; i += 2) {
     w.portals[i].pair = w.portals[i + 1];
     w.portals[i + 1].pair = w.portals[i];
@@ -701,6 +767,9 @@ function trigger(w, id) {
     m.on = true; m.onT = w.t; w.events.push({ t: 'motor' });
     for (const s of w.belts) if (s.drive === id) s.belt = s.beltOn;
   }
+  for (const c of w.cannons) if (c.id === id && c.litT < 0) c.litT = w.t;
+  for (const d of w.dynamites) if (d.id === id && d.litT < 0) d.litT = w.t;
+  for (const p of w.punches) if (p.id === id) firePunch(w, p);
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
 }
@@ -749,6 +818,52 @@ function burn(w, live) {
     }
   }
   for (const k of w.rockets) if (!k.v && !k.done && near(k.x - k.dx * 16, k.y - k.dy * 16, 16)) launch(w, k);
+  for (const c of w.cannons) if (c.litT < 0 && near(c.fx, c.fy, 16)) { c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const d of w.dynamites) if (d.litT < 0 && !d.boomed && near(d.fx, d.fy, 16)) { d.litT = w.t; w.events.push({ t: 'ignite' }); }
+}
+function placeLift(l) {
+  for (const s of l.segs) {
+    const cx = l.x + s.side * LIFT_DX, cy = l.y + LIFT_DROP + s.side * -l.d;
+    s.ax = cx + s.lx1; s.ay = cy + s.ly1; s.bx = cx + s.lx2; s.by = cy + s.ly2;
+    s.kvx = 0; s.kvy = -s.side * l.v;
+  }
+}
+function placePunch(p) {
+  const gx = p.x + p.dir * (10 + PUNCH_L * p.ext);
+  const g = p.glove;
+  g.ax = gx; g.ay = p.y; g.bx = gx; g.by = p.y;
+  g.kvx = p.state === 'out' ? p.dir * PUNCH_V : 0; g.kvy = 0;
+}
+function firePunch(w, p) {
+  if (p.state !== 'idle') return;
+  p.state = 'out';
+  w.events.push({ t: 'punch' });
+}
+function explode(w, d) {
+  d.boomed = true; d.seg.open = true;
+  w.booms.push({ x: d.x, y: d.y, t: w.t });
+  w.events.push({ t: 'boom' });
+  for (const b of w.balls) {
+    if (!b.alive) continue;
+    const dx = b.x - d.x, dy = b.y - d.y, r = Math.hypot(dx, dy);
+    if (r > BLAST_R) continue;
+    if (b.kind === 'balloon') { b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); continue; }
+    const k = BLAST_V * (1 - r / BLAST_R) / Math.sqrt(b.m), ux = r > 1 ? dx / r : 0, uy = r > 1 ? dy / r : -1;
+    b.vx += ux * k; b.vy += uy * k;
+  }
+  for (const br of w.bricks || []) {
+    if (br.broken || Math.hypot(br.x - d.x, br.y - d.y) > BLAST_R) continue;
+    br.broken = true; br.brokenT = w.t;
+    for (const s of br.brickSegs) s.open = true;
+  }
+  for (const s of w.segs) {
+    if (s.target && !s.target.popped && Math.hypot(s.ax - d.x, s.ay - d.y) < BLAST_R) {
+      s.target.popped = true; s.open = true; w.popped[s.target.id] = true; w.pops.push({ x: s.ax, y: s.ay, t: w.t });
+    }
+  }
+  for (const k of w.rockets) if (!k.v && !k.done && Math.hypot(k.x - d.x, k.y - d.y) < BLAST_R) launch(w, k);
+  // nearby dynamite goes off almost at once, so a row of sticks chains
+  for (const o of w.dynamites) if (o !== d && !o.boomed && Math.hypot(o.x - d.x, o.y - d.y) < BLAST_R && (o.litT < 0 || o.fuse > 0.15)) { o.litT = w.t; o.fuse = 0.15; }
 }
 function launch(w, k) {
   if (k.v || k.done) return;
@@ -786,6 +901,7 @@ function collide(w, b, s, rot) {
   let cvx = 0, cvy = 0, rx = 0, ry = 0;
   if (rot) { rx = px - rot.px; ry = py - rot.py; cvx = -rot.om * ry; cvy = rot.om * rx; }
   if (s.kvx || s.kvy) { cvx += s.kvx; cvy += s.kvy; }
+  if (s.gear && s.gear.om) { cvx += -s.gear.om * ny * GEAR_R; cvy += s.gear.om * nx * GEAR_R; }
   if (s.wake) trigger(w, s.wake);
   if (s.rocket && !s.rocket.v && !s.rocket.done) launch(w, s.rocket);
   if (s.belt) { const l = Math.sqrt(l2); cvx += abx / l * s.belt; cvy += aby / l * s.belt; }
@@ -845,6 +961,53 @@ function step(w) {
       bx: r.px + x2 * c - y2 * s, by: r.py + x2 * s + y2 * c, t, e: 1, mu: 0.003,
     }));
   }
+  // gears: those belted to a running motor turn; meshing gears turn the other way
+  if (w.gears.length) {
+    for (const g of w.gears) g.om = 0;
+    const queue = [];
+    for (const g of w.gears) {
+      const m = g.drive && w.motors.find(m => m.id === g.drive);
+      if (m && m.on) { g.om = GEAR_OM; queue.push(g); }
+    }
+    while (queue.length) {
+      const g = queue.shift();
+      for (const o of g.mesh) if (!o.om) { o.om = -g.om; queue.push(o); }
+    }
+    for (const g of w.gears) g.ang += g.om * DT;
+  }
+  for (const l of w.lifts) {
+    // every ball inside a bucket counts, stacked ones too; each bucket itself weighs 1
+    l.loadL = 0; l.loadR = 0;
+    for (const b of w.balls) {
+      if (!b.alive) continue;
+      for (const side of [-1, 1]) {
+        const cx = l.x + side * LIFT_DX, cy = l.y + LIFT_DROP + side * -l.d;
+        if (Math.abs(b.x - cx) < 22 && b.y < cy && b.y > cy - 70) l[side < 0 ? 'loadL' : 'loadR'] += b.m;
+      }
+    }
+    const mL = 1 + l.loadL, mR = 1 + l.loadR;
+    l.v += G * (mL - mR) / (mL + mR) * DT;
+    l.v *= 1 - 1.5 * DT;
+    l.d += l.v * DT;
+    if (l.d > LIFT_MAX) { l.d = LIFT_MAX; if (l.v > 0) l.v = 0; }
+    if (l.d < -LIFT_MAX) { l.d = -LIFT_MAX; if (l.v < 0) l.v = 0; }
+    placeLift(l);
+  }
+  for (const c of w.cannons) {
+    if (c.fired || c.litT < 0 || w.t - c.litT < FUSE_T) continue;
+    c.fired = true; c.fireT = w.t;
+    const n = ++w.spawned;
+    w.balls.push({ id: 'cb' + n, kind: 'cannonball', x: c.x + c.dx * 26, y: c.y + c.dy * 26, vx: c.dx * CANNON_V, vy: c.dy * CANNON_V,
+      ang: 0, alive: true, item: { key: 'cb' + n }, ...BALL.cannonball });
+    w.events.push({ t: 'boom' });
+  }
+  for (const d of w.dynamites) if (!d.boomed && d.litT >= 0 && w.t - d.litT >= d.fuse) explode(w, d);
+  for (const p of w.punches) {
+    if (p.state === 'out') { p.ext += PUNCH_V / PUNCH_L * DT; if (p.ext >= 1) { p.ext = 1; p.state = 'hold'; p.holdT = w.t; } }
+    else if (p.state === 'hold' && w.t - p.holdT > 0.3) p.state = 'back';
+    else if (p.state === 'back') { p.ext -= 2 * DT; if (p.ext <= 0) { p.ext = 0; p.state = 'done'; } }
+    placePunch(p);
+  }
   for (const k of w.rockets) {
     if (k.v) {
       k.x += k.dx * k.v * DT; k.y += k.dy * k.v * DT;
@@ -886,6 +1049,8 @@ function step(w) {
     for (const s of w.segs) if (!s.open && b.alive) collide(w, b, s, null);
     for (const r of w.rotors) for (const s of r.world) if (b.alive) collide(w, b, s, r);
     for (const k of w.rockets) if (b.alive) collide(w, b, k.seg, null);
+    for (const l of w.lifts) for (const s of l.segs) if (b.alive) collide(w, b, s, null);
+    for (const p of w.punches) if (b.alive && p.ext > 0) collide(w, b, p.glove, null);
   }
   for (const r of w.ropes) {
     const b = r.ball;
@@ -918,6 +1083,20 @@ function step(w) {
       near.warpT = near.pair.warpT = w.t;
       w.events.push({ t: 'warp' });
     } else if (!w.portals.some(p => Math.hypot(b.x - p.x, b.y - p.y) < 24)) b.warpLock = false;
+  }
+  for (const p of w.punches) {
+    if (p.state === 'idle' && live.some(b => b.alive && Math.hypot(b.x - p.tx, b.y - p.ty) < b.r + 8)) firePunch(w, p);
+  }
+  for (const wm of w.windmills) {
+    const inWind = w.fans.some(f => {
+      if (!f.on) return false;
+      const rx = wm.x - f.x, ry = wm.y - f.y, along = rx * f.dx + ry * f.dy;
+      return along > 0 && along < FAN_L && Math.abs(rx * f.dy - ry * f.dx) < FAN_HW + 20;
+    });
+    wm.spin = inWind ? Math.min(1, wm.spin + 2 * DT) : Math.max(0, wm.spin - 0.5 * DT);
+    wm.ang += wm.spin * 14 * DT;
+    wm.spunT = inWind ? wm.spunT + DT : 0;
+    if (!wm.fired && wm.spunT > WIND_T) { wm.fired = true; if (wm.link) trigger(w, wm.link); w.events.push({ t: 'click' }); }
   }
   for (const btn of w.buttons) {
     if (btn.pressed) continue;
@@ -952,6 +1131,9 @@ function step(w) {
     else if (Math.hypot(b.vx, b.vy) > 8) moving = true;
   }
   if (w.rotors.some(r => Math.abs(r.om) > 0.1) || w.rockets.some(k => k.v)) moving = true;
+  if (w.lifts.some(l => Math.abs(l.v) > 4) || w.punches.some(p => p.state !== 'idle' && p.state !== 'done')) moving = true;
+  // a lit fuse is still going to do something, so the run is not over yet
+  if (w.cannons.some(c => c.litT >= 0 && !c.fired) || w.dynamites.some(d => d.litT >= 0 && !d.boomed)) moving = true;
   w.rest = moving || w.t < 0.5 ? 0 : w.rest + DT;
   if (w.rest > 1.5 || w.t > 40) w.over = true;
 }
@@ -1532,6 +1714,20 @@ const STRINGS = {
   g_tricks:    { en: '✨ Tricks', he: '✨ טריקים', es: '✨ Trucos' },
   p_rope:      { en: 'Rope', he: 'חבל', es: 'Cuerda' },
   g_fire:      { en: '🔥 Light & fire', he: '🔥 אור ואש', es: '🔥 Luz y fuego' },
+  g_mech:      { en: '⚙️ Mechanics', he: '⚙️ מכניקה', es: '⚙️ Mecánica' },
+  g_boom:      { en: '💥 Action', he: '💥 אקשן', es: '💥 Acción' },
+  p_gear:      { en: 'Gear', he: 'גלגל שיניים', es: 'Engranaje' },
+  p_pulley:    { en: 'Pulley lift', he: 'מעלית גלגלת', es: 'Polea' },
+  p_cannon:    { en: 'Cannon', he: 'תותח', es: 'Cañón' },
+  p_dynamite:  { en: 'Dynamite', he: 'דינמיט', es: 'Dinamita' },
+  p_windmill:  { en: 'Windmill', he: 'טחנת רוח', es: 'Molino' },
+  p_punch:     { en: 'Spring punch', he: 'אגרוף קפיץ', es: 'Puño de resorte' },
+  gearHint:    { en: '⚙️ Belt it to a motor (select the motor, tap 🔗). Touching gears turn each other the opposite way and fling balls on their rim.', he: '⚙️ חברו אותו ברצועה למנוע (בחרו את המנוע, הקישו 🔗). גלגלי שיניים נוגעים מסובבים זה את זה בכיוון הפוך וזורקים כדורים מהשפה.', es: '⚙️ Únelo a un motor con una correa (elige el motor, toca 🔗). Los engranajes que se tocan giran en sentido contrario y lanzan bolas.' },
+  pulleyHint:  { en: '🪣 Two buckets on one rope: the heavier one sinks and lifts the other.', he: '🪣 שני דליים על חבל אחד: הכבד שוקע ומרים את השני.', es: '🪣 Dos cubos en una cuerda: el más pesado baja y sube al otro.' },
+  cannonHint:  { en: '💥 Light its fuse with fire or focused light, or wire a button to it: it fires a heavy cannonball the way it points.', he: '💥 הדליקו את הפתיל באש או באור מרוכז, או חברו אליו כפתור: הוא יורה כדור כבד לכיוון שאליו הוא מצביע.', es: '💥 Enciende su mecha con fuego o luz concentrada, o conéctale un botón: dispara una bala pesada hacia donde apunta.' },
+  dynamiteHint: { en: '🧨 Once its fuse is lit it explodes: balls fly, bricks break, balloons pop and other dynamite goes off.', he: '🧨 כשהפתיל נדלק הוא מתפוצץ: כדורים עפים, לבנים נשברות, בלונים מתפוצצים ודינמיט אחר מתפוצץ גם.', es: '🧨 Con la mecha encendida explota: las bolas salen volando, los ladrillos se rompen, los globos revientan y estalla otra dinamita.' },
+  windmillHint: { en: '🌬️ Put it in a fan\'s wind. Tap 🔌 and then a part: once it spins, it powers that part.', he: '🌬️ שימו אותה ברוח של מאוורר. הקישו 🔌 ואז על חלק: כשהיא מסתובבת, היא מפעילה אותו.', es: '🌬️ Ponlo en el viento de un ventilador. Toca 🔌 y luego una pieza: cuando gire, la activará.' },
+  punchHint:   { en: '🥊 A ball on its red trigger (or a wired button) makes it punch whatever is in front. ⇄ turns it around.', he: '🥊 כדור על ההדק האדום (או כפתור מחובר) גורם לו לתת אגרוף למה שלפניו. ⇄ הופך את הכיוון.', es: '🥊 Una bola en su gatillo rojo (o un botón conectado) hace que golpee lo que tenga delante. ⇄ le da la vuelta.' },
   p_motor:     { en: 'Motor', he: 'מנוע', es: 'Motor' },
   beltTo:      { en: 'Belt to conveyors', he: 'רצועה למסועים', es: 'Correa a las cintas' },
   beltHint:    { en: '⚙️ Tap conveyors to belt them to this motor (tap again to remove). Tap the motor when done.', he: '⚙️ הקישו על מסועים כדי לחבר אותם במנוע ברצועה (הקשה נוספת מסירה). הקישו על המנוע לסיום.', es: '⚙️ Toca cintas para unirlas a este motor con una correa (otra vez para quitarla). Toca el motor al terminar.' },
@@ -1629,10 +1825,12 @@ const TRAY_GROUPS = [
   { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'magnet', 'trapdoor', 'button'] },
   { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
+  { id: 'g_mech', types: ['gear', 'pulley', 'windmill'] },
+  { id: 'g_boom', types: ['cannon', 'dynamite', 'punch'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
-const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true };
+const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
 // danger zones and timers are rules rather than goals, but like goals they always stay with the level
 const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
@@ -1647,7 +1845,8 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 // these positions.
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
-  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor'];
+  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
+  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch'];
 const partChunk = p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
   b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + ((p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
@@ -1680,7 +1879,7 @@ function decodeChallenge(code) {
   for (let k = 0; k < l.length; k += 4) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
-      if (from.type === 'conveyor' && to.type === 'motor') from.drive = to.id;
+      if ((from.type === 'conveyor' || from.type === 'gear') && to.type === 'motor') from.drive = to.id;
       else from.link = to.id;
     }
   }
@@ -1709,12 +1908,12 @@ function loadQr() {
 const workshopGoals = parts => parts.map(p => GOAL_TYPES[p.type] && goalOf(p.type, 'u' + p.uid)).filter(Boolean);
 const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6', '#facc15']];
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, gear: 26, pulley: 70, cannon: 26, dynamite: 20, windmill: 34, punch: 40, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -1746,6 +1945,21 @@ const PartShape = {
     },
     rings() { this.time; const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
+    brickGone() { this.time; const b = this.it; return b.broken ? Math.min(1, (this.time - b.brokenT) / 0.3) : 0; },
+    gearDeg() { this.time; return this.it.gear ? this.it.gear.ang * 180 / Math.PI : 0; },
+    windDeg() { this.time; return this.it.wind ? this.it.wind.ang * 180 / Math.PI : 0; },
+    windOn() { this.time; return !!(this.it.wind && this.it.wind.fired); },
+    fuseLit() { this.time; const f = this.it.cannon || this.it.dyn; return !!f && f.litT >= 0 && !f.fired && !f.boomed; },
+    cannonKick() { this.time; const c = this.it.cannon; const d = c ? this.time - c.fireT : 9; return d < 0.25 ? 1 - d / 0.25 : 0; },
+    dynGone() { this.time; return !!(this.it.dyn && this.it.dyn.boomed); },
+    punchExt() { this.time; return this.it.punch ? this.it.punch.ext : 0; },
+    punchFired() { this.time; return !!(this.it.punch && this.it.punch.state !== 'idle'); },
+    punchSpring() {
+      this.time;
+      const len = 10 + 50 * this.punchExt, pts = [];
+      for (let k = 0; k <= 8; k++) pts.push((k / 8 * len) + ',' + (k % 2 ? -4 : 4));
+      return pts.join(' ');
+    },
     motorOn() { this.time; return this.it.motor ? this.it.motor.on : !this.it.sleep; },
     motorSpin() { this.time; this.time; const m = this.it.motor; return m && m.on ? ((this.time - m.onT) * 540) % 360 : 0; },
     lampOn() { this.time; return this.it.lamp ? this.it.lamp.on : !this.it.flip; },
@@ -1772,6 +1986,7 @@ const PartShape = {
       if (!it.sleep) return false;
       if (it.fan) return !it.fan.on;
       if (it.magnet) return !it.magnet.on;
+      if (it.motor) return !it.motor.on;
       if (it.seg && it.seg.beltOn !== undefined) return !it.seg.belt;
       return true;
     },
@@ -1863,7 +2078,7 @@ const PartShape = {
       <path :d="arc" fill="none" stroke="url(#cr-wood)" stroke-width="7" stroke-linecap="round"/>
       <rect class="hit" x="-36" y="-36" width="72" height="72"/>
     </g>
-    <g v-else-if="ty === 'brick'" :transform="rot">
+    <g v-else-if="ty === 'brick'" :transform="rot + ' scale(' + (1 + brickGone * .6) + ')'" :opacity="1 - brickGone">
       <rect x="-22" y="-22" width="44" height="44" rx="3" fill="#b45309" stroke="#78350f" stroke-width="2"/>
       <path d="M-22 -7H22M-22 8H22M0 -22V-7M-11 -7V8M11 -7V8M0 8V22" stroke="#78350f" stroke-width="1.5"/>
       <rect class="hit" x="-24" y="-24" width="48" height="48"/>
@@ -1880,6 +2095,65 @@ const PartShape = {
       <rect x="-9" y="-6" width="18" height="8" rx="2" fill="url(#cr-steel)" stroke="#1e293b"/>
       <circle r="3" fill="#e2e8f0"/>
       <circle class="hit" r="16"/>
+    </g>
+    <g v-else-if="ty === 'gear'">
+      <g :transform="'rotate(' + gearDeg + ')'">
+        <path d="M-4 -24H4L5 -19A19 19 0 0 1 13 -14L18 -17L23 -11L18 -7A19 19 0 0 1 19 1L24 4L21 11L16 10A19 19 0 0 1 10 17L12 22L4 25L1 20A19 19 0 0 1 -8 19L-12 23L-19 18L-15 13A19 19 0 0 1 -19 4L-24 2L-23 -6L-18 -7A19 19 0 0 1 -14 -14L-17 -19L-10 -23L-6 -19A19 19 0 0 1 -5 -19Z"
+          fill="url(#cr-steel)" stroke="#1e293b" stroke-width="1"/>
+        <circle r="7" fill="#1e293b"/><circle r="3" fill="#94a3b8"/>
+        <path d="M0 -15V-9" stroke="#fde047" stroke-width="2"/>
+      </g>
+      <circle class="hit" r="26"/>
+    </g>
+    <g v-else-if="ty === 'pulley'">
+      <line :x1="-12" y1="0" :x2="-42" :y2="liftY(-1) - 30" stroke="#d6a26a" stroke-width="1.6"/>
+      <line :x1="12" y1="0" :x2="42" :y2="liftY(1) - 30" stroke="#d6a26a" stroke-width="1.6"/>
+      <line x1="0" y1="-12" x2="0" y2="-26" stroke="#475569" stroke-width="4"/>
+      <circle r="12" fill="#334155" stroke="#94a3b8" stroke-width="2"/><circle r="3" fill="#cbd5e1"/>
+      <g v-for="side in [-1, 1]" :key="side" :transform="'translate(' + side * 42 + ' ' + liftY(side) + ')'">
+        <path d="M-22 -30V0H22V-30" fill="#a36b33" fill-opacity=".25" stroke="#c08a4f" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M-22 -30Q0 -48 22 -30" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+      </g>
+      <circle class="hit" r="18"/>
+      <rect class="hit" x="-66" :y="liftY(-1) - 34" width="48" height="38"/>
+      <rect class="hit" x="18" :y="liftY(1) - 34" width="48" height="38"/>
+    </g>
+    <g v-else-if="ty === 'cannon'" :transform="rot">
+      <g :transform="'translate(' + (-cannonKick * 6) + ' 0)'">
+        <rect x="-18" y="-8" width="40" height="16" rx="6" fill="#334155" stroke="#0f172a" stroke-width="1.2"/>
+        <rect x="18" y="-9" width="6" height="18" rx="2" fill="#1e293b"/>
+        <circle cx="-18" r="6" fill="#475569"/>
+      </g>
+      <path d="M-22 0Q-27 -4 -24 -10" fill="none" stroke="#d6a26a" stroke-width="1.6"/>
+      <circle v-if="fuseLit" cx="-24" cy="-10" :r="2.5 + Math.sin(time * 40)" fill="#fde047"/>
+      <circle v-if="cannonKick" cx="30" r="10" fill="#fb923c" :opacity="cannonKick"/>
+      <rect class="hit" x="-26" y="-14" width="54" height="28"/>
+    </g>
+    <g v-else-if="ty === 'dynamite'" v-show="!dynGone">
+      <rect x="-11" y="-9" width="7" height="22" rx="2" fill="#dc2626"/><rect x="-3.5" y="-9" width="7" height="22" rx="2" fill="#ef4444"/>
+      <rect x="4" y="-9" width="7" height="22" rx="2" fill="#dc2626"/>
+      <rect x="-12" y="-2" width="24" height="4" fill="#fde68a"/>
+      <path d="M0 -9Q4 -15 0 -20" fill="none" stroke="#d6a26a" stroke-width="1.6"/>
+      <circle v-if="fuseLit" cx="0" cy="-20" :r="2.5 + Math.sin(time * 40)" fill="#fde047"/>
+      <circle class="hit" r="18"/>
+    </g>
+    <g v-else-if="ty === 'windmill'">
+      <path d="M-6 46L0 4L6 46Z" fill="#94a3b8" stroke="#475569"/>
+      <g :transform="'rotate(' + windDeg + ')'">
+        <path v-for="k in 4" :key="k" :transform="'rotate(' + k * 90 + ')'" d="M0 0L-4 -24Q0 -27 4 -24Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/>
+      </g>
+      <circle r="3.5" :fill="windOn ? '#a3e635' : '#475569'"/>
+      <circle class="hit" r="28"/>
+    </g>
+    <g v-else-if="ty === 'punch'" :transform="it.flip ? 'scale(-1 1)' : ''">
+      <rect x="-18" y="-10" width="18" height="20" rx="3" fill="url(#cr-steel)" stroke="#1e293b"/>
+      <rect x="-13" :y="punchFired ? -13 : -16" width="10" height="5" rx="2" :fill="punchFired ? '#a3e635' : '#ef4444'"/>
+      <polyline :points="punchSpring" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+      <g :transform="'translate(' + (10 + 50 * punchExt) + ' 0)'">
+        <path d="M-6 -9Q6 -12 10 -4Q12 4 6 9Q-4 11 -6 6Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1"/>
+        <rect x="-9" y="-6" width="4" height="12" rx="1" fill="#f8fafc"/>
+      </g>
+      <rect class="hit" x="-20" y="-18" width="44" height="30"/>
     </g>
     <g v-else-if="ty === 'motor'">
       <rect x="-20" y="-6" width="40" height="20" rx="4" fill="url(#cr-steel)" stroke="#1e293b" stroke-width="1.2"/>
@@ -2037,6 +2311,9 @@ const PartShape = {
       <circle class="hit" :r="r + 8"/>
     </g>
   </g>`,
+  methods: {
+    liftY(side) { this.time; const l = this.it.lift; return LIFT_DROP + side * -(l ? l.d : 0); },
+  },
   setup() { return { COIL, BALL, ballFill: k => `url(#cr-${k === 'steel' ? 'steel-ball' : k})` }; },
 };
 
@@ -2094,6 +2371,8 @@ const Sound = (() => {
     star: () => [1319, 1760, 2637].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.1, delay: i * 0.07 })),
     gate: () => { noise({ dur: 0.3, vol: 0.18, f: 400 }); tone({ f: 220, f2: 110, type: 'sawtooth', dur: 0.2, vol: 0.04 }); },
     goal: () => tone({ f: 660, f2: 990, type: 'triangle', dur: 0.22, vol: 0.14 }),
+    boom: () => { noise({ dur: 0.9, vol: 0.7, f: 160, q: 0.4 }); tone({ f: 90, f2: 35, type: 'sine', dur: 0.6, vol: 0.4 }); },
+    punch: () => { noise({ dur: 0.08, vol: 0.4, f: 900, q: 1 }); tone({ f: 260, f2: 120, type: 'square', dur: 0.1, vol: 0.08 }); },
     motor: () => { tone({ f: 70, f2: 140, type: 'sawtooth', dur: 0.5, vol: 0.06 }); tone({ f: 140, f2: 280, type: 'square', dur: 0.4, vol: 0.03 }); },
     ignite: () => { noise({ dur: 0.5, vol: 0.3, f: 700, q: 0.5 }); tone({ f: 200, f2: 520, type: 'sawtooth', dur: 0.3, vol: 0.05 }); },
     rocket: () => { noise({ dur: 0.6, vol: 0.35, f: 500, q: 0.4 }); tone({ f: 90, f2: 300, type: 'sawtooth', dur: 0.45, vol: 0.07 }); },
@@ -2279,17 +2558,18 @@ const app = createApp({
       if (!world) return [];
       const wires = [];
       for (const it of world.items) {
-        if (it.type !== 'button' || !it.link) continue;
+        if (!['button', 'windmill'].includes(it.type) || !it.link) continue;
         const g = world.items.find(o => o.id === it.link);
         if (!g) continue;
         const [bx, by] = g.type === 'gate' ? [(g.ax + g.bx) / 2, (g.ay + g.by) / 2] : [g.x, g.y];
         wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by });
       }
       for (const it of world.items) {
-        if (it.type !== 'conveyor' || !it.drive) continue;
+        if ((it.type !== 'conveyor' && it.type !== 'gear') || !it.drive) continue;
         const m = world.items.find(o => o.id === it.drive);
         if (!m) continue;
-        const a = (it.rot || 0) * Math.PI / 180, cx = Math.cos(a) * 57, cy = Math.sin(a) * 57;
+        const a = (it.rot || 0) * Math.PI / 180, wheel = it.type === 'gear' ? 0 : 57;
+        const cx = Math.cos(a) * wheel, cy = Math.sin(a) * wheel;
         const px = m.x + 10, py = m.y - 10;
         const [wx, wy] = Math.hypot(it.x - cx - px, it.y - cy - py) < Math.hypot(it.x + cx - px, it.y + cy - py)
           ? [it.x - cx, it.y - cy] : [it.x + cx, it.y + cy];
@@ -2300,6 +2580,8 @@ const app = createApp({
     const ropeLines = () => world ? world.ropes.filter(r => r.ball && r.ball.alive && !r.cut)
       .map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y })) : [];
     const liveBalls = () => world ? world.balls.filter(b => b.alive) : [];
+    const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
+      .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
     const pops = () => world ? world.pops.filter(p => world.t - p.t < 0.4)
       .map(p => ({ x: p.x, y: p.y, o: 1 - (world.t - p.t) / 0.4, s: (world.t - p.t) * 30 })) : [];
 
@@ -2339,7 +2621,7 @@ const app = createApp({
         e.stopPropagation();
         const m = placed.value.find(p => p.uid === belting.value);
         if (!m || it.part === m) { belting.value = null; return; }
-        if (it.part.type !== 'conveyor') return;
+        if (it.part.type !== 'conveyor' && it.part.type !== 'gear') return;
         if (it.part.drive === 'u' + m.uid) delete it.part.drive;
         else it.part.drive = 'u' + m.uid;
         rebuild();
@@ -2384,7 +2666,7 @@ const app = createApp({
     }
     function boardDown() { if (!running.value) { selUid.value = null; connecting.value = null; belting.value = null; } }
     function startBelt() { if (selPart.value && selPart.value.type === 'motor') belting.value = selPart.value.uid; }
-    function startConnect() { if (selPart.value && selPart.value.type === 'button') connecting.value = selPart.value.uid; }
+    function startConnect() { if (selPart.value && ['button', 'windmill'].includes(selPart.value.type)) connecting.value = selPart.value.uid; }
     function onMove(e) {
       if (!drag) return;
       if (drag.rotating) {
@@ -2704,7 +2986,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
