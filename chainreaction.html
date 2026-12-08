@@ -80,6 +80,18 @@ h1 {
 .pick-chip span { font-size: .6rem; line-height: 1.1; }
 .pick-chip.on { border-color: #fb7185; background: #3b0d1a; color: #fecdd3; }
 .pick-chip.lock { opacity: .45; }
+.pick-chip.extra { position: relative; }
+.pick-chip.extra.on { border-color: #a3e635; background: #1a2410; color: #d9f99d; }
+.pick-chip .cnt {
+  position: absolute; top: -7px; inset-inline-end: -6px; background: #a3e635; color: #0d1117;
+  font-size: .66rem; border-radius: 9px; min-width: 17px; padding: 1px 4px;
+}
+.pick-chip .minus {
+  position: absolute; top: -7px; inset-inline-start: -6px; width: 18px; height: 18px; border-radius: 50%;
+  border: none; background: #fb7185; color: #0d1117; font-weight: 800; line-height: 1; cursor: pointer; padding: 0;
+}
+.extras-toggle { width: 100%; padding: 5px 10px !important; }
+.extras-hint { width: 100%; font-size: .7rem; color: #8b949e; }
 .pick-note { width: 100%; color: #fde047; font-size: .74rem; }
 .rot-handle { cursor: grab; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
@@ -268,7 +280,7 @@ h1 {
       <div v-if="level.sandbox" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
       <p v-if="level.sandbox">{{ T('works') }}</p>
-      <p v-else-if="level.challenge">{{ T('challengeWin') }}</p>
+      <p v-else-if="level.challenge">{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}<br>{{ T('challengeWin') }}</p>
       <p v-else>{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</p>
       <button v-if="level.sandbox" class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
       <button v-else-if="level.challenge" class="btn" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
@@ -282,6 +294,7 @@ h1 {
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
     <template v-else-if="level.challenge">
       <b>🔗 {{ T('challenge') }}<template v-if="level.name"> {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
+      <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
     </template>
     <template v-else>
       <b>{{ L(level.name) }}</b>{{ L(level.goal) }}
@@ -307,6 +320,17 @@ h1 {
         <part-icon :type="p.type"></part-icon><span>{{ pickable(p) ? '' : '🔒 ' }}{{ T('p_' + p.type) }}</span>
       </button>
     </div>
+    <button class="btn ghost extras-toggle" @click="showExtras = !showExtras">{{ T('extras').replace('{n}', extraCount) }}</button>
+    <template v-if="showExtras">
+      <span class="extras-hint">{{ T('extrasHint') }}</span>
+      <div class="pick-list">
+        <div v-for="t in EXTRA_TYPES" :key="t" class="pick-chip extra" :class="{on: extras[t]}" @click="addExtra(t, 1)">
+          <part-icon :type="t"></part-icon><span>{{ T('p_' + t) }}</span>
+          <b v-if="extras[t]" class="cnt">{{ extras[t] }}</b>
+          <button v-if="extras[t]" class="minus" @click.stop="addExtra(t, -1)">−</button>
+        </div>
+      </div>
+    </template>
     <button class="btn" :disabled="!picked.length" @click="makeLink">{{ T('makeLink') }}</button>
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
@@ -832,6 +856,8 @@ const STRINGS = {
   shareHint:   { en: 'Add a 🎯 goal and make your machine work once to share it as a challenge.', he: 'הוסיפו 🎯 מטרה והפעילו את המכונה בהצלחה פעם אחת כדי לשתף אותה כאתגר.', es: 'Añade una 🎯 meta y haz funcionar tu máquina una vez para compartirla como reto.' },
   pickHint:    { en: 'Tap the parts your friend must place ({n} chosen)', he: 'הקישו על החלקים שהחבר יצטרך להציב ({n} נבחרו)', es: 'Toca las piezas que tu amigo tendrá que colocar ({n} elegidas)' },
   pickLocked:  { en: 'Goals and wired parts stay in place. Pick a ball, plank, spring…', he: 'מטרות וחלקים מחוברים נשארים במקום. בחרו כדור, קרש, קפיץ…', es: 'Las metas y las piezas conectadas se quedan fijas. Elige una bola, tabla, muelle…' },
+  extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר ({n})', es: '➕ Piezas extra para tu amigo ({n})' },
+  extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר למצוא דרך משלו. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo encuentre su propio camino. Toca para añadir, − para quitar.' },
   makeLink:    { en: 'Create link', he: 'צור קישור', es: 'Crear enlace' },
   cancel:      { en: 'Cancel', he: 'ביטול', es: 'Cancelar' },
   shareTitle:  { en: 'Send this challenge', he: 'שלחו את האתגר', es: 'Envía este reto' },
@@ -874,23 +900,27 @@ const TRAY_GROUPS = [
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'button'] },
 ];
+const EXTRA_TYPES = PART_TYPES.filter(t => !['basket', 'bell', 'star', 'button'].includes(t));
 const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true };
 const GOAL_TYPES = { basket: true, bell: true, star: true, button: true };
 
 // A challenge travels inside the link: one 7-character base-36 chunk per fixed part
 // (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
 const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
-function encodeChallenge(fixed, inv) {
+function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
   const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
   const f = fixed.map(p => PART_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
     b36(((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0)).join('');
-  return 'v2.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('') + '.' + l;
+  return 'v3.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
 }
 function decodeChallenge(code) {
   const parts = (code || '').split('.');
-  const [v, f, i] = parts, l = v === 'v2' ? parts[3] || '' : '', rest = parts.slice(v === 'v2' ? 4 : 3);
-  if ((v !== 'v1' && v !== 'v2') || !f || f.length % 7 || !i || l.length % 4) return null;
+  // v1: no wires; v2 adds wires; v3 adds the creator's part count (spare parts may follow it)
+  const [v, f, i] = parts, head = { v1: 3, v2: 4, v3: 5 }[v];
+  if (!head) return null;
+  const l = head > 3 ? parts[3] || '' : '', par = head > 4 ? parseInt(parts[4], 36) : i && i.length, rest = parts.slice(head);
+  if (!f || f.length % 7 || !i || l.length % 4 || !(par > 0)) return null;
   const items = [];
   for (let k = 0; k < f.length; k += 7) {
     const type = PART_TYPES[parseInt(f[k], 36)];
@@ -912,7 +942,7 @@ function decodeChallenge(code) {
   try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
   const goals = items.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: p.id }));
   if (!goals.length) return null;
-  return { challenge: true, code: parts.slice(0, v === 'v2' ? 4 : 3).join('.'), name, items, inv, goals, par: i.length };
+  return { challenge: true, code: parts.slice(0, head).join('.'), name, items, inv, goals, par };
 }
 const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 let qrLoading = null;
@@ -1158,6 +1188,13 @@ const app = createApp({
     const challenge = shallowRef(null);
     const picking  = ref(false);
     const connecting = ref(null);
+    const extras   = ref({});
+    const showExtras = ref(false);
+    const extraCount = computed(() => Object.values(extras.value).reduce((a, b) => a + b, 0));
+    function addExtra(type, d) {
+      const n = Math.max(0, Math.min(9, (extras.value[type] || 0) + d));
+      extras.value = { ...extras.value, [type]: n };
+    }
     const picked   = ref([]);
     const shareOpen = ref(false);
     const shareName = ref('');
@@ -1405,11 +1442,10 @@ const app = createApp({
     function win() {
       result.value = 'win';
       if (level.value.sandbox) { verifiedSig = layoutSig(); launchFireworks(); return; }
-      if (level.value.challenge) { lastStars.value = 3; launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
       lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
       const i = levelIdx.value;
-      stars.value = { ...stars.value, [i]: Math.max(stars.value[i] || 0, lastStars.value) };
+      if (i >= 0) stars.value = { ...stars.value, [i]: Math.max(stars.value[i] || 0, lastStars.value) };
       persist();
       launchFireworks();
     }
@@ -1421,6 +1457,8 @@ const app = createApp({
       if (!verified()) return;
       picking.value = true;
       picked.value = [];
+      extras.value = {};
+      showExtras.value = false;
       selUid.value = null;
     }
     // goals and wired parts stay fixed so the shared level keeps its goals and wires
@@ -1441,7 +1479,8 @@ const app = createApp({
       const parts = placed.value;
       const inv = parts.filter(p => picked.value.includes(p.uid)).map(p => p.type);
       if (!inv.length) return;
-      shareCode.value = encodeChallenge(parts.filter(p => !picked.value.includes(p.uid)), inv);
+      const spare = Object.entries(extras.value).flatMap(([t, n]) => Array(n).fill(t));
+      shareCode.value = encodeChallenge(parts.filter(p => !picked.value.includes(p.uid)), [...inv, ...spare], inv.length);
       picking.value = false;
       copied.value = false;
       shareOpen.value = true;
@@ -1533,7 +1572,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
