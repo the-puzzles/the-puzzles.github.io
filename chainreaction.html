@@ -1537,6 +1537,8 @@ const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 
 
 const PartShape = {
   props: ['it', 'time'],
+  // Parts mutate their simulation state in place, so every computed that reads it also reads
+  // `time` (which changes every frame); otherwise Vue would cache the first value for the run.
   computed: {
     ty() { return this.it.item ? this.it.kind : this.it.type; },
     rot() { return 'rotate(' + (this.it.rot || 0) + ')'; },
@@ -1547,20 +1549,21 @@ const PartShape = {
     arc() { return 'M30 -30A60 60 0 0 1 -30 30'; },
     squash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
     beltOff() { return this.it.seg && !this.it.seg.belt ? 0 : ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
-    magOn() { return !this.it.magnet || this.it.magnet.on; },
-    fanOn() { return this.it.fan ? this.it.fan.on : !this.it.off; },
+    magOn() { this.time; return !this.it.magnet || this.it.magnet.on; },
+    fanOn() { this.time; return this.it.fan ? this.it.fan.on : !this.it.off; },
     fanSpin() { return this.fanOn ? this.time * 28 : 0.6; },
-    seeDeg() { return (this.it.rotor ? this.it.rotor.th : (this.it.flip ? SEE_A : -SEE_A)) * 180 / Math.PI; },
+    seeDeg() { this.time; return (this.it.rotor ? this.it.rotor.th : (this.it.flip ? SEE_A : -SEE_A)) * 180 / Math.PI; },
     hw() { return (this.it.w || 70) / 2; },
     h() { return this.it.h || 50; },
-    ok() { return this.it.basket && this.it.basket.ok; },
+    ok() { this.time; return this.it.basket && this.it.basket.ok; },
     bellSwing() {
       const b = this.it.bell; if (!b || !b.rung) return 0;
       const d = this.time - b.ringT; return Math.sin(d * 26) * 20 * Math.exp(-d * 2.2);
     },
     rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
-    pressed() { return this.it.button && this.it.button.pressed; },
+    pressed() { this.time; return this.it.button && this.it.button.pressed; },
     rocketT() {
+      this.time;
       const k = this.it.rocket;
       if (!k) return this.rot;
       const deg = Math.atan2(k.dy, k.dx) * 180 / Math.PI;
@@ -1568,6 +1571,7 @@ const PartShape = {
     },
     rocketFlame() { const k = this.it.rocket; return k && k.v ? 0.6 + 0.4 * Math.sin(this.time * 60) : 0; },
     asleep() {
+      this.time;
       const it = this.it;
       if (!it.sleep) return false;
       if (it.fan) return !it.fan.on;
@@ -1576,12 +1580,13 @@ const PartShape = {
       return true;
     },
     portalColor() {
+      this.time;
       const p = this.it.portal;
       if (!p) return '#38bdf8';
       if (!p.pair) return '#64748b';
       return PORTAL_COLORS[Math.floor(p.k / 2) % PORTAL_COLORS.length][p.k % 2];
     },
-    portalPaired() { return !this.it.portal || !!this.it.portal.pair; },
+    portalPaired() { this.time; return !this.it.portal || !!this.it.portal.pair; },
     portalFlash() { const p = this.it.portal; const d = p && p.warpT ? this.time - p.warpT : 9; return d < 0.3 ? 1 - d / 0.3 : 0; },
     ropeEnd() {
       const a = (this.it.rot || 0) * Math.PI / 180;
