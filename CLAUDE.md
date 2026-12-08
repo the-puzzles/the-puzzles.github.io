@@ -89,6 +89,7 @@ Pages whose colours carry real meaning (flags, buoys, navigation lights) add `da
 | Sea Signals     | `seasignals-save` |
 | Roman Numerals  | `roman-save` |
 | Chess           | `chess-save` |
+| Chain Reaction  | `chainreaction-save` |
 
 New games: use `<gamename>-save`.
 

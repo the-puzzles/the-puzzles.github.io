@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chain Reaction</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="theme.js"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 20px 16px 48px; }
+#app { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.top-bar { max-width: 600px; }
+
+h1 {
+  font-size: 2rem; font-weight: 900; letter-spacing: .08em; text-align: center;
+  background: linear-gradient(135deg, #a3e635, #fb7185);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 2px;
+}
+.tagline { color: #6e7681; font-size: .82rem; margin-bottom: 14px; text-align: center; max-width: 480px; }
+
+.levels { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 520px; margin-bottom: 12px; }
+.lv-btn {
+  background: #161b22; border: 1px solid #30363d; color: #8b949e; border-radius: 8px;
+  min-width: 38px; padding: 4px 6px 2px; font-family: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; line-height: 1.1; transition: all .15s;
+}
+.lv-btn b { font-size: .9rem; }
+.lv-btn small { font-size: .55rem; color: #a3e635; letter-spacing: -.05em; min-height: .7rem; }
+.lv-btn.active { border-color: #a3e635; color: #e6edf3; background: #1a2410; }
+.lv-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.lv-btn.sandbox small { color: #fb7185; letter-spacing: 0; }
+
+.goal-card {
+  width: min(400px, calc(100vw - 32px)); background: #161b22; border: 1px solid #30363d;
+  border-radius: 10px; padding: 8px 12px; font-size: .85rem; color: #c9d1d9; text-align: center;
+}
+.goal-card b { color: #a3e635; margin-inline-end: 6px; }
+.goal-card .par { display: block; font-size: .7rem; color: #6e7681; margin-top: 2px; }
+
+.status {
+  height: 2.2rem; display: flex; align-items: center; justify-content: center;
+  font-size: .9rem; font-weight: 600; color: #8b949e; text-align: center;
+}
+.status.run  { color: #38bdf8; }
+.status.win  { color: #a3e635; }
+.status.fail { color: #fb7185; }
+
+.play { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.side { display: contents; }
+.goal-card, .status { order: -1; }
+.side > :not(.goal-card):not(.status) { order: 1; }
+.board-wrap { position: relative; width: min(400px, calc(100vw - 32px)); }
+@media (min-width: 900px) {
+  .top-bar { max-width: 1100px; }
+  .play { flex-direction: row; align-items: flex-start; justify-content: center; gap: 28px; }
+  .board-wrap { width: clamp(400px, calc((100vh - 235px) * .8), 680px); }
+  .side { display: flex; flex-direction: column; align-items: center; width: 340px; }
+  .side .goal-card { width: 100%; }
+  .side .controls { margin-top: 0; }
+  .tray { max-width: 340px; }
+}
+.board {
+  display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid #30363d;
+  touch-action: none; user-select: none; -webkit-user-select: none; background: #0c1624;
+}
+.item.movable { cursor: grab; }
+.item.out { opacity: .35; }
+.rot-handle { cursor: grab; }
+.sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
+.hit { fill: transparent; }
+
+.win-panel {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%);
+  background: rgba(13,17,23,.92); border: 2px solid #a3e635; border-radius: 14px;
+  padding: 14px 22px; text-align: center; width: min(280px, 80%); animation: pop .3s ease-out;
+}
+.win-panel .stars { font-size: 2rem; color: #fde047; letter-spacing: .1em; }
+.win-panel .stars .off { color: #30363d; }
+.win-panel p { font-size: .8rem; color: #8b949e; margin: 4px 0 10px; }
+@keyframes pop { from { transform: translate(-50%, -50%) scale(.85); opacity: 0; } }
+
+.controls { display: flex; gap: 8px; margin: 12px 0 8px; flex-wrap: wrap; justify-content: center; }
+.btn {
+  background: #1a2410; border: 2px solid #a3e635; color: #a3e635; border-radius: 10px;
+  padding: 8px 18px; font-size: .9rem; font-weight: 700; font-family: inherit; cursor: pointer;
+}
+.btn.go { min-width: 120px; }
+.btn.stop { background: #2a0f16; border-color: #fb7185; color: #fb7185; }
+.btn.ghost { background: none; border-color: #30363d; color: #8b949e; }
+.btn.ghost:hover { color: #c9d1d9; border-color: #6e7681; }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.sel-bar {
+  display: flex; align-items: center; gap: 6px; height: 2.4rem; margin-bottom: 6px;
+  font-size: .8rem; color: #8b949e;
+}
+.sel-bar b { color: #fde047; margin-inline-end: 4px; }
+.icon-btn {
+  width: 2.2rem; height: 2.2rem; border-radius: 8px; border: 1px solid #30363d; background: #161b22;
+  color: #c9d1d9; font-size: 1.05rem; cursor: pointer; font-family: inherit;
+}
+.icon-btn:hover { border-color: #fde047; }
+
+.tray-tabs { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
+.tab {
+  background: none; border: 1px solid #30363d; color: #8b949e; border-radius: 8px;
+  padding: 4px 9px; font-size: .74rem; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.tab.active { border-color: #fb7185; color: #fb7185; background: #2a0f16; }
+.tray { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 520px; }
+.tray-item {
+  position: relative; width: 74px; padding: 4px 2px 5px; border-radius: 10px; background: #161b22;
+  border: 1px solid #30363d; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  display: flex; flex-direction: column; align-items: center;
+}
+.tray-item svg { width: 66px; height: 44px; pointer-events: none; }
+.tray-item span { font-size: .62rem; color: #8b949e; text-align: center; line-height: 1.15; }
+.tray-item .count {
+  position: absolute; top: -7px; inset-inline-end: -6px; background: #a3e635; color: #0d1117;
+  font-size: .68rem; font-weight: 800; border-radius: 9px; min-width: 18px; padding: 1px 5px; text-align: center;
+}
+.tray-item.empty { opacity: .35; cursor: default; }
+.tray-item.empty .count { background: #30363d; color: #8b949e; }
+
+.help { color: #6e7681; font-size: .74rem; text-align: center; max-width: 420px; margin-top: 14px; line-height: 1.5; }
+.reset-link { background: none; border: none; color: #484f58; font-size: .7rem; cursor: pointer; margin-top: 8px; font-family: inherit; }
+.reset-link:hover { color: #8b949e; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ T('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
+    </div>
+  </div>
+
+  <h1>{{ T('title') }}</h1>
+  <p class="tagline">{{ T('tagline') }}</p>
+
+  <div class="levels">
+    <button v-for="(lv, i) in LEVELS" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
+      <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
+    </button>
+    <button class="lv-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">
+      <b>🛠️</b><small>{{ T('sandbox') }}</small>
+    </button>
+  </div>
+
+  <div class="play">
+  <div class="board-wrap">
+    <svg ref="svgEl" class="board" viewBox="0 0 400 500" @pointerdown="boardDown" @wheel="onWheel">
+      <defs>
+        <pattern id="cr-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M20 0H0V20" fill="none" stroke="#16263b" stroke-width="1"/>
+        </pattern>
+        <linearGradient id="cr-wood" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e2b36f"/><stop offset="1" stop-color="#a36b33"/>
+        </linearGradient>
+        <linearGradient id="cr-steel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#7b8aa0"/><stop offset="1" stop-color="#3d4a5c"/>
+        </linearGradient>
+        <radialGradient id="cr-marble" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#e0f2fe"/><stop offset=".35" stop-color="#38bdf8"/><stop offset="1" stop-color="#0c4a6e"/>
+        </radialGradient>
+        <radialGradient id="cr-bowling" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#a78bfa"/><stop offset=".45" stop-color="#4c1d95"/><stop offset="1" stop-color="#1e0b3d"/>
+        </radialGradient>
+        <radialGradient id="cr-rubber" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#fed7aa"/><stop offset=".4" stop-color="#f97316"/><stop offset="1" stop-color="#7c2d12"/>
+        </radialGradient>
+        <radialGradient id="cr-steel-ball" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#cbd5e1"/><stop offset=".8" stop-color="#475569"/><stop offset="1" stop-color="#1e293b"/>
+        </radialGradient>
+        <radialGradient id="cr-balloon" cx=".35" cy=".3" r=".8">
+          <stop offset="0" stop-color="#fecdd3"/><stop offset=".4" stop-color="#fb7185"/><stop offset="1" stop-color="#9f1239"/>
+        </radialGradient>
+        <radialGradient id="cr-bell" cx=".35" cy=".3" r=".8">
+          <stop offset="0" stop-color="#fef9c3"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#854d0e"/>
+        </radialGradient>
+      </defs>
+      <rect width="400" height="500" fill="url(#cr-grid)"/>
+      <rect x="0" y="500" width="400" height="8" fill="#334155"/>
+      <g :data-f="frame">
+        <g v-for="it in drawItems()" :key="it.key" class="item"
+           :class="{movable: it.part && !running, out: isOut(it)}"
+           :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"
+           @pointerdown="partDown(it, $event)">
+          <g is="vue:part-shape" :it="it" :time="now()"></g>
+          <circle v-if="isSel(it)" class="sel-ring" :r="selR(it)"></circle>
+        </g>
+        <g v-for="b in liveBalls()" :key="b.item.key" class="item"
+           :class="{movable: b.item.part && !running, out: isOut(b.item)}"
+           :transform="'translate(' + b.x + ' ' + b.y + ')'"
+           @pointerdown="partDown(b.item, $event)">
+          <g is="vue:part-shape" :it="b" :time="now()"></g>
+          <circle v-if="isSel(b.item)" class="sel-ring" :r="b.r + 7"></circle>
+        </g>
+        <g v-if="handle()" class="rot-handle" @pointerdown="handleDown($event)">
+          <line :x1="handle().px" :y1="handle().py" :x2="handle().hx" :y2="handle().hy" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7" pointer-events="none"></line>
+          <circle :cx="handle().hx" :cy="handle().hy" r="13" fill="#fde047" stroke="#0d1117" stroke-width="2"></circle>
+          <path :transform="'translate(' + handle().hx + ' ' + handle().hy + ')'" d="M-5 -2A5.5 5.5 0 1 1 -2 5M-5 -2L-6.5 -6.5M-5 -2L-0.5 -3" fill="none" stroke="#0d1117" stroke-width="2" stroke-linecap="round"></path>
+        </g>
+        <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
+          <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
+                stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
+        </g>
+      </g>
+    </svg>
+    <div v-if="result === 'win'" class="win-panel">
+      <div v-if="level.sandbox" class="stars">🎉</div>
+      <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
+      <p v-if="level.sandbox">{{ T('works') }}</p>
+      <p v-else>{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</p>
+      <button v-if="level.sandbox" class="btn" @click="stop">{{ T('reset') }}</button>
+      <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goLevel(levelIdx + 1)">{{ T('next') }}</button>
+      <button v-else class="btn" @click="goLevel(-1)">{{ T('sandbox') }}</button>
+    </div>
+  </div>
+
+  <div class="side">
+  <div class="goal-card">
+    <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
+    <template v-else>
+      <b>{{ L(level.name) }}</b>{{ L(level.goal) }}
+      <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
+    </template>
+  </div>
+
+  <div class="status" :class="statusClass">{{ statusText }}</div>
+
+  <div class="controls">
+    <button v-if="!running" class="btn go" @click="start">▶ {{ T('start') }}</button>
+    <button v-else class="btn go stop" @click="stop">↺ {{ T('reset') }}</button>
+    <button class="btn ghost" :disabled="running || !placed.length" @click="clearParts">{{ T('clear') }}</button>
+  </div>
+
+  <div class="sel-bar">
+    <template v-if="selPart && !running">
+      <b>{{ T('p_' + selPart.type) }}</b>
+      <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL')" @click="rotate(-1)">↺</button>
+      <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotR')" @click="rotate(1)">↻</button>
+      <button v-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip')" @click="flip">⇄</button>
+      <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
+    </template>
+  </div>
+
+  <div v-if="level.sandbox" class="tray-tabs">
+    <button v-for="(g, i) in TRAY_GROUPS" :key="g.id" class="tab" :class="{active: trayPage === i}" @click="trayPage = i">{{ T(g.id) }}</button>
+  </div>
+  <div class="tray">
+    <div v-for="type in trayTypes()" :key="type" class="tray-item" :class="{empty: left(type) <= 0}"
+         @pointerdown="trayDown(type, $event)">
+      <span class="count">{{ left(type) === Infinity ? '∞' : left(type) }}</span>
+      <part-icon :type="type"></part-icon>
+      <span>{{ T('p_' + type) }}</span>
+    </div>
+  </div>
+
+  <p class="help">{{ T('help') }}</p>
+  </div>
+  </div>
+  <button class="reset-link" @click="resetProgress">{{ T('resetProgress') }}</button>
+</div>
+
+<script>
+const W = 400, H = 500, G = 900, DT = 1 / 240;
+const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
+const SEE_A = 20 * Math.PI / 180;
+const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
+
+const BALL = {
+  marble:  { r: 10, m: 1,   e: 0.45 },
+  bowling: { r: 16, m: 6,   e: 0.15 },
+  rubber:  { r: 12, m: 0.8, e: 0.9 },
+  steel:   { r: 9,  m: 2.5, e: 0.3 },
+  balloon: { r: 17, m: 0.3, e: 0.4, lift: 1.4 },
+};
+const PART = {
+  plank:     { len: 110, step: 15 },
+  longplank: { len: 180, step: 15 },
+  spring:    { len: 60,  step: 15 },
+  conveyor:  { len: 130, step: 15, flip: true },
+  fan:       { step: 45 },
+  seesaw:    { len: 150, flip: true },
+  pin:       { step: 45 },
+  bumper:    {},
+  curve:     { step: 90 },
+  brick:     { step: 45 },
+  magnet:    {},
+  basket:    {},
+  bell:      {},
+  star:      {},
+  button:    { step: 90 },
+  marble: {}, bowling: {}, rubber: {}, steel: {}, balloon: {},
+};
+const PART_TYPES = Object.keys(PART);
+const isBall = t => t in BALL;
+const METAL = { steel: true };
+
+function ends(x, y, len, deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a) * len / 2, s = Math.sin(a) * len / 2;
+  return [x - c, y - s, x + c, y + s];
+}
+
+function buildWorld(level, placed) {
+  const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
+              gates: {}, items: [], magnets: [], stars: [], popped: {}, pops: [], rest: 0, over: false };
+  const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
+  seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
+  const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
+               ...placed.map(p => ({ ...p, id: 'u' + p.uid, key: 'p' + p.uid, part: p }))];
+  for (const it of all) {
+    const { x, y } = it, rot = it.rot || 0, a = rot * Math.PI / 180;
+    w.items.push(it);
+    switch (it.type) {
+      case 'wall':
+        seg(it.ax, it.ay, it.bx, it.by, it.t || 5);
+        break;
+      case 'plank': case 'longplank':
+        seg(...ends(x, y, PART[it.type].len, rot), 5);
+        break;
+      case 'spring':
+        it.seg = seg(...ends(x, y, PART.spring.len, rot), 6, { spring: KICK, snx: Math.sin(a), sny: -Math.cos(a), hitT: -9 });
+        break;
+      case 'conveyor':
+        seg(...ends(x, y, PART.conveyor.len, rot), 8, { belt: it.flip ? -BELT : BELT });
+        break;
+      case 'fan': {
+        const dx = Math.cos(a), dy = Math.sin(a), cx = x - dx * 9, cy = y - dy * 9;
+        seg(cx - dy * 16, cy + dx * 16, cx + dy * 16, cy - dx * 16, 8);
+        it.fan = { x, y, dx, dy, on: !it.off, id: it.id };
+        w.fans.push(it.fan);
+        break;
+      }
+      case 'seesaw': {
+        const L = PART.seesaw.len / 2;
+        seg(x, y, x - 16, y + 28, 3); seg(x, y, x + 16, y + 28, 3); seg(x - 16, y + 28, x + 16, y + 28, 3);
+        it.rotor = { px: x, py: y, th: it.flip ? SEE_A : -SEE_A, om: 0, I: 4500,
+                     segs: [[-L, -7, L, -7, 5], [-L, -7, -L, -24, 3], [L, -7, L, -24, 3]] };
+        w.rotors.push(it.rotor);
+        break;
+      }
+      case 'pin':
+        seg(x, y, x + Math.cos(a) * 20, y + Math.sin(a) * 20, 2, { pin: true });
+        break;
+      case 'bumper':
+        it.seg = seg(x, y, x, y, 15, { bump: BUMP, hitT: -9 });
+        break;
+      case 'curve': {
+        let px, py;
+        for (let k = 0; k <= 8; k++) {
+          const q = k / 8 * Math.PI / 2, lx = -30 + 60 * Math.cos(q), ly = -30 + 60 * Math.sin(q);
+          const qx = x + lx * Math.cos(a) - ly * Math.sin(a), qy = y + lx * Math.sin(a) + ly * Math.cos(a);
+          if (k) seg(px, py, qx, qy, 4);
+          px = qx; py = qy;
+        }
+        break;
+      }
+      case 'brick': {
+        const c = [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(([lx, ly]) =>
+          [x + lx * Math.cos(a) - ly * Math.sin(a), y + lx * Math.sin(a) + ly * Math.cos(a)]);
+        for (let k = 0; k < 4; k++) seg(...c[k], ...c[(k + 1) % 4], 3);
+        break;
+      }
+      case 'magnet':
+        seg(x - 8, y, x + 8, y, 11);
+        it.magnet = { x, y };
+        w.magnets.push(it.magnet);
+        break;
+      case 'basket': {
+        const hw = (it.w || 70) / 2, h = it.h || 50;
+        seg(x - hw, y - h, x - hw, y, 3); seg(x - hw, y, x + hw, y, 3); seg(x + hw, y - h, x + hw, y, 3);
+        it.basket = { id: it.id, kind: it.kind, x1: x - hw, x2: x + hw, y1: y - h, y2: y, inT: 0, ok: false };
+        w.baskets.push(it.basket);
+        break;
+      }
+      case 'bell':
+        it.bell = { id: it.id, rung: false, ringT: -9, by: {} };
+        seg(x, y, x, y, 14, { bell: it.bell, e: 0.8 });
+        w.bells.push(it.bell);
+        break;
+      case 'button': {
+        const nx = Math.sin(a), ny = -Math.cos(a);
+        seg(...ends(x + nx * 2, y + ny * 2, 28, rot), 3);
+        it.button = { id: it.id, x: x + nx * 8, y: y + ny * 8, link: it.link, pressed: false };
+        w.buttons.push(it.button);
+        break;
+      }
+      case 'star':
+        it.star = { id: it.id, x, y, got: false, gotT: -9 };
+        w.stars.push(it.star);
+        break;
+      case 'gate':
+        it.gate = seg(it.ax, it.ay, it.bx, it.by, 4, { open: false, openT: -9 });
+        w.gates[it.id] = it.gate;
+        break;
+      default:
+        if (isBall(it.type)) {
+          it.ball = { id: it.id, kind: it.type, x, y, vx: 0, vy: 0, ang: 0, alive: true, item: it, ...BALL[it.type] };
+          w.balls.push(it.ball);
+        }
+    }
+  }
+  return w;
+}
+
+function trigger(w, id) {
+  const g = w.gates[id];
+  if (g && !g.open) { g.open = true; g.openT = w.t; }
+  for (const f of w.fans) if (f.id === id) f.on = true;
+}
+
+function collide(w, b, s, rot) {
+  const abx = s.bx - s.ax, aby = s.by - s.ay, l2 = abx * abx + aby * aby;
+  let u = l2 ? ((b.x - s.ax) * abx + (b.y - s.ay) * aby) / l2 : 0;
+  u = u < 0 ? 0 : u > 1 ? 1 : u;
+  const px = s.ax + abx * u, py = s.ay + aby * u;
+  const dx = b.x - px, dy = b.y - py, R = b.r + s.t, d2 = dx * dx + dy * dy;
+  if (d2 >= R * R) return;
+  if (s.pin && b.kind === 'balloon') {
+    b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t });
+    return;
+  }
+  if (s.bell) { s.bell.rung = true; s.bell.ringT = w.t; if (b.id) s.bell.by[b.id] = true; }
+  const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, pen = R - d;
+  b.x += nx * pen; b.y += ny * pen;
+  let cvx = 0, cvy = 0, rx = 0, ry = 0;
+  if (rot) { rx = px - rot.px; ry = py - rot.py; cvx = -rot.om * ry; cvy = rot.om * rx; }
+  if (s.belt) { const l = Math.sqrt(l2); cvx += abx / l * s.belt; cvy += aby / l * s.belt; }
+  const rvx = b.vx - cvx, rvy = b.vy - cvy, vn = rvx * nx + rvy * ny;
+  if (vn < 0) {
+    const e = vn < -70 ? b.e * s.e : 0;
+    if (rot) {
+      const rn = rx * ny - ry * nx, j = -(1 + e) * vn / (1 / b.m + rn * rn / rot.I);
+      b.vx += j * nx / b.m; b.vy += j * ny / b.m; rot.om -= j * rn / rot.I;
+    } else {
+      b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+    }
+    const tvx = rvx - vn * nx, tvy = rvy - vn * ny, tl = Math.hypot(tvx, tvy);
+    if (tl > 0) {
+      // rolling resistance is a constant drag so balls eventually come to rest on flat ground
+      const k = s.belt ? 0.06 : Math.min(1, s.mu + 30 * DT / tl);
+      b.vx -= tvx * k; b.vy -= tvy * k;
+    }
+  }
+  if (s.bump) {
+    const v = b.vx * nx + b.vy * ny;
+    if (v < s.bump) { b.vx += (s.bump - v) * nx; b.vy += (s.bump - v) * ny; s.hitT = w.t; }
+  }
+  if (s.spring && nx * s.snx + ny * s.sny > 0.5) {
+    const v = b.vx * nx + b.vy * ny;
+    if (v < s.spring) { b.vx += (s.spring - v) * nx; b.vy += (s.spring - v) * ny; s.hitT = w.t; }
+  }
+}
+
+function collideBalls(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, R = a.r + b.r, d2 = dx * dx + dy * dy;
+  if (d2 >= R * R || d2 === 0) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = R - d;
+  const ia = 1 / a.m, ib = 1 / b.m, sum = ia + ib;
+  a.x -= nx * pen * ia / sum; a.y -= ny * pen * ia / sum;
+  b.x += nx * pen * ib / sum; b.y += ny * pen * ib / sum;
+  const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (vn < 0) {
+    const e = vn < -70 ? Math.min(a.e, b.e) : 0, j = -(1 + e) * vn / sum;
+    a.vx -= j * nx * ia; a.vy -= j * ny * ia;
+    b.vx += j * nx * ib; b.vy += j * ny * ib;
+  }
+}
+
+function step(w) {
+  w.t += DT;
+  for (const r of w.rotors) {
+    r.om *= 1 - 0.8 * DT;
+    r.th += r.om * DT;
+    if (r.th > SEE_A) { r.th = SEE_A; if (r.om > 0) r.om = 0; }
+    if (r.th < -SEE_A) { r.th = -SEE_A; if (r.om < 0) r.om = 0; }
+    const c = Math.cos(r.th), s = Math.sin(r.th);
+    r.world = r.segs.map(([x1, y1, x2, y2, t]) => ({
+      ax: r.px + x1 * c - y1 * s, ay: r.py + x1 * s + y1 * c,
+      bx: r.px + x2 * c - y2 * s, by: r.py + x2 * s + y2 * c, t, e: 1, mu: 0.003,
+    }));
+  }
+  const live = w.balls.filter(b => b.alive);
+  for (const b of live) {
+    let ax = 0, ay = b.lift ? G * (1 - b.lift) : G;
+    for (const f of w.fans) {
+      if (!f.on) continue;
+      const rx = b.x - f.x, ry = b.y - f.y, along = rx * f.dx + ry * f.dy, perp = Math.abs(rx * f.dy - ry * f.dx);
+      if (along > 0 && along < FAN_L && perp < FAN_HW + b.r) {
+        const acc = Math.min(FAN_F * (1 - 0.5 * along / FAN_L) / b.m, b.lift ? 1100 : 2600);
+        ax += f.dx * acc; ay += f.dy * acc;
+      }
+    }
+    if (METAL[b.kind]) for (const g of w.magnets) {
+      const rx = g.x - b.x, ry = g.y - b.y, d = Math.hypot(rx, ry);
+      if (d < MAG_R && d > 1) { const acc = MAG_F * (1 - d / MAG_R); ax += rx / d * acc; ay += ry / d * acc; }
+      if (d < 70) { b.vx *= 1 - 5 * DT; b.vy *= 1 - 5 * DT; }
+    }
+    b.vx += ax * DT; b.vy += ay * DT;
+    if (b.lift) { b.vx *= 1 - 1.2 * DT; b.vy *= 1 - 1.2 * DT; }
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > 1500) { b.vx *= 1500 / sp; b.vy *= 1500 / sp; }
+    b.x += b.vx * DT; b.y += b.vy * DT; b.ang += b.vx * DT / b.r;
+  }
+  for (const b of live) {
+    for (const s of w.segs) if (!s.open && b.alive) collide(w, b, s, null);
+    for (const r of w.rotors) for (const s of r.world) if (b.alive) collide(w, b, s, r);
+  }
+  for (let i = 0; i < live.length; i++)
+    for (let j = i + 1; j < live.length; j++)
+      if (live[i].alive && live[j].alive) collideBalls(live[i], live[j]);
+  for (const btn of w.buttons) {
+    if (btn.pressed) continue;
+    if (live.some(b => b.alive && Math.hypot(b.x - btn.x, b.y - btn.y) < b.r + 9)) {
+      btn.pressed = true;
+      if (btn.link) trigger(w, btn.link);
+    }
+  }
+  for (const st of w.stars) {
+    if (st.got) continue;
+    if (live.some(b => b.alive && Math.hypot(b.x - st.x, b.y - st.y) < b.r + 12)) { st.got = true; st.gotT = w.t; }
+  }
+  for (const k of w.baskets) {
+    const inside = live.some(b => b.alive && (!k.kind || b.kind === k.kind) &&
+      b.x > k.x1 && b.x < k.x2 && b.y > k.y1 && b.y < k.y2);
+    k.inT = inside ? k.inT + DT : 0;
+    if (k.inT > 0.35) k.ok = true;
+  }
+  let moving = false;
+  for (const b of live) {
+    if (b.y > H + 80 || b.y < -150) b.alive = false;
+    else if (Math.hypot(b.vx, b.vy) > 8) moving = true;
+  }
+  if (w.rotors.some(r => Math.abs(r.om) > 0.1)) moving = true;
+  w.rest = moving || w.t < 0.5 ? 0 : w.rest + DT;
+  if (w.rest > 1.5 || w.t > 40) w.over = true;
+}
+
+function goalMet(w, g) {
+  if (g.type === 'basket') return w.baskets.some(k => k.id === g.id && k.ok);
+  if (g.type === 'bell') return w.bells.some(b => (!g.id || b.id === g.id) && (g.ball ? b.by[g.ball] : b.rung));
+  if (g.type === 'pop') return !!w.popped[g.ball];
+  if (g.type === 'star') return w.stars.some(st => st.id === g.id && st.got);
+  if (g.type === 'button') return w.buttons.some(b => b.id === g.id && b.pressed);
+  return false;
+}
+const solved = (w, level) => level.goals.length > 0 && level.goals.every(g => goalMet(w, g));
+
+const LEVELS = [
+  {
+    name: { en: 'Into the basket', he: 'לתוך הסל', es: 'A la cesta' },
+    goal: { en: 'Get the marble into the basket.', he: 'הכניסו את הגולה לסל.', es: 'Mete la canica en la cesta.' },
+    par: 1, inv: { plank: 2 },
+    goals: [{ type: 'basket', id: 'k' }],
+    items: [
+      { type: 'wall', ax: 20, ay: 90, bx: 150, by: 120 },
+      { type: 'marble', id: 'm', x: 40, y: 78 },
+      { type: 'basket', id: 'k', x: 330, y: 300, w: 80, h: 50 },
+      { type: 'wall', ax: 330, ay: 303, bx: 330, by: 500, t: 4 },
+    ],
+  },
+  {
+    name: { en: 'Boing!', he: 'בוינג!', es: '¡Boing!' },
+    goal: { en: 'The basket is higher than the marble. Bounce it in.', he: 'הסל גבוה מהגולה. הקפיצו אותה פנימה.', es: 'La cesta está más alta que la canica. Hazla rebotar dentro.' },
+    par: 1, inv: { spring: 1, plank: 1 },
+    goals: [{ type: 'basket', id: 'k' }],
+    items: [
+      { type: 'wall', ax: 290, ay: 290, bx: 395, by: 270 },
+      { type: 'marble', id: 'm', x: 375, y: 258 },
+      { type: 'wall', ax: 20, ay: 233, bx: 130, by: 233 },
+      { type: 'basket', id: 'k', x: 75, y: 230, w: 80, h: 50 },
+    ],
+  },
+  {
+    name: { en: 'Pop!', he: 'פוף!', es: '¡Pum!' },
+    goal: { en: 'The balloon is stuck under a shelf. Pop it on the pins.', he: 'הבלון תקוע מתחת למדף. פוצצו אותו על הסיכות.', es: 'El globo está atrapado bajo un estante. Reviéntalo en los alfileres.' },
+    par: 1, inv: { fan: 1 },
+    goals: [{ type: 'pop', ball: 'b' }],
+    items: [
+      { type: 'balloon', id: 'b', x: 90, y: 440 },
+      { type: 'wall', ax: 20, ay: 380, bx: 220, by: 380 },
+      { type: 'wall', ax: 240, ay: 60, bx: 395, by: 60 },
+      ...[255, 285, 315, 345, 375].map(x => ({ type: 'pin', x, y: 66, rot: 90 })),
+    ],
+  },
+  {
+    name: { en: 'Ring the bell', he: 'צלצלו בפעמון', es: 'Toca la campana' },
+    goal: { en: 'Ring the bell with the marble.', he: 'צלצלו בפעמון בעזרת הגולה.', es: 'Haz sonar la campana con la canica.' },
+    par: 1, inv: { conveyor: 1 },
+    goals: [{ type: 'bell' }],
+    items: [
+      { type: 'marble', id: 'm', x: 100, y: 40 },
+      { type: 'wall', ax: 40, ay: 300, bx: 260, by: 300 },
+      { type: 'wall', ax: 40, ay: 240, bx: 40, by: 300 },
+      { type: 'bell', x: 330, y: 380 },
+      { type: 'wall', ax: 330, ay: 366, bx: 330, by: 352, t: 2 },
+    ],
+  },
+  {
+    name: { en: 'Push the button', he: 'לחצו על הכפתור', es: 'Pulsa el botón' },
+    goal: { en: 'The button opens the yellow gate. Get the bowling ball into the basket.', he: 'הכפתור פותח את השער הצהוב. הכניסו את כדור הבאולינג לסל.', es: 'El botón abre la puerta amarilla. Mete la bola de bolos en la cesta.' },
+    par: 1, inv: { plank: 1, curve: 1 },
+    goals: [{ type: 'basket', id: 'k' }],
+    items: [
+      { type: 'wall', ax: 395, ay: 150, bx: 280, by: 170 },
+      { type: 'bowling', id: 'bb', x: 370, y: 132 },
+      { type: 'gate', id: 'g', ax: 270, ay: 115, bx: 270, by: 172 },
+      { type: 'basket', id: 'k', x: 230, y: 500, w: 90, h: 45, kind: 'bowling' },
+      { type: 'wall', ax: 20, ay: 60, bx: 110, by: 75 },
+      { type: 'marble', id: 'm', x: 35, y: 48 },
+      { type: 'button', id: 'b', x: 40, y: 497, link: 'g' },
+    ],
+  },
+  {
+    name: { en: 'Catapult', he: 'בליסטרה', es: 'Catapulta' },
+    goal: { en: 'Open the trapdoor so the bowling ball lands on the seesaw and the marble on it flies to the bell.', he: 'פתחו את הדלת כדי שכדור הבאולינג ייפול על הנדנדה והגולה תעוף אל הפעמון.', es: 'Abre la trampilla para que la bola caiga en el balancín y la canica vuele hasta la campana.' },
+    par: 1, inv: { plank: 1, curve: 1 },
+    goals: [{ type: 'bell', ball: 'm' }],
+    items: [
+      { type: 'seesaw', x: 200, y: 450 },
+      { type: 'marble', id: 'm', x: 135, y: 448 },
+      { type: 'gate', id: 'g', ax: 222, ay: 218, bx: 258, by: 218 },
+      { type: 'bowling', id: 'bb', x: 240, y: 198 },
+      { type: 'bell', x: 330, y: 252 },
+      { type: 'wall', ax: 330, ay: 268, bx: 330, by: 500, t: 3 },
+      { type: 'wall', ax: 250, ay: 60, bx: 345, by: 76 },
+      { type: 'marble', id: 'm2', x: 265, y: 46 },
+      { type: 'button', id: 'b', x: 285, y: 497, link: 'g' },
+    ],
+  },
+  {
+    name: { en: 'Magnetic', he: 'מגנטי', es: 'Magnético' },
+    goal: { en: 'Only steel sticks to a magnet. Get the steel ball into the basket.', he: 'רק פלדה נצמדת למגנט. הכניסו את כדור הפלדה לסל.', es: 'Solo el acero se pega al imán. Mete la bola de acero en la cesta.' },
+    par: 1, inv: { magnet: 1 },
+    goals: [{ type: 'basket', id: 'k' }],
+    items: [
+      { type: 'wall', ax: 20, ay: 120, bx: 150, by: 190 },
+      { type: 'steel', id: 's', x: 35, y: 112 },
+      { type: 'basket', id: 'k', x: 200, y: 330, w: 70, h: 45 },
+      { type: 'wall', ax: 200, ay: 333, bx: 200, by: 500, t: 3 },
+    ],
+  },
+  {
+    name: { en: 'Switch it on', he: 'הדליקו אותו', es: 'Enciéndelo' },
+    goal: { en: 'The button switches on the fan. Pop the balloon.', he: 'הכפתור מדליק את המאוורר. פוצצו את הבלון.', es: 'El botón enciende el ventilador. Revienta el globo.' },
+    par: 1, inv: { plank: 1, bumper: 1 },
+    goals: [{ type: 'pop', ball: 'b' }],
+    items: [
+      { type: 'balloon', id: 'b', x: 110, y: 440 },
+      { type: 'wall', ax: 20, ay: 380, bx: 220, by: 380 },
+      { type: 'fan', id: 'f', x: 40, y: 440, off: true },
+      { type: 'button', id: 'bt', x: 120, y: 375, link: 'f' },
+      { type: 'wall', ax: 240, ay: 60, bx: 395, by: 60 },
+      ...[255, 285, 315, 345, 375].map(x => ({ type: 'pin', x, y: 66, rot: 90 })),
+      { type: 'wall', ax: 20, ay: 150, bx: 140, by: 170 },
+      { type: 'marble', id: 'm', x: 35, y: 138 },
+    ],
+  },
+  {
+    name: { en: 'The grand machine', he: 'המכונה הגדולה', es: 'La gran máquina' },
+    goal: { en: 'Press the button on the left to drop the bowling ball, so the marble on the seesaw flies up and rings the bell.', he: 'לחצו על הכפתור שמשמאל כדי להפיל את כדור הבאולינג, כך שהגולה שעל הנדנדה תעוף ותצלצל בפעמון.', es: 'Pulsa el botón de la izquierda para soltar la bola, así la canica del balancín saldrá volando y tocará la campana.' },
+    par: 1, inv: { spring: 1, plank: 1, curve: 1 },
+    goals: [{ type: 'bell', ball: 'm' }],
+    items: [
+      { type: 'seesaw', x: 200, y: 450 },
+      { type: 'marble', id: 'm', x: 135, y: 448 },
+      { type: 'gate', id: 'g', ax: 222, ay: 218, bx: 258, by: 218 },
+      { type: 'bowling', id: 'bb', x: 240, y: 198 },
+      { type: 'bell', x: 330, y: 252 },
+      { type: 'wall', ax: 330, ay: 238, bx: 330, by: 200, t: 2 },
+      { type: 'wall', ax: 330, ay: 200, bx: 400, by: 200, t: 3 },
+      { type: 'wall', ax: 20, ay: 283, bx: 120, by: 283 },
+      { type: 'button', id: 'b', x: 60, y: 280, link: 'g' },
+      { type: 'wall', ax: 300, ay: 340, bx: 395, by: 320 },
+      { type: 'marble', id: 'r', x: 380, y: 307 },
+    ],
+  },
+];
+
+const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
+
+const STRINGS = {
+  back:      { en: 'All Games', he: 'כל המשחקים', es: 'Todos los juegos' },
+  title:     { en: 'CHAIN REACTION', he: 'תגובת שרשרת', es: 'REACCIÓN EN CADENA' },
+  tagline:   { en: 'Build a crazy machine: place ramps, springs, fans and more, press Start and watch it go.',
+               he: 'בנו מכונה מטורפת: הציבו קרשים, קפיצים, מאווררים ועוד, לחצו התחל וצפו בה פועלת.',
+               es: 'Construye una máquina loca: coloca rampas, muelles, ventiladores y más, pulsa Empezar y mírala funcionar.' },
+  sandbox:   { en: 'Workshop', he: 'סדנה', es: 'Taller' },
+  sandboxGoal: { en: 'Free build: every part, as many as you like. Add baskets, bells, stars or buttons from 🎯 Goals to give your machine a job.', he: 'בנייה חופשית: כל החלקים, כמה שרוצים. הוסיפו סלים, פעמונים, כוכבים או כפתורים מ-🎯 מטרות כדי לתת למכונה משימה.', es: 'Construcción libre: todas las piezas, tantas como quieras. Añade cestas, campanas, estrellas o botones desde 🎯 Metas para darle una misión a tu máquina.' },
+  par:       { en: 'Three stars: solve it with {n} part(s) or fewer', he: 'שלושה כוכבים: פתרו עם {n} חלקים או פחות', es: 'Tres estrellas: resuélvelo con {n} pieza(s) o menos' },
+  start:     { en: 'Start', he: 'התחל', es: 'Empezar' },
+  reset:     { en: 'Reset', he: 'אפס', es: 'Reiniciar' },
+  clear:     { en: 'Clear parts', he: 'נקה חלקים', es: 'Quitar piezas' },
+  next:      { en: 'Next level', he: 'לשלב הבא', es: 'Siguiente nivel' },
+  used:      { en: 'Parts used: {n} · three stars at {p}', he: 'חלקים בשימוש: {n} · שלושה כוכבים ב-{p}', es: 'Piezas usadas: {n} · tres estrellas con {p}' },
+  build:     { en: 'Place parts, then press Start', he: 'הציבו חלקים ולחצו התחל', es: 'Coloca piezas y pulsa Empezar' },
+  running:   { en: 'Running…', he: 'פועל…', es: 'En marcha…' },
+  solved:    { en: 'Solved!', he: 'נפתר!', es: '¡Resuelto!' },
+  fail:      { en: 'Not quite. Press Reset, tweak the machine and try again', he: 'כמעט. לחצו אפס, שפרו את המכונה ונסו שוב', es: 'Casi. Pulsa Reiniciar, ajusta la máquina y vuelve a probar' },
+  stopped:   { en: 'Everything stopped. Press Reset to build more', he: 'הכול נעצר. לחצו אפס כדי להמשיך לבנות', es: 'Todo se detuvo. Pulsa Reiniciar para seguir construyendo' },
+  rotL:      { en: 'Rotate left', he: 'סובב שמאלה', es: 'Girar a la izquierda' },
+  rotR:      { en: 'Rotate right', he: 'סובב ימינה', es: 'Girar a la derecha' },
+  flip:      { en: 'Flip', he: 'הפוך', es: 'Voltear' },
+  remove:    { en: 'Remove', he: 'הסר', es: 'Quitar' },
+  help:      { en: 'Drag parts from the tray onto the board. To rotate a part, select it and drag its yellow handle, tap it again, or use the mouse wheel. Drag a part off the board to put it back. Grey parts are fixed.',
+               he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
+               es: 'Arrastra piezas de la bandeja al tablero. Para girar una pieza, selecciónala y arrastra su asa amarilla, tócala otra vez o usa la rueda del ratón. Arrastra una pieza fuera del tablero para devolverla. Las piezas grises son fijas.' },
+  resetProgress: { en: 'Reset progress', he: 'איפוס התקדמות', es: 'Reiniciar progreso' },
+  confirmReset:  { en: 'Erase all stars and saved machines?', he: 'למחוק את כל הכוכבים והמכונות השמורות?', es: '¿Borrar todas las estrellas y máquinas guardadas?' },
+  g_ramps:     { en: '📐 Ramps', he: '📐 רמפות', es: '📐 Rampas' },
+  g_bounce:    { en: '🌀 Bouncy', he: '🌀 קופצים', es: '🌀 Rebotes' },
+  g_power:     { en: '⚡ Machines', he: '⚡ מכונות', es: '⚡ Máquinas' },
+  g_balls:     { en: '⚪ Balls', he: '⚪ כדורים', es: '⚪ Bolas' },
+  g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
+  p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
+  p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
+  p_star:      { en: 'Star', he: 'כוכב', es: 'Estrella' },
+  p_button:    { en: 'Button', he: 'כפתור', es: 'Botón' },
+  works:       { en: 'It works! Your machine reached every goal.', he: 'זה עובד! המכונה שלכם הגיעה לכל המטרות.', es: '¡Funciona! Tu máquina alcanzó todas las metas.' },
+  p_plank:     { en: 'Plank', he: 'קרש', es: 'Tabla' },
+  p_longplank: { en: 'Long plank', he: 'קרש ארוך', es: 'Tabla larga' },
+  p_spring:    { en: 'Spring', he: 'קפיץ', es: 'Muelle' },
+  p_conveyor:  { en: 'Conveyor', he: 'מסוע', es: 'Cinta' },
+  p_fan:       { en: 'Fan', he: 'מאוורר', es: 'Ventilador' },
+  p_seesaw:    { en: 'Seesaw', he: 'נדנדה', es: 'Balancín' },
+  p_pin:       { en: 'Pin', he: 'סיכה', es: 'Alfiler' },
+  p_bumper:    { en: 'Bumper', he: 'פגוש', es: 'Rebotador' },
+  p_curve:     { en: 'Curve', he: 'עיקול', es: 'Curva' },
+  p_brick:     { en: 'Brick', he: 'לבנה', es: 'Ladrillo' },
+  p_magnet:    { en: 'Magnet', he: 'מגנט', es: 'Imán' },
+  p_marble:    { en: 'Marble', he: 'גולה', es: 'Canica' },
+  p_bowling:   { en: 'Bowling ball', he: 'כדור באולינג', es: 'Bola de bolos' },
+  p_rubber:    { en: 'Rubber ball', he: 'כדור גומי', es: 'Pelota de goma' },
+  p_steel:     { en: 'Steel ball', he: 'כדור פלדה', es: 'Bola de acero' },
+  p_balloon:   { en: 'Balloon', he: 'בלון', es: 'Globo' },
+};
+const LANGS = ['en', 'he', 'es'];
+const SAVE_KEY = 'chainreaction-save';
+
+const TRAY_GROUPS = [
+  { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
+  { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
+  { id: 'g_power', types: ['conveyor', 'fan', 'magnet'] },
+  { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
+  { id: 'g_goals', types: ['basket', 'bell', 'star', 'button'] },
+];
+const GOAL_TYPES = { basket: true, bell: true, star: true, button: true };
+const workshopGoals = parts => parts.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: 'u' + p.uid }));
+const ROT_OFF = { spring: -90, curve: 45 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const TRAY_BOX = {
+  plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
+  fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
+  bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+};
+
+const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
+
+const PartShape = {
+  props: ['it', 'time'],
+  computed: {
+    ty() { return this.it.item ? this.it.kind : this.it.type; },
+    rot() { return 'rotate(' + (this.it.rot || 0) + ')'; },
+    len() { return (PART[this.ty] || {}).len || 0; },
+    r() { return BALL[this.ty] ? BALL[this.ty].r : 0; },
+    spin() { return 'rotate(' + ((this.it.ang || 0) * 180 / Math.PI) + ')'; },
+    flash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
+    arc() { return 'M30 -30A60 60 0 0 1 -30 30'; },
+    squash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
+    beltOff() { return ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
+    fanOn() { return this.it.fan ? this.it.fan.on : !this.it.off; },
+    fanSpin() { return this.fanOn ? this.time * 28 : 0.6; },
+    seeDeg() { return (this.it.rotor ? this.it.rotor.th : (this.it.flip ? SEE_A : -SEE_A)) * 180 / Math.PI; },
+    hw() { return (this.it.w || 70) / 2; },
+    h() { return this.it.h || 50; },
+    ok() { return this.it.basket && this.it.basket.ok; },
+    bellSwing() {
+      const b = this.it.bell; if (!b || !b.rung) return 0;
+      const d = this.time - b.ringT; return Math.sin(d * 26) * 20 * Math.exp(-d * 2.2);
+    },
+    rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
+    pressed() { return this.it.button && this.it.button.pressed; },
+    starGone() { const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
+    gateOp() { const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
+  },
+  template: `
+  <g>
+    <template v-if="ty === 'wall'">
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#334155" :stroke-width="(it.t || 5) * 2" stroke-linecap="round"/>
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
+    </template>
+    <line v-else-if="ty === 'wire'" :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="1.2" stroke-dasharray="2 5" opacity=".45"/>
+    <g v-else-if="ty === 'plank' || ty === 'longplank'" :transform="rot">
+      <rect :x="-len / 2" y="-5" :width="len" height="10" rx="4" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
+      <line :x1="-len / 2 + 12" y1="-1" :x2="len / 2 - 16" y2="-1" stroke="#f3d29b" stroke-width="1" opacity=".5"/>
+      <circle :cx="-len / 2 + 7" r="1.6" fill="#5b3a1a"/><circle :cx="len / 2 - 7" r="1.6" fill="#5b3a1a"/>
+      <rect class="hit" :x="-len / 2" y="-15" :width="len" height="30"/>
+    </g>
+    <g v-else-if="ty === 'spring'" :transform="rot">
+      <polyline :points="COIL" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round" :transform="'translate(0 ' + squash * .6 + ') scale(1 ' + (1 - squash / 16) + ')'"/>
+      <rect x="-24" y="16" width="48" height="5" rx="2" fill="#475569"/>
+      <rect x="-30" :y="-6 + squash" width="60" height="9" rx="3" fill="#ef4444" stroke="#7f1d1d" stroke-width="1"/>
+      <rect class="hit" x="-30" y="-15" width="60" height="38"/>
+    </g>
+    <g v-else-if="ty === 'conveyor'" :transform="rot">
+      <rect x="-65" y="-8" width="130" height="16" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+      <line x1="-56" y1="-5.5" x2="56" y2="-5.5" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5 7" :stroke-dashoffset="beltOff"/>
+      <circle cx="-57" r="5" fill="#475569" stroke="#94a3b8"/><circle cx="57" r="5" fill="#475569" stroke="#94a3b8"/>
+      <path :d="it.flip ? 'M7 -1L-5 2.5L7 6' : 'M-7 -1L5 2.5L-7 6'" fill="none" stroke="#a3e635" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect class="hit" x="-66" y="-16" width="132" height="32"/>
+    </g>
+    <g v-else-if="ty === 'fan'" :transform="rot">
+      <g v-if="fanOn" stroke="#bae6fd" stroke-width="2" stroke-dasharray="10 16" :stroke-dashoffset="-time * 180" opacity=".28">
+        <line x1="12" y1="-14" x2="228" y2="-14"/><line x1="12" y1="0" x2="228" y2="0"/><line x1="12" y1="14" x2="228" y2="14"/>
+      </g>
+      <rect v-if="fanOn" x="10" y="-24" width="220" height="48" fill="#38bdf8" opacity=".05"/>
+      <rect x="-17" y="-20" width="14" height="40" rx="3" :fill="fanOn ? 'url(#cr-steel)' : '#334155'" stroke="#1e293b"/>
+      <ellipse cx="3" rx="3" :ry="17 * Math.abs(Math.cos(fanSpin))" fill="#cbd5e1"/>
+      <ellipse cx="3" rx="3" :ry="17 * Math.abs(Math.sin(fanSpin))" fill="#94a3b8"/>
+      <circle cx="3" r="3.5" :fill="fanOn ? '#f8fafc' : '#64748b'"/>
+      <rect class="hit" x="-20" y="-24" width="34" height="48"/>
+    </g>
+    <g v-else-if="ty === 'seesaw'">
+      <path d="M0 0L-16 28H16Z" fill="url(#cr-steel)" stroke="#1e293b"/>
+      <g :transform="'rotate(' + seeDeg + ')'">
+        <rect x="-75" y="-12" width="150" height="10" rx="3" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
+        <rect x="-78" y="-27" width="6" height="22" rx="2" fill="#a36b33"/>
+        <rect x="72" y="-27" width="6" height="22" rx="2" fill="#a36b33"/>
+      </g>
+      <circle r="4" fill="#e2e8f0" stroke="#1e293b"/>
+      <rect class="hit" x="-80" y="-36" width="160" height="66"/>
+    </g>
+    <g v-else-if="ty === 'pin'" :transform="rot">
+      <path d="M0 -3L22 0L0 3Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/>
+      <circle r="3.5" fill="#f43f5e"/>
+      <rect class="hit" x="-8" y="-10" width="34" height="20"/>
+    </g>
+    <g v-else-if="ty === 'bumper'">
+      <circle r="15" fill="#7c3aed" stroke="#c4b5fd" stroke-width="3"/>
+      <circle :r="9 + flash * 6" fill="#f0abfc" :opacity=".35 + flash * .65"/>
+      <circle r="4" fill="#fff" opacity=".85"/>
+      <circle class="hit" r="22"/>
+    </g>
+    <g v-else-if="ty === 'curve'" :transform="rot">
+      <path :d="arc" fill="none" stroke="#5b3a1a" stroke-width="10" stroke-linecap="round"/>
+      <path :d="arc" fill="none" stroke="url(#cr-wood)" stroke-width="7" stroke-linecap="round"/>
+      <rect class="hit" x="-36" y="-36" width="72" height="72"/>
+    </g>
+    <g v-else-if="ty === 'brick'" :transform="rot">
+      <rect x="-22" y="-22" width="44" height="44" rx="3" fill="#b45309" stroke="#78350f" stroke-width="2"/>
+      <path d="M-22 -7H22M-22 8H22M0 -22V-7M-11 -7V8M11 -7V8M0 8V22" stroke="#78350f" stroke-width="1.5"/>
+      <rect class="hit" x="-24" y="-24" width="48" height="48"/>
+    </g>
+    <g v-else-if="ty === 'magnet'">
+      <circle v-if="time > 0" :r="18 + (time * 60) % 150" fill="none" stroke="#f87171" stroke-width="1" :opacity=".35 * (1 - ((time * 60) % 150) / 150)"/>
+      <path d="M-15 10V-2A15 15 0 0 1 15 -2V10H7V-2A7 7 0 0 0 -7 -2V10Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>
+      <rect x="-15" y="4" width="8" height="7" fill="#e2e8f0"/><rect x="7" y="4" width="8" height="7" fill="#e2e8f0"/>
+      <circle class="hit" r="22"/>
+    </g>
+    <g v-else-if="ty === 'basket'">
+      <rect :x="-hw" :y="-h" :width="hw * 2" :height="h" fill="#a3e635" :opacity="ok ? .3 : .07"/>
+      <line v-for="k in Math.floor(hw / 7)" :key="k" :x1="-hw + k * 14 - 7" :y1="-h * .45" :x2="-hw + k * 14 - 7" y2="0" stroke="#8a5a2b" stroke-width="2.5" opacity=".7"/>
+      <line :x1="-hw" :y1="-h * .45" :x2="hw" :y2="-h * .45" stroke="#c08a4f" stroke-width="3"/>
+      <path :d="'M' + (-hw) + ' ' + (-h) + 'V0H' + hw + 'V' + (-h)" fill="none" stroke="#c08a4f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect class="hit" :x="-hw - 6" :y="-h - 6" :width="hw * 2 + 12" :height="h + 12"/>
+      <circle v-if="it.kind" :cy="-h * .7" :r="BALL[it.kind].r * .8" :fill="ballFill(it.kind)" opacity=".45"/>
+    </g>
+    <g v-else-if="ty === 'bell'">
+      <path v-for="d in rings" :key="'r'" :d="'M-24 -16A30 30 0 0 0 -24 16M24 -16A30 30 0 0 1 24 16'" fill="none" stroke="#fde047" stroke-width="2" :opacity="1 - d" :transform="'scale(' + (1 + d) + ')'"/>
+      <g :transform="'rotate(' + bellSwing + ' 0 -14)'">
+        <path d="M-15 8Q-14 -14 0 -15Q14 -14 15 8Z" fill="url(#cr-bell)" stroke="#713f12" stroke-width="1.2"/>
+        <rect x="-17" y="5" width="34" height="5" rx="2.5" fill="#ca8a04"/>
+        <circle cy="12" r="3" fill="#713f12"/>
+      </g>
+      <circle class="hit" r="22"/>
+    </g>
+    <g v-else-if="ty === 'star'" :opacity="starGone ? Math.max(0, 1 - starGone * 3) : 1"
+       :transform="'rotate(' + (time * 40) % 360 + ') scale(' + (1 + starGone * 2) + ')'">
+      <circle r="15" fill="#fde047" opacity=".15"/>
+      <path d="M0 -13L3.8 -4.2L13 -4L5.8 2.2L8.2 11.5L0 6.2L-8.2 11.5L-5.8 2.2L-13 -4L-3.8 -4.2Z" fill="#facc15" stroke="#a16207" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle class="hit" r="20"/>
+    </g>
+    <g v-else-if="ty === 'button'" :transform="rot">
+      <rect class="hit" x="-20" y="-14" width="40" height="22"/>
+      <rect x="-17" y="-2" width="34" height="6" rx="2" fill="#475569"/>
+      <rect x="-12" :y="pressed ? -4 : -8" width="24" height="6" rx="2" :fill="pressed ? '#a3e635' : '#ef4444'"/>
+    </g>
+    <g v-else-if="ty === 'gate'" :opacity="gateOp">
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#1e293b" stroke-width="8" stroke-dasharray="5 6"/>
+    </g>
+    <g v-else-if="ty === 'balloon'">
+      <path :d="'M0 ' + r + 'q-5 8 0 14t0 14'" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+      <path :d="'M-3 ' + (r + 3) + 'L0 ' + (r - 1) + 'L3 ' + (r + 3) + 'Z'" fill="#9f1239"/>
+      <ellipse :rx="r * .92" :ry="r" fill="url(#cr-balloon)"/>
+      <ellipse :cx="-r * .35" :cy="-r * .4" :rx="r * .18" :ry="r * .28" fill="#fff" opacity=".6"/>
+      <circle class="hit" :r="r + 8"/>
+    </g>
+    <g v-else-if="BALL[ty]">
+      <circle :r="r" :fill="ballFill(ty)"/>
+      <g :transform="spin">
+        <template v-if="ty === 'bowling'">
+          <circle cx="-4" cy="-6" r="2.2" fill="#0b0418"/><circle cx="3" cy="-7" r="2.2" fill="#0b0418"/><circle cx="-1" cy="1" r="2.6" fill="#0b0418"/>
+        </template>
+        <path v-else-if="ty === 'steel'" :d="'M' + (-r * .7) + ' ' + (r * .3) + 'A' + r + ' ' + r + ' 0 0 0 ' + (r * .7) + ' ' + (r * .3)" stroke="#f8fafc" stroke-width="1" fill="none" opacity=".5"/>
+        <path v-else-if="ty === 'rubber'" :d="'M' + (-r) + ' 0H' + r" stroke="#fde68a" stroke-width="2.5"/>
+        <path v-else :d="'M' + (-r * .6) + ' 0Q0 ' + (r * .55) + ' ' + (r * .6) + ' 0'" stroke="#e0f2fe" stroke-width="1.5" fill="none" opacity=".7"/>
+      </g>
+      <circle :cx="-r * .35" :cy="-r * .4" :r="r * .2" fill="#fff" opacity=".7"/>
+      <circle class="hit" :r="r + 8"/>
+    </g>
+  </g>`,
+  setup() { return { COIL, BALL, ballFill: k => `url(#cr-${k === 'steel' ? 'steel-ball' : k})` }; },
+};
+
+const FW_COLORS = ['#a3e635', '#fb7185', '#fde047', '#38bdf8', '#f97316'];
+function launchFireworks() {
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const particles = [];
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const angle = Math.PI * 2 * i / 65;
+      const spd   = 2 + Math.random() * 6;
+      particles.push({ x, y, vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 2,
+        alpha: 1, color: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+  const end = Date.now() + 3000;
+  let lastBurst = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (now - lastBurst > 420 && Date.now() < end - 500) {
+      burst(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.1 + Math.random() * 0.4));
+      lastBurst = now;
+    }
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    particles.splice(0, particles.length, ...particles.filter(p => p.alpha > 0));
+    if (Date.now() < end || particles.length > 0) requestAnimationFrame(frame);
+    else document.body.removeChild(canvas);
+  }
+  burst(canvas.width * 0.5, canvas.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+const { createApp, ref, shallowRef, computed, onMounted, onBeforeUnmount } = Vue;
+
+const app = createApp({
+  setup() {
+    const lang     = ref('en');
+    const levelIdx = ref(0);
+    const placed   = shallowRef([]);
+    const frame    = ref(0);
+    const running  = ref(false);
+    const result   = ref(null);
+    const stars    = ref({});
+    const lastStars = ref(0);
+    const selUid   = ref(null);
+    const svgEl    = ref(null);
+    let layouts = {}, world = null, drag = null, uidSeq = 1, raf = 0, lastTs = 0, acc = 0;
+
+    const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
+    const L = obj => obj[lang.value] || obj.en;
+    const level = computed(() => levelIdx.value === -1 ? { ...SANDBOX, goals: workshopGoals(placed.value) } : LEVELS[levelIdx.value]);
+    const selPart = computed(() => placed.value.find(p => p.uid === selUid.value) || null);
+
+    const statusText = computed(() => {
+      if (result.value === 'win') return T('solved');
+      if (result.value === 'fail') return T('fail');
+      if (result.value === 'done') return T('stopped');
+      return running.value ? T('running') : T('build');
+    });
+    const statusClass = computed(() => result.value === 'win' ? 'win' : result.value === 'fail' ? 'fail' : running.value ? 'run' : '');
+
+    function persist() {
+      layouts[levelIdx.value] = placed.value;
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts }));
+      } catch (e) {}
+    }
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!s) return;
+        stars.value = s.stars || {};
+        layouts = s.layouts || {};
+        for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
+        if (s.level === -1 || LEVELS[s.level]) levelIdx.value = s.level;
+        placed.value = layouts[levelIdx.value] || [];
+      } catch (e) {}
+    }
+
+    function rebuild() {
+      world = buildWorld(level.value, placed.value);
+      frame.value++;
+    }
+    const now = () => world ? world.t : 0;
+
+    function drawItems() {
+      if (!world) return [];
+      const wires = [];
+      for (const it of world.items) {
+        if (it.type !== 'button' || !it.link) continue;
+        const g = world.items.find(o => o.id === it.link);
+        if (!g) continue;
+        const [bx, by] = g.type === 'gate' ? [(g.ax + g.bx) / 2, (g.ay + g.by) / 2] : [g.x, g.y];
+        wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by });
+      }
+      return [...wires, ...world.items.filter(it => !isBall(it.type))];
+    }
+    const liveBalls = () => world ? world.balls.filter(b => b.alive) : [];
+    const pops = () => world ? world.pops.filter(p => world.t - p.t < 0.4)
+      .map(p => ({ x: p.x, y: p.y, o: 1 - (world.t - p.t) / 0.4, s: (world.t - p.t) * 30 })) : [];
+
+    const isSel = it => !running.value && it.part && it.part.uid === selUid.value;
+    const isOut = it => !!(drag && drag.out && it.part && drag.part === it.part);
+    const selR = it => SEL_R[it.type] || 30;
+
+    const trayPage = ref(0);
+    const trayTypes = () => level.value.sandbox ? TRAY_GROUPS[trayPage.value].types : Object.keys(level.value.inv);
+    const left = type => level.value.inv[type] - placed.value.filter(p => p.type === type).length;
+
+    function toWorld(e) {
+      const svg = svgEl.value, pt = svg.createSVGPoint();
+      pt.x = e.clientX; pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+    const snap = v => Math.round(v / 10) * 10;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const newPart = (type, x, y) => ({ uid: uidSeq++, type, x, y, rot: type === 'pin' ? 270 : 0, flip: false });
+
+    function listen(on) {
+      const f = on ? 'addEventListener' : 'removeEventListener';
+      window[f]('pointermove', onMove);
+      window[f]('pointerup', onUp);
+      window[f]('pointercancel', onUp);
+    }
+    function trayDown(type, e) {
+      if (running.value || left(type) <= 0) return;
+      e.preventDefault();
+      drag = { type, sx: e.clientX, sy: e.clientY, moved: false, part: null, ox: 0, oy: 0, out: false };
+      listen(true);
+    }
+    function partDown(it, e) {
+      if (running.value || !it.part) return;
+      e.stopPropagation(); e.preventDefault();
+      const p = toWorld(e);
+      drag = { part: it.part, sx: e.clientX, sy: e.clientY, moved: false, ox: it.part.x - p.x, oy: it.part.y - p.y, out: false,
+               again: selUid.value === it.part.uid };
+      selUid.value = it.part.uid;
+      listen(true);
+    }
+    function handle() {
+      const p = selPart.value;
+      if (!p || running.value || !PART[p.type].step) return null;
+      const a = ((p.rot || 0) + (ROT_OFF[p.type] || 0)) * Math.PI / 180, d = (SEL_R[p.type] || 30) + 6;
+      return { px: p.x, py: p.y, hx: p.x + Math.cos(a) * d, hy: p.y + Math.sin(a) * d };
+    }
+    function handleDown(e) {
+      if (!selPart.value) return;
+      e.stopPropagation(); e.preventDefault();
+      drag = { rotating: selPart.value };
+      listen(true);
+    }
+    function onWheel(e) {
+      const p = selPart.value;
+      if (!p || running.value || !PART[p.type].step) return;
+      e.preventDefault();
+      rotate(e.deltaY > 0 ? 1 : -1);
+    }
+    function boardDown() { if (!running.value) selUid.value = null; }
+    function onMove(e) {
+      if (!drag) return;
+      if (drag.rotating) {
+        const p = drag.rotating, w = toWorld(e), st = PART[p.type].step;
+        const ang = Math.atan2(w.y - p.y, w.x - p.x) * 180 / Math.PI - (ROT_OFF[p.type] || 0);
+        p.rot = ((Math.round(ang / st) * st) % 360 + 360) % 360;
+        rebuild();
+        return;
+      }
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+      drag.moved = true;
+      const p = toWorld(e);
+      const inside = p.x > -10 && p.x < W + 10 && p.y > -10 && p.y < H + 10;
+      if (!drag.part) {
+        if (!inside) return;
+        drag.part = newPart(drag.type, snap(p.x), snap(p.y));
+        placed.value = [...placed.value, drag.part];
+        selUid.value = drag.part.uid;
+      }
+      drag.part.x = clamp(snap(p.x + drag.ox), 0, W);
+      drag.part.y = clamp(snap(p.y + drag.oy), 0, H);
+      drag.out = !inside;
+      rebuild();
+    }
+    function onUp() {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      listen(false);
+      if (d.rotating) {
+        persist();
+        return;
+      }
+      if (!d.moved && d.again && PART[d.part.type].step) {
+        rotate(1);
+        return;
+      }
+      if (!d.moved && d.type && !d.part) {
+        const p = newPart(d.type, W / 2, H / 2);
+        placed.value = [...placed.value, p];
+        selUid.value = p.uid;
+      } else if (d.out && d.part) {
+        removePart(d.part);
+      }
+      rebuild();
+      persist();
+    }
+    function removePart(part) {
+      placed.value = placed.value.filter(p => p !== part);
+      if (selUid.value === part.uid) selUid.value = null;
+    }
+
+    function edit(fn) {
+      const p = selPart.value;
+      if (!p || running.value) return;
+      fn(p);
+      rebuild();
+      persist();
+    }
+    const rotate = dir => edit(p => {
+      const st = PART[p.type].step;
+      if (st) p.rot = ((p.rot || 0) + dir * st + 360) % 360;
+    });
+    const flip = () => edit(p => { if (PART[p.type].flip) p.flip = !p.flip; });
+    const removeSel = () => edit(removePart);
+    function clearParts() {
+      if (running.value) return;
+      placed.value = [];
+      selUid.value = null;
+      rebuild();
+      persist();
+    }
+
+    function start() {
+      selUid.value = null;
+      result.value = null;
+      world = buildWorld(level.value, placed.value);
+      running.value = true;
+      lastTs = performance.now();
+      acc = 0;
+      raf = requestAnimationFrame(loop);
+    }
+    function loop(ts) {
+      acc += Math.min(0.05, Math.max(0, ts - lastTs) / 1000);
+      lastTs = ts;
+      while (acc >= DT) {
+        step(world);
+        acc -= DT;
+        if (!result.value && solved(world, level.value)) win();
+      }
+      frame.value++;
+      if (world.over) {
+        if (!result.value) result.value = level.value.sandbox ? 'done' : 'fail';
+        raf = 0;
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    }
+    function stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      running.value = false;
+      result.value = null;
+      rebuild();
+    }
+    function win() {
+      result.value = 'win';
+      if (level.value.sandbox) { launchFireworks(); return; }
+      const used = placed.value.length, par = level.value.par;
+      lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
+      const i = levelIdx.value;
+      stars.value = { ...stars.value, [i]: Math.max(stars.value[i] || 0, lastStars.value) };
+      persist();
+      launchFireworks();
+    }
+
+    function goLevel(i) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      running.value = false;
+      result.value = null;
+      layouts[levelIdx.value] = placed.value;
+      levelIdx.value = i;
+      placed.value = layouts[i] || [];
+      selUid.value = null;
+      rebuild();
+      persist();
+    }
+    function resetProgress() {
+      if (!confirm(T('confirmReset'))) return;
+      stars.value = {};
+      layouts = {};
+      placed.value = [];
+      goLevel(0);
+    }
+
+    function onKey(e) {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Enter') { running.value ? stop() : start(); e.preventDefault(); }
+      else if (running.value) return;
+      else if (e.key === 'r') rotate(1);
+      else if (e.key === 'R') rotate(-1);
+      else if (e.key === 'f') flip();
+      else if (e.key === 'Delete' || e.key === 'Backspace') removeSel();
+    }
+
+    function setLang(l) {
+      lang.value = l;
+      document.documentElement.setAttribute('lang', l);
+      document.documentElement.setAttribute('dir', l === 'he' ? 'rtl' : 'ltr');
+      document.title = T('title');
+    }
+
+    onMounted(() => {
+      load();
+      rebuild();
+      const urlLang = new URLSearchParams(location.search).get('lang');
+      setLang(LANGS.includes(urlLang) ? urlLang : 'en');
+      window.addEventListener('keydown', onKey);
+    });
+    onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); listen(false); });
+
+    return {
+      LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
+      statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
+      trayDown, partDown, boardDown, rotate, flip, removeSel, clearParts, start, stop, goLevel, resetProgress, setLang,
+    };
+  },
+});
+app.component('part-shape', PartShape);
+// a template string keeps viewBox camel-cased; in-DOM templates lowercase it and SVG then ignores it
+app.component('part-icon', {
+  props: ['type'],
+  template: `<svg :viewBox="TRAY_BOX[type]"><part-shape :it="{ type, rot: 0, flip: false }" :time="0"/></svg>`,
+  setup() { return { TRAY_BOX }; },
+});
+app.mount('#app');
+</script>
+</body>
+</html>
