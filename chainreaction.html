@@ -106,6 +106,14 @@ h1 {
   background: rgba(13,17,23,.92); border: 2px solid #a3e635; border-radius: 14px;
   padding: 14px 22px; text-align: center; width: min(280px, 80%); animation: pop .3s ease-out;
 }
+.win-panel .btn { margin: 3px; }
+.watch-banner {
+  order: -2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+  width: min(400px, calc(100vw - 32px)); background: #2a1f05; border: 1px solid #fde047; color: #fde047;
+  border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; font-size: .82rem; font-weight: 600; text-align: center;
+}
+.watch-banner .btn { padding: 4px 12px; font-size: .8rem; border-color: #fde047; color: #fde047; background: none; }
+@media (min-width: 900px) { .side .watch-banner { width: 100%; } }
 .win-panel .stars { font-size: 2rem; color: #fde047; letter-spacing: .1em; }
 .win-panel .stars .off { color: #30363d; }
 .win-panel p { font-size: .8rem; color: #8b949e; margin: 4px 0 10px; }
@@ -288,12 +296,18 @@ h1 {
       </g>
     </svg>
     <div v-if="result === 'win'" class="win-panel">
-      <div v-if="level.sandbox" class="stars">🎉</div>
+      <div v-if="level.sandbox || watching" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
-      <p v-if="level.sandbox">{{ T('works') }}</p>
+      <p v-if="watching">{{ watchTitle() }}<br>{{ T('watchWin') }}</p>
+      <p v-else-if="level.sandbox">{{ T('works') }}</p>
       <p v-else-if="level.challenge">{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}<br>{{ T('challengeWin') }}</p>
       <p v-else>{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</p>
-      <button v-if="level.sandbox" class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
+      <button v-if="!watching && !level.sandbox" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
+      <template v-if="watching">
+        <button class="btn" @click="endWatching">✏️ {{ T('tryYourself') }}</button>
+        <button class="btn ghost" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
+      </template>
+      <button v-else-if="level.sandbox" class="btn" @click="stop(); startPick()">🔗 {{ T('share') }}</button>
       <button v-else-if="level.challenge" class="btn" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goLevel(levelIdx + 1)">{{ T('next') }}</button>
       <button v-else class="btn" @click="goLevel(-1)">{{ T('sandbox') }}</button>
@@ -301,6 +315,10 @@ h1 {
   </div>
 
   <div class="side">
+  <div v-if="watching" class="watch-banner">
+    <span>{{ watchTitle() }} · {{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</span>
+    <button class="btn" @click="endWatching">✏️ {{ T('tryYourself') }}</button>
+  </div>
   <div class="goal-card">
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
     <template v-else-if="level.challenge">
@@ -367,10 +385,10 @@ h1 {
     </template>
   </div>
 
-  <div v-if="level.sandbox" class="tray-tabs">
+  <div v-if="level.sandbox && !watching" class="tray-tabs">
     <button v-for="(g, i) in TRAY_GROUPS" :key="g.id" class="tab" :class="{active: trayPage === i}" @click="trayPage = i">{{ T(g.id) }}</button>
   </div>
-  <div class="tray">
+  <div class="tray" v-show="!watching">
     <div v-for="type in trayTypes()" :key="type" class="tray-item" :class="{empty: left(type) <= 0}"
          @pointerdown="trayDown(type, $event)">
       <span class="count">{{ left(type) === Infinity ? '∞' : left(type) }}</span>
@@ -384,7 +402,7 @@ h1 {
   </div>
   <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
     <div class="modal-box">
-      <h3>🔗 {{ T('shareTitle') }}</h3>
+      <h3>🔗 {{ shareKind === 'solution' ? T('shareSolTitle') : T('shareTitle') }}</h3>
       <label class="name-row">{{ T('yourName') }} <input v-model="shareName" maxlength="20"></label>
       <div class="qr" v-html="qrSvg"></div>
       <p class="small">{{ T('scanMe') }}</p>
@@ -1192,6 +1210,14 @@ const STRINGS = {
   failTime:    { en: "Time's up! Press Reset and make it faster", he: 'נגמר הזמן! לחצו אפס ונסו מהר יותר', es: '¡Se acabó el tiempo! Pulsa Reiniciar y hazlo más rápido' },
   p_star:      { en: 'Star', he: 'כוכב', es: 'Estrella' },
   p_button:    { en: 'Button', he: 'כפתור', es: 'Botón' },
+  shareSol:    { en: 'Share my solution', he: 'שתפו את הפתרון', es: 'Compartir mi solución' },
+  shareSolTitle: { en: 'Send your solution', he: 'שלחו את הפתרון', es: 'Envía tu solución' },
+  solText:     { en: 'Look how I solved it in Chain Reaction!', he: 'תראו איך פתרתי את זה בתגובת שרשרת!', es: '¡Mira cómo lo resolví en Reacción en cadena!' },
+  watchingOf:  { en: "🎬 {n}'s solution", he: '🎬 הפתרון של {n}', es: '🎬 La solución de {n}' },
+  watchingAnon: { en: "🎬 A friend's solution", he: '🎬 הפתרון של חבר', es: '🎬 La solución de un amigo' },
+  watchWin:    { en: "That's how it's done! Can you find your own way?", he: 'ככה עושים את זה! תמצאו דרך משלכם?', es: '¡Así se hace! ¿Encuentras tu propio camino?' },
+  tryYourself: { en: 'Try it yourself', he: 'נסו בעצמכם', es: 'Pruébalo tú' },
+  watchAgain:  { en: 'Watch again', he: 'צפו שוב', es: 'Ver otra vez' },
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Add a 🎯 goal and make your machine work once to share it as a challenge.', he: 'הוסיפו 🎯 מטרה והפעילו את המכונה בהצלחה פעם אחת כדי לשתף אותה כאתגר.', es: 'Añade una 🎯 meta y haz funcionar tu máquina una vez para compartirla como reto.' },
   pickHint:    { en: 'Tap the parts your friend must place ({n} chosen)', he: 'הקישו על החלקים שהחבר יצטרך להציב ({n} נבחרו)', es: 'Toca las piezas que tu amigo tendrá que colocar ({n} elegidas)' },
@@ -1256,27 +1282,34 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon'];
-function encodeChallenge(fixed, inv, par) {
-  const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
-  const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
-  const f = fixed.map(p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
-    b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0)).join('');
-  return 'v1.' + f + '.' + inv.map(t => CODE_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
-}
-function decodeChallenge(code) {
-  const parts = (code || '').split('.');
-  // v1.<fixed parts>.<friend's parts>.<wires>.<creator's part count>[.<name>]
-  const [v, f, i, l = '', p] = parts, par = parseInt(p, 36), rest = parts.slice(5);
-  if (v !== 'v1') return null;
-  if (!f || f.length % 7 || !i || l.length % 4 || !(par > 0)) return null;
+const partChunk = p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
+  b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0);
+function decodeChunks(f) {
+  if (!f || f.length % 7) return null;
   const items = [];
   for (let k = 0; k < f.length; k += 7) {
     const type = CODE_TYPES[parseInt(f[k], 36)];
     const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     const r = parseInt(f[k + 5], 36);
-    items.push({ type, id: 'c' + k / 7, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, flip: f[k + 6] === '1' });
+    items.push({ type, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, flip: f[k + 6] === '1' });
   }
+  return items;
+}
+function encodeChallenge(fixed, inv, par) {
+  const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
+  const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
+  const f = fixed.map(partChunk).join('');
+  return 'v1.' + f + '.' + inv.map(t => CODE_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
+}
+function decodeChallenge(code) {
+  // v1.<fixed parts>.<friend's parts>.<wires>.<creator's part count>[.<name>]
+  const parts = (code || '').split('.');
+  const [v, f, i, l = '', p] = parts, par = parseInt(p, 36), rest = parts.slice(5);
+  if (v !== 'v1' || !i || l.length % 4 || !(par > 0)) return null;
+  const items = decodeChunks(f);
+  if (!items) return null;
+  items.forEach((it, k) => { it.id = 'c' + k; });
   for (let k = 0; k < l.length; k += 4) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) from.link = to.id;
@@ -1289,7 +1322,7 @@ function decodeChallenge(code) {
   }
   let name = '';
   try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
-  const goals = items.map(p => GOAL_TYPES[p.type] && goalOf(p.type, p.id)).filter(Boolean);
+  const goals = items.map(it => GOAL_TYPES[it.type] && goalOf(it.type, it.id)).filter(Boolean);
   if (!goals.length) return null;
   return { challenge: true, code: parts.slice(0, 5).join('.'), name, items, inv, goals, par };
 }
@@ -1702,6 +1735,8 @@ const app = createApp({
     const shareOpen = ref(false);
     const shareName = ref('');
     const shareCode = ref('');
+    const shareKind = ref('challenge');
+    const watching = shallowRef(null);
     const qrSvg    = ref('');
     const copied   = ref(false);
     const canSend  = !!navigator.share;
@@ -1723,7 +1758,7 @@ const app = createApp({
     const statusClass = computed(() => result.value === 'win' ? 'win' : result.value === 'fail' ? 'fail' : running.value ? 'run' : '');
 
     function persist() {
-      layouts[levelIdx.value] = placed.value;
+      if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts, sound: soundOn.value,
           challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
@@ -1800,7 +1835,7 @@ const app = createApp({
       listen(true);
     }
     function partDown(it, e) {
-      if (running.value || !it.part) return;
+      if (running.value || !it.part || watching.value) return;
       if (picking.value) { e.stopPropagation(); togglePick(it.part); return; }
       if (connecting.value) {
         e.stopPropagation();
@@ -1958,6 +1993,7 @@ const app = createApp({
     }
     function win() {
       result.value = 'win';
+      if (watching.value) { Sound.play('win'); launchFireworks(); return; }
       if (level.value.sandbox) { verifiedSig = layoutSig(); Sound.play('win'); launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
       lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
@@ -1998,6 +2034,7 @@ const app = createApp({
       const inv = parts.filter(p => picked.value.includes(p.uid)).map(p => p.type);
       if (!inv.length) return;
       const spare = Object.entries(extras.value).flatMap(([t, n]) => Array(n).fill(t));
+      shareKind.value = 'challenge';
       shareCode.value = encodeChallenge(parts.filter(p => !picked.value.includes(p.uid)), [...inv, ...spare], inv.length);
       picking.value = false;
       copied.value = false;
@@ -2006,6 +2043,8 @@ const app = createApp({
     const shareLink = computed(() => {
       if (!shareCode.value) return '';
       const name = shareName.value.trim();
+      if (shareKind.value === 'solution')
+        return location.origin + location.pathname + '#s=' + shareCode.value + (name ? '~' + encodeURIComponent(name) : '');
       return location.origin + location.pathname + '#c=' + shareCode.value + (name ? '.' + encodeURIComponent(name) : '');
     });
     async function drawQr() {
@@ -2024,9 +2063,63 @@ const app = createApp({
       try { await navigator.clipboard.writeText(shareLink.value); copied.value = true; } catch (e) {}
     }
     async function sendLink() {
-      try { await navigator.share({ title: T('title'), text: T('shareText'), url: shareLink.value }); } catch (e) {}
+      const text = shareKind.value === 'solution' ? T('solText') : T('shareText');
+      try { await navigator.share({ title: T('title'), text, url: shareLink.value }); } catch (e) {}
     }
+    // A solution link carries the level (a number, or a whole challenge) and the parts that solved it.
+    function shareSolution() {
+      const lvl = level.value.challenge ? level.value.code : 'L' + levelIdx.value.toString(36);
+      shareKind.value = 'solution';
+      shareCode.value = lvl + '~' + placed.value.map(partChunk).join('');
+      copied.value = false;
+      shareOpen.value = true;
+    }
+    function openSolution(code) {
+      const [lvl, chunk, name] = code.split('~');
+      const parts = decodeChunks(chunk);
+      if (!parts || !parts.length) return false;
+      let idx;
+      if (/^L[0-9a-z]+$/.test(lvl)) {
+        idx = parseInt(lvl.slice(1), 36);
+        if (!LEVELS[idx]) return false;
+      } else {
+        const lv = decodeChallenge(lvl);
+        if (!lv) return false;
+        if (!challenge.value || challenge.value.code !== lv.code) layouts[-2] = [];
+        challenge.value = lv;
+        idx = -2;
+      }
+      goLevel(idx);
+      let who = '';
+      try { who = decodeURIComponent(name || '').slice(0, 20); } catch (e) {}
+      watching.value = { name: who, prev: placed.value };
+      placed.value = parts.map(p => ({ ...p, uid: uidSeq++ }));
+      selUid.value = null;
+      rebuild();
+      setTimeout(() => { if (watching.value && !running.value) start(); }, 700);
+      return true;
+    }
+    function endWatching() {
+      if (!watching.value) return;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      running.value = false;
+      result.value = null;
+      placed.value = [];
+      watching.value = null;
+      rebuild();
+      persist();
+    }
+    function watchAgain() { stop(); setTimeout(start, 150); }
+    const watchTitle = () => !watching.value ? '' : watching.value.name
+      ? T('watchingOf').replace('{n}', watching.value.name) : T('watchingAnon');
     function openChallenge() {
+      const sm = location.hash.match(/[#&]s=([^&]+)/);
+      if (sm) {
+        history.replaceState(null, '', location.pathname + location.search);
+        openSolution(sm[1]);
+        return;
+      }
       const m = location.hash.match(/[#&]c=([^&]+)/);
       const lv = m && decodeChallenge(m[1]);
       if (!lv) return;
@@ -2046,7 +2139,8 @@ const app = createApp({
       raf = 0;
       running.value = false;
       result.value = null;
-      layouts[levelIdx.value] = placed.value;
+      layouts[levelIdx.value] = watching.value ? watching.value.prev : placed.value;
+      watching.value = null;
       levelIdx.value = i;
       placed.value = layouts[i] || [];
       selUid.value = null;
@@ -2092,7 +2186,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      ropeLines, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
