@@ -94,8 +94,8 @@ h1 {
 .extras-hint { width: 100%; font-size: .7rem; color: #8b949e; }
 .pick-note { width: 100%; color: #fde047; font-size: .74rem; }
 .rot-handle { cursor: grab; }
-.ghost { opacity: .38; pointer-events: none; animation: ghost 1.6s ease-in-out infinite alternate; }
-@keyframes ghost { from { opacity: .2; } to { opacity: .5; } }
+.hint-ghost { opacity: .38; pointer-events: none; animation: hint-ghost 1.6s ease-in-out infinite alternate; }
+@keyframes hint-ghost { from { opacity: .2; } to { opacity: .5; } }
 .btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; }
 .hint-text { color: #fde047; font-size: .78rem; text-align: center; margin: -2px 0 8px; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
@@ -273,7 +273,7 @@ h1 {
           <circle v-if="isSel(b.item)" class="sel-ring" :r="b.r + 7"></circle>
           <circle v-if="isPicked(b.item)" class="pick-ring" :r="b.r + 7"></circle>
         </g>
-        <g v-for="h in hintGhosts()" :key="h.key" class="ghost" :transform="'translate(' + h.x + ' ' + h.y + ')'">
+        <g v-for="h in hintGhosts()" :key="h.key" class="hint-ghost" :transform="'translate(' + h.x + ' ' + h.y + ')'">
           <g is="vue:part-shape" :it="h" :time="0"></g>
         </g>
         <g v-if="handle()" class="rot-handle" @pointerdown="handleDown($event)">
