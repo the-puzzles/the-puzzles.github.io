@@ -393,6 +393,8 @@ h1 {
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
+  <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
+  <p v-if="selPart && !running && !belting && selPart.type === 'motor'" class="connect-hint">{{ T('motorHint') }}</p>
   <p v-if="connecting" class="connect-hint">🔌 {{ T('connectHint') }}</p>
   <div class="sel-bar" v-show="!picking">
     <template v-if="selPart && !running">
@@ -406,6 +408,7 @@ h1 {
         <button class="icon-btn" @click="setSecs(1)">+</button>
       </template>
       <button v-if="SLEEPY[selPart.type]" class="icon-btn" :class="{on: selPart.sleep}" :title="T('sleepTip')" @click="toggleSleep">💤</button>
+      <button v-if="selPart.type === 'motor' && level.sandbox" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
       <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
     </template>
@@ -479,6 +482,7 @@ const PART = {
   lamp:      { step: 45, flip: true },
   lens:      {},
   candle:    { flip: true },
+  motor:     {},
   basket:    {},
   bell:      {},
   star:      {},
@@ -499,7 +503,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -598,6 +602,11 @@ function buildWorld(level, placed) {
         it.rocket.seg = { ax: 0, ay: 0, bx: 0, by: 0, t: 7, e: 0.6, mu: 0.003, rocket: it.rocket, kvx: 0, kvy: 0 };
         w.rockets.push(it.rocket);
         break;
+      case 'motor':
+        it.motor = { id: it.id, x, y, on: !linked.has(it.id), onT: 0 };
+        seg(x - 12, y + 4, x + 12, y + 4, 10, { wake: it.sleep && it.id });
+        w.motors.push(it.motor);
+        break;
       case 'lamp':
         // flip means "starts switched off"; a wired button switches it on
         it.lamp = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), on: !it.flip && !linked.has(it.id) };
@@ -649,6 +658,11 @@ function buildWorld(level, placed) {
     }
   }
   w.rockets.forEach(placeRocket);
+  for (const s of w.belts) {
+    const it = all.find(i => i.id === s.id);
+    const m = it && it.drive && w.motors.find(m => m.id === it.drive);
+    if (m) { s.drive = m.id; s.belt = m.on ? s.beltOn : 0; }
+  }
   for (let i = 0; i + 1 < w.portals.length; i += 2) {
     w.portals[i].pair = w.portals[i + 1];
     w.portals[i + 1].pair = w.portals[i];
@@ -672,6 +686,10 @@ function trigger(w, id) {
   for (const s of w.belts) if (s.id === id) s.belt = s.beltOn;
   for (const m of w.magnets) if (m.id === id) m.on = true;
   for (const k of w.rockets) if (k.id === id) launch(w, k);
+  for (const m of w.motors) if (m.id === id && !m.on) {
+    m.on = true; m.onT = w.t; w.events.push({ t: 'motor' });
+    for (const s of w.belts) if (s.drive === id) s.belt = s.beltOn;
+  }
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
 }
@@ -1429,6 +1447,10 @@ const STRINGS = {
   g_tricks:    { en: '✨ Tricks', he: '✨ טריקים', es: '✨ Trucos' },
   p_rope:      { en: 'Rope', he: 'חבל', es: 'Cuerda' },
   g_fire:      { en: '🔥 Light & fire', he: '🔥 אור ואש', es: '🔥 Luz y fuego' },
+  p_motor:     { en: 'Motor', he: 'מנוע', es: 'Motor' },
+  beltTo:      { en: 'Belt to conveyors', he: 'רצועה למסועים', es: 'Correa a las cintas' },
+  beltHint:    { en: '⚙️ Tap conveyors to belt them to this motor (tap again to remove). Tap the motor when done.', he: '⚙️ הקישו על מסועים כדי לחבר אותם במנוע ברצועה (הקשה נוספת מסירה). הקישו על המנוע לסיום.', es: '⚙️ Toca cintas para unirlas a este motor con una correa (otra vez para quitarla). Toca el motor al terminar.' },
+  motorHint:   { en: '⚙️ Drives every conveyor belted to it. 💤 makes it wait for a ball to bump it; a wired button can start it.', he: '⚙️ מניע כל מסוע שמחובר אליו ברצועה. 💤 גורם לו לחכות שכדור ייתקל בו; כפתור מחובר יכול להפעיל אותו.', es: '⚙️ Mueve todas las cintas unidas a él. 💤 hace que espere a que una bola lo toque; un botón conectado puede arrancarlo.' },
   p_lamp:      { en: 'Light bulb', he: 'נורה', es: 'Bombilla' },
   p_lens:      { en: 'Magnifying glass', he: 'זכוכית מגדלת', es: 'Lupa' },
   p_candle:    { en: 'Candle', he: 'נר', es: 'Vela' },
@@ -1519,14 +1541,14 @@ const SAVE_KEY = 'chainreaction-save';
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
-  { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor', 'button'] },
+  { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'magnet', 'trapdoor', 'button'] },
   { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
-const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true };
-const SLEEPY = { fan: true, conveyor: true, magnet: true };
+const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true };
+const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
 // danger zones and timers are rules rather than goals, but like goals they always stay with the level
 const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
 const goalOf = (type, id) => type === 'target' ? { type: 'pop', ball: id }
@@ -1540,7 +1562,7 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 // these positions.
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
-  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle'];
+  'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor'];
 const partChunk = p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
   b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + ((p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
@@ -1557,7 +1579,8 @@ function decodeChunks(f) {
 }
 function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
-  const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
+  const pair = (k, to) => to && idx.has(to) ? b36(k, 2) + b36(idx.get(to), 2) : '';
+  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive)).join('');
   const f = fixed.map(partChunk).join('');
   return 'v1.' + f + '.' + inv.map(t => CODE_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
 }
@@ -1571,7 +1594,10 @@ function decodeChallenge(code) {
   items.forEach((it, k) => { it.id = 'c' + k; });
   for (let k = 0; k < l.length; k += 4) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
-    if (from && to) from.link = to.id;
+    if (from && to) {
+      if (from.type === 'conveyor' && to.type === 'motor') from.drive = to.id;
+      else from.link = to.id;
+    }
   }
   const inv = {};
   for (const ch of i) {
@@ -1598,12 +1624,12 @@ function loadQr() {
 const workshopGoals = parts => parts.map(p => GOAL_TYPES[p.type] && goalOf(p.type, 'u' + p.uid)).filter(Boolean);
 const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6', '#facc15']];
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -1635,6 +1661,8 @@ const PartShape = {
     },
     rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
+    motorOn() { this.time; return this.it.motor ? this.it.motor.on : !this.it.sleep; },
+    motorSpin() { this.time; const m = this.it.motor; return m && m.on ? ((this.time - m.onT) * 540) % 360 : 0; },
     lampOn() { this.time; return this.it.lamp ? this.it.lamp.on : !this.it.flip; },
     lensHot() {
       this.time;
@@ -1771,6 +1799,20 @@ const PartShape = {
       <rect x="-9" y="-6" width="18" height="8" rx="2" fill="url(#cr-steel)" stroke="#1e293b"/>
       <circle r="3" fill="#e2e8f0"/>
       <circle class="hit" r="16"/>
+    </g>
+    <g v-else-if="ty === 'motor'">
+      <rect x="-20" y="-6" width="40" height="20" rx="4" fill="url(#cr-steel)" stroke="#1e293b" stroke-width="1.2"/>
+      <path d="M-14 -2V10M-8 -2V10M-2 -2V10" stroke="#1e293b" stroke-width="1.5" opacity=".5"/>
+      <g :transform="'translate(10 -10) rotate(' + motorSpin + ')'">
+        <circle r="9" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+        <path d="M0 -7V7M-7 0H7" stroke="#cbd5e1" stroke-width="2"/>
+      </g>
+      <circle cx="-10" cy="-11" r="3" :fill="motorOn ? '#a3e635' : '#ef4444'"/>
+      <rect class="hit" x="-24" y="-20" width="48" height="38"/>
+    </g>
+    <g v-else-if="ty === 'beltline'">
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#1e293b" stroke-width="6" stroke-linecap="round" opacity=".85"/>
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5" :stroke-dashoffset="it.run ? -time * 120 : 0"/>
     </g>
     <g v-else-if="ty === 'lamp'" :transform="rot">
       <path v-if="lampOn" d="M14 -9L260 -24L260 24L14 9Z" fill="#fde68a" opacity=".13"/>
@@ -1971,6 +2013,7 @@ const Sound = (() => {
     star: () => [1319, 1760, 2637].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.1, delay: i * 0.07 })),
     gate: () => { noise({ dur: 0.3, vol: 0.18, f: 400 }); tone({ f: 220, f2: 110, type: 'sawtooth', dur: 0.2, vol: 0.04 }); },
     goal: () => tone({ f: 660, f2: 990, type: 'triangle', dur: 0.22, vol: 0.14 }),
+    motor: () => { tone({ f: 70, f2: 140, type: 'sawtooth', dur: 0.5, vol: 0.06 }); tone({ f: 140, f2: 280, type: 'square', dur: 0.4, vol: 0.03 }); },
     ignite: () => { noise({ dur: 0.5, vol: 0.3, f: 700, q: 0.5 }); tone({ f: 200, f2: 520, type: 'sawtooth', dur: 0.3, vol: 0.05 }); },
     rocket: () => { noise({ dur: 0.6, vol: 0.35, f: 500, q: 0.4 }); tone({ f: 90, f2: 300, type: 'sawtooth', dur: 0.45, vol: 0.07 }); },
     warp: () => tone({ f: 280, f2: 1400, type: 'sine', dur: 0.22, vol: 0.12 }),
@@ -2075,6 +2118,7 @@ const app = createApp({
     const challenge = shallowRef(null);
     const picking  = ref(false);
     const connecting = ref(null);
+    const belting = ref(null);
     const extras   = ref({});
     const showExtras = ref(false);
     const extraCount = computed(() => Object.values(extras.value).reduce((a, b) => a + b, 0));
@@ -2148,6 +2192,16 @@ const app = createApp({
         const [bx, by] = g.type === 'gate' ? [(g.ax + g.bx) / 2, (g.ay + g.by) / 2] : [g.x, g.y];
         wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by });
       }
+      for (const it of world.items) {
+        if (it.type !== 'conveyor' || !it.drive) continue;
+        const m = world.items.find(o => o.id === it.drive);
+        if (!m) continue;
+        const a = (it.rot || 0) * Math.PI / 180, cx = Math.cos(a) * 57, cy = Math.sin(a) * 57;
+        const px = m.x + 10, py = m.y - 10;
+        const [wx, wy] = Math.hypot(it.x - cx - px, it.y - cy - py) < Math.hypot(it.x + cx - px, it.y + cy - py)
+          ? [it.x - cx, it.y - cy] : [it.x + cx, it.y + cy];
+        wires.push({ type: 'beltline', key: 'b' + it.key, ax: px, ay: py, bx: wx, by: wy, run: !!(m.motor && m.motor.on) });
+      }
       return [...wires, ...world.items.filter(it => !isBall(it.type))];
     }
     const ropeLines = () => world ? world.ropes.filter(r => r.ball && r.ball.alive && !r.cut)
@@ -2188,6 +2242,17 @@ const app = createApp({
     function partDown(it, e) {
       if (running.value || !it.part || watching.value) return;
       if (picking.value) { e.stopPropagation(); togglePick(it.part); return; }
+      if (belting.value) {
+        e.stopPropagation();
+        const m = placed.value.find(p => p.uid === belting.value);
+        if (!m || it.part === m) { belting.value = null; return; }
+        if (it.part.type !== 'conveyor') return;
+        if (it.part.drive === 'u' + m.uid) delete it.part.drive;
+        else it.part.drive = 'u' + m.uid;
+        rebuild();
+        persist();
+        return;
+      }
       if (connecting.value) {
         e.stopPropagation();
         const btn = placed.value.find(p => p.uid === connecting.value);
@@ -2224,7 +2289,8 @@ const app = createApp({
       e.preventDefault();
       rotate(e.deltaY > 0 ? 1 : -1);
     }
-    function boardDown() { if (!running.value) { selUid.value = null; connecting.value = null; } }
+    function boardDown() { if (!running.value) { selUid.value = null; connecting.value = null; belting.value = null; } }
+    function startBelt() { if (selPart.value && selPart.value.type === 'motor') belting.value = selPart.value.uid; }
     function startConnect() { if (selPart.value && selPart.value.type === 'button') connecting.value = selPart.value.uid; }
     function onMove(e) {
       if (!drag) return;
@@ -2276,7 +2342,10 @@ const app = createApp({
     }
     function removePart(part) {
       placed.value = placed.value.filter(p => p !== part);
-      for (const p of placed.value) if (p.link === 'u' + part.uid) delete p.link;
+      for (const p of placed.value) {
+        if (p.link === 'u' + part.uid) delete p.link;
+        if (p.drive === 'u' + part.uid) delete p.drive;
+      }
       if (selUid.value === part.uid) selUid.value = null;
     }
 
@@ -2368,7 +2437,8 @@ const app = createApp({
       selUid.value = null;
     }
     // goals and wired parts stay fixed so the shared level keeps its goals and wires
-    const pickable = part => !GOAL_TYPES[part.type] && !part.link && !placed.value.some(p => p.link === 'u' + part.uid);
+    const pickable = part => !GOAL_TYPES[part.type] && !part.link && !part.drive &&
+      !placed.value.some(p => p.link === 'u' + part.uid || p.drive === 'u' + part.uid);
     const isLocked = it => picking.value && it.part && !pickable(it.part);
     const pickNote = ref(false);
     let pickNoteTimer = 0;
@@ -2487,6 +2557,7 @@ const app = createApp({
       hintsShown.value = 0;
       picking.value = false;
       connecting.value = null;
+      belting.value = null;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       running.value = false;
@@ -2540,7 +2611,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
