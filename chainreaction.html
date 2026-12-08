@@ -94,6 +94,10 @@ h1 {
 .extras-hint { width: 100%; font-size: .7rem; color: #8b949e; }
 .pick-note { width: 100%; color: #fde047; font-size: .74rem; }
 .rot-handle { cursor: grab; }
+.ghost { opacity: .38; pointer-events: none; animation: ghost 1.6s ease-in-out infinite alternate; }
+@keyframes ghost { from { opacity: .2; } to { opacity: .5; } }
+.btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; }
+.hint-text { color: #fde047; font-size: .78rem; text-align: center; margin: -2px 0 8px; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
 .hit { fill: transparent; }
 
@@ -267,6 +271,9 @@ h1 {
           <circle v-if="isSel(b.item)" class="sel-ring" :r="b.r + 7"></circle>
           <circle v-if="isPicked(b.item)" class="pick-ring" :r="b.r + 7"></circle>
         </g>
+        <g v-for="h in hintGhosts()" :key="h.key" class="ghost" :transform="'translate(' + h.x + ' ' + h.y + ')'">
+          <g is="vue:part-shape" :it="h" :time="0"></g>
+        </g>
         <g v-if="handle()" class="rot-handle" @pointerdown="handleDown($event)">
           <line :x1="handle().px" :y1="handle().py" :x2="handle().hx" :y2="handle().hy" stroke="#fde047" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7" pointer-events="none"></line>
           <circle :cx="handle().hx" :cy="handle().hy" r="13" fill="#fde047" stroke="#0d1117" stroke-width="2"></circle>
@@ -310,8 +317,10 @@ h1 {
     <button v-if="!running" class="btn go" @click="start">▶ {{ T('start') }}</button>
     <button v-else class="btn go stop" @click="stop">↺ {{ T('reset') }}</button>
     <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
+    <button v-if="canHint()" class="btn hint" @click="showHint">💡 {{ T('hint') }}</button>
     <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
   </div>
+  <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}</p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
     <span>{{ T('pickHint').replace('{n}', picked.length) }}</span>
@@ -723,6 +732,7 @@ const LEVELS = [
     goal: { en: 'Get the marble into the basket.', he: 'הכניסו את הגולה לסל.', es: 'Mete la canica en la cesta.' },
     par: 1, inv: { plank: 2 },
     goals: [{ type: 'basket', id: 'k' }],
+    hint: [{type: 'plank', x: 200, y: 200, rot: 15}],
     items: [
       { type: 'wall', ax: 20, ay: 90, bx: 150, by: 120 },
       { type: 'marble', id: 'm', x: 40, y: 78 },
@@ -735,6 +745,7 @@ const LEVELS = [
     goal: { en: 'The basket is higher than the marble. Bounce it in.', he: 'הסל גבוה מהגולה. הקפיצו אותה פנימה.', es: 'La cesta está más alta que la canica. Hazla rebotar dentro.' },
     par: 1, inv: { spring: 1, plank: 1 },
     goals: [{ type: 'basket', id: 'k' }],
+    hint: [{type: 'spring', x: 240, y: 360, rot: 0}],
     items: [
       { type: 'wall', ax: 290, ay: 290, bx: 395, by: 270 },
       { type: 'marble', id: 'm', x: 375, y: 258 },
@@ -747,6 +758,7 @@ const LEVELS = [
     goal: { en: 'The balloon is stuck under a shelf. Pop it on the pins.', he: 'הבלון תקוע מתחת למדף. פוצצו אותו על הסיכות.', es: 'El globo está atrapado bajo un estante. Reviéntalo en los alfileres.' },
     par: 1, inv: { fan: 1 },
     goals: [{ type: 'pop', ball: 'b' }],
+    hint: [{type: 'fan', x: 60, y: 420, rot: 0}],
     items: [
       { type: 'balloon', id: 'b', x: 90, y: 440 },
       { type: 'wall', ax: 20, ay: 380, bx: 220, by: 380 },
@@ -759,6 +771,7 @@ const LEVELS = [
     goal: { en: 'Ring the bell with the marble.', he: 'צלצלו בפעמון בעזרת הגולה.', es: 'Haz sonar la campana con la canica.' },
     par: 1, inv: { conveyor: 1 },
     goals: [{ type: 'bell' }],
+    hint: [{type: 'conveyor', x: 120, y: 140, rot: 0}],
     items: [
       { type: 'marble', id: 'm', x: 100, y: 40 },
       { type: 'wall', ax: 40, ay: 300, bx: 260, by: 300 },
@@ -772,6 +785,7 @@ const LEVELS = [
     goal: { en: 'The button opens the yellow gate. Get the bowling ball into the basket.', he: 'הכפתור פותח את השער הצהוב. הכניסו את כדור הבאולינג לסל.', es: 'El botón abre la puerta amarilla. Mete la bola de bolos en la cesta.' },
     par: 1, inv: { plank: 1, curve: 1 },
     goals: [{ type: 'basket', id: 'k' }],
+    hint: [{type: 'plank', x: 140, y: 200, rot: 345}],
     items: [
       { type: 'wall', ax: 395, ay: 150, bx: 280, by: 170 },
       { type: 'bowling', id: 'bb', x: 370, y: 132 },
@@ -787,6 +801,7 @@ const LEVELS = [
     goal: { en: 'Open the trapdoor so the bowling ball lands on the seesaw and the marble on it flies to the bell.', he: 'פתחו את הדלת כדי שכדור הבאולינג ייפול על הנדנדה והגולה תעוף אל הפעמון.', es: 'Abre la trampilla para que la bola caiga en el balancín y la canica vuele hasta la campana.' },
     par: 1, inv: { plank: 1, curve: 1 },
     goals: [{ type: 'bell', ball: 'm' }],
+    hint: [{type: 'plank', x: 220, y: 200, rot: 15}],
     items: [
       { type: 'seesaw', x: 200, y: 450 },
       { type: 'marble', id: 'm', x: 135, y: 448 },
@@ -804,6 +819,7 @@ const LEVELS = [
     goal: { en: 'Only steel sticks to a magnet. Get the steel ball into the basket.', he: 'רק פלדה נצמדת למגנט. הכניסו את כדור הפלדה לסל.', es: 'Solo el acero se pega al imán. Mete la bola de acero en la cesta.' },
     par: 1, inv: { magnet: 1 },
     goals: [{ type: 'basket', id: 'k' }],
+    hint: [{type: 'magnet', x: 120, y: 300}],
     items: [
       { type: 'wall', ax: 20, ay: 120, bx: 150, by: 190 },
       { type: 'steel', id: 's', x: 35, y: 112 },
@@ -816,6 +832,7 @@ const LEVELS = [
     goal: { en: 'The button switches on the fan. Pop the balloon.', he: 'הכפתור מדליק את המאוורר. פוצצו את הבלון.', es: 'El botón enciende el ventilador. Revienta el globo.' },
     par: 1, inv: { plank: 1, bumper: 1 },
     goals: [{ type: 'pop', ball: 'b' }],
+    hint: [{type: 'bumper', x: 100, y: 420}],
     items: [
       { type: 'balloon', id: 'b', x: 110, y: 440 },
       { type: 'wall', ax: 20, ay: 380, bx: 220, by: 380 },
@@ -832,6 +849,7 @@ const LEVELS = [
     goal: { en: 'Press the button on the left to drop the bowling ball, so the marble on the seesaw flies up and rings the bell.', he: 'לחצו על הכפתור שמשמאל כדי להפיל את כדור הבאולינג, כך שהגולה שעל הנדנדה תעוף ותצלצל בפעמון.', es: 'Pulsa el botón de la izquierda para soltar la bola, así la canica del balancín saldrá volando y tocará la campana.' },
     par: 1, inv: { spring: 1, plank: 1, curve: 1 },
     goals: [{ type: 'bell', ball: 'm' }],
+    hint: [{type: 'spring', x: 140, y: 460, rot: 30}],
     items: [
       { type: 'seesaw', x: 200, y: 450 },
       { type: 'marble', id: 'm', x: 135, y: 448 },
@@ -878,6 +896,8 @@ const STRINGS = {
   help:      { en: 'Drag parts from the tray onto the board. To rotate a part, select it and drag its yellow handle, tap it again, or use the mouse wheel. Drag a part off the board to put it back. Grey parts are fixed.',
                he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
                es: 'Arrastra piezas de la bandeja al tablero. Para girar una pieza, selecciónala y arrastra su asa amarilla, tócala otra vez o usa la rueda del ratón. Arrastra una pieza fuera del tablero para devolverla. Las piezas grises son fijas.' },
+  hint:        { en: 'Hint', he: 'רמז', es: 'Pista' },
+  hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
   sound:       { en: 'Sound', he: 'צליל', es: 'Sonido' },
   resetProgress: { en: 'Reset progress', he: 'איפוס התקדמות', es: 'Reiniciar progreso' },
   confirmReset:  { en: 'Erase all stars and saved machines?', he: 'למחוק את כל הכוכבים והמכונות השמורות?', es: '¿Borrar todas las estrellas y máquinas guardadas?' },
@@ -1334,6 +1354,12 @@ const app = createApp({
     const selUid   = ref(null);
     const svgEl    = ref(null);
     const soundOn  = ref(true);
+    const fails    = ref(0);
+    const hintsShown = ref(0);
+    const hintList = () => (level.value && level.value.hint) || [];
+    const canHint = () => !running.value && fails.value >= 3 && hintsShown.value < hintList().length;
+    function showHint() { if (canHint()) hintsShown.value++; }
+    const hintGhosts = () => running.value ? [] : hintList().slice(0, hintsShown.value).map((h, i) => ({ ...h, key: 'h' + i }));
     function toggleSound() {
       soundOn.value = !soundOn.value;
       Sound.set(soundOn.value);
@@ -1589,7 +1615,7 @@ const app = createApp({
       if (world.over) {
         if (!result.value) {
           result.value = level.value.sandbox && !world.failed ? 'done' : 'fail';
-          if (result.value === 'fail') Sound.play('fail');
+          if (result.value === 'fail') { Sound.play('fail'); fails.value++; }
         }
         raf = 0;
         return;
@@ -1685,6 +1711,8 @@ const app = createApp({
     }
 
     function goLevel(i) {
+      fails.value = 0;
+      hintsShown.value = 0;
       picking.value = false;
       connecting.value = null;
       if (raf) cancelAnimationFrame(raf);
@@ -1737,7 +1765,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      canHint, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
