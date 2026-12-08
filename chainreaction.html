@@ -1791,6 +1791,45 @@ const SHOWCASES = [
       { type: 'basket', id: 'k', x: 160, y: 500, w: 74, h: 45, kind: 'marble' },
     ],
   },
+  {
+    name: { en: 'Punch, lift and boom', he: 'אגרוף, הרמה ובום', es: 'Puñetazo, polea y bum' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'bell', ball: 's' }, { type: 'bell', ball: 'r' }],
+    items: [
+      // a marble falls onto the punch trigger; the glove knocks the bowling ball into the left bucket
+      { type: 'marble', id: 'm1', x: 82, y: 50 },
+      { type: 'punch', id: 'pu', x: 90, y: 150 }, { type: 'wall', ax: 60, ay: 162, bx: 165, by: 162 },
+      { type: 'bowling', id: 'bb', x: 140, y: 144 },
+      { type: 'pulley', id: 'p', x: 250, y: 150 }, { type: 'marble', id: 's', x: 292, y: 246 }, { type: 'marble', id: 'ml', x: 208, y: 246 },
+      { type: 'wall', ax: 236, ay: 110, bx: 236, by: 222, t: 4 },
+      { type: 'bell', id: 'bl', x: 292, y: 160 }, { type: 'wall', ax: 292, ay: 146, bx: 292, by: 120, t: 2 }, { type: 'wall', ax: 270, ay: 120, bx: 330, by: 120, t: 3 },
+      // a lit candle sets off dynamite; the blast breaks bricks and throws a rubber ball into the basket
+      { type: 'candle', x: 40, y: 480, flip: true }, { type: 'dynamite', id: 'd', x: 60, y: 482 },
+      { type: 'brick', id: 'br1', x: 120, y: 478 }, { type: 'brick', id: 'br2', x: 120, y: 434 },
+      { type: 'rubber', id: 'r', x: 160, y: 486 },
+      { type: 'bell', id: 'bl2', x: 300, y: 470 }, { type: 'wall', ax: 300, ay: 484, bx: 300, by: 500, t: 2 },
+    ],
+  },
+  {
+    name: { en: 'Gear factory', he: 'מפעל גלגלי השיניים', es: 'Fábrica de engranajes' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'star', id: 's1' }, { type: 'pop', ball: 't1' }, { type: 'pop', ball: 't2' }],
+    items: [
+      // a marble rolls down and bumps the sleeping motor awake
+      { type: 'wall', ax: 20, ay: 60, bx: 120, by: 80 }, { type: 'marble', id: 'm1', x: 35, y: 48 },
+      { type: 'motor', id: 'mo', x: 192, y: 252, sleep: true },
+      // the motor drives gear 1, which meshes with gear 2
+      { type: 'gear', id: 'g1', x: 280, y: 60, drive: 'mo' }, { type: 'gear', id: 'g2', x: 322, y: 60 },
+      // gear 1 winches the pulley: the bowling ball rises through the star
+      { type: 'pulley', id: 'p', x: 330, y: 190, drive: 'g1' }, { type: 'bowling', id: 'b', x: 372, y: 280 },
+      { type: 'star', id: 's1', x: 372, y: 215 },
+      // gear 2 runs the conveyor backwards; its marble drops on the button that fires the cannon
+      { type: 'conveyor', id: 'c', x: 250, y: 420, drive: 'g2' }, { type: 'marble', id: 'm2', x: 290, y: 402 },
+      { type: 'button', id: 'bt', x: 105, y: 497, link: 'cn' },
+      { type: 'cannon', id: 'cn', x: 40, y: 440, rot: 315 },
+      { type: 'target', id: 't1', x: 85, y: 396 }, { type: 'target', id: 't2', x: 131, y: 359 },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
