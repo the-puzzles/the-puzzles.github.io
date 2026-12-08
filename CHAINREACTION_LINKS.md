@@ -18,7 +18,7 @@ Every part on the board becomes exactly 7 characters, all base-36 digits (`0–9
 
 | Chars | Example `00k0k10` | Meaning |
 |---|---|---|
-| 1 | `0` | Part type: its position in `CODE_TYPES` (`0` plank, `m` marble, `e` portal…) |
+| 1 | `0` | Part type: its position in `CODE_TYPES`, written with `0–9a–zA–Z` (`0` plank, `m` marble, `e` portal, `A` windmill…). The first 36 match plain base 36; capitals carry types 36–61. |
 | 2–3 | `0k` | x ÷ 10 (`0k` = 20, so x = 200) |
 | 4–5 | `0k` | y ÷ 10 (y = 200) |
 | 6 | `1` | Rotation ÷ 15° (`1` = 15°). For a **timer** this holds its seconds instead. |

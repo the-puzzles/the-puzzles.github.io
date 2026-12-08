@@ -1847,13 +1847,18 @@ const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
   'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch'];
-const partChunk = p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
+// One character per part type: base 36 for the first 36 types (so older links keep their meaning),
+// then capital letters, which leaves room for 62 types.
+const TYPE_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const typeChar = t => TYPE_CHARS[CODE_TYPES.indexOf(t)];
+const typeOf = ch => CODE_TYPES[TYPE_CHARS.indexOf(ch)];
+const partChunk = p => typeChar(p.type) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
   b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + ((p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
   if (!f || f.length % 7) return null;
   const items = [];
   for (let k = 0; k < f.length; k += 7) {
-    const type = CODE_TYPES[parseInt(f[k], 36)];
+    const type = typeOf(f[k]);
     const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     const r = parseInt(f[k + 5], 36);
@@ -1866,7 +1871,7 @@ function encodeChallenge(fixed, inv, par) {
   const pair = (k, to) => to && idx.has(to) ? b36(k, 2) + b36(idx.get(to), 2) : '';
   const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive)).join('');
   const f = fixed.map(partChunk).join('');
-  return 'v1.' + f + '.' + inv.map(t => CODE_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
+  return 'v1.' + f + '.' + inv.map(typeChar).join('') + '.' + l + '.' + par.toString(36);
 }
 function decodeChallenge(code) {
   // v1.<fixed parts>.<friend's parts>.<wires>.<creator's part count>[.<name>]
@@ -1885,7 +1890,7 @@ function decodeChallenge(code) {
   }
   const inv = {};
   for (const ch of i) {
-    const t = CODE_TYPES[parseInt(ch, 36)];
+    const t = typeOf(ch);
     if (!t) return null;
     inv[t] = (inv[t] || 0) + 1;
   }
