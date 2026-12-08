@@ -42,6 +42,8 @@ window.DESIGN_COLOR_WORDS = [{ hex: '#f97316', en: 'Orange', he: 'כתום', es:
 
 Use the piece's real colour (pure `#111111` / `#f1f5f9` for black/white sides). Don't declare words that describe real-world colours (flags, buoys, maps): those must stay true.
 
+Pages whose colours carry real meaning (flags, buoys, navigation lights) add `data-true-colors` to `<html>`: the Design Lab then skips the colour repaint there and only applies font, background, corners and size.
+
 ## Visual conventions
 
 - Dark theme: `background: #0d1117`, text `#c9d1d9`, borders `#30363d / #21262d`.

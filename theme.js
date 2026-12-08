@@ -7,6 +7,8 @@
   const HOLD_MS = 2000;
 
   const DEFAULTS = { hue: 0, sat: 100, contrast: 100, bright: 100, sepia: 0, gray: 0, invert: 0, bg: 'orig', font: 'orig', corners: 'orig', size: 100 };
+  // Pages whose colours carry meaning (flags, buoys, navigation lights) opt out of the repaint.
+  const TRUE_COLORS = document.documentElement.hasAttribute('data-true-colors');
 
   const PRESETS = [
     { id: 'orig',    name: 'Original', v: {} },
@@ -47,6 +49,7 @@
   let veil = null;
 
   function filterString() {
+    if (TRUE_COLORS) return '';
     const f = [];
     if (s.invert) f.push(`invert(${s.invert}%)`);
     if (s.hue) f.push(`hue-rotate(${s.hue}deg)`);
@@ -311,7 +314,8 @@
       el('div', { className: 'dl-foot' },
         el('button', { textContent: 'Reset', onclick: () => { s = { ...DEFAULTS }; save(); apply(); } }),
         el('button', { textContent: 'Done', onclick: closePanel })),
-      el('div', { className: 'dl-note', textContent: 'Applies to every game on this device. Hold a title for 2 s to reopen.' }));
+      el('div', { className: 'dl-note', textContent: 'Applies to every game on this device. Hold a title for 2 s to reopen.' +
+        (TRUE_COLORS ? ' Colours stay true on this page: they carry real meaning here.' : '') }));
     document.body.appendChild(panel);
     syncPanel();
   }
