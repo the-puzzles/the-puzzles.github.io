@@ -428,6 +428,7 @@ const PART = {
   trapdoor:  { len: 90, step: 15 },
   rope:      { step: 15 },
   scissors:  { step: 45 },
+  portal:    {},
   basket:    {},
   bell:      {},
   star:      {},
@@ -448,7 +449,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -541,6 +542,10 @@ function buildWorld(level, placed) {
         it.rope = { id: it.id, x, y, ex: x + Math.cos(a) * ROPE_L, ey: y + Math.sin(a) * ROPE_L, L: ROPE_L, ball: null, cut: false };
         w.ropes.push(it.rope);
         break;
+      case 'portal':
+        it.portal = { x, y, k: w.portals.length, pair: null };
+        w.portals.push(it.portal);
+        break;
       case 'scissors':
         it.scissors = { x, y, snipT: -9 };
         w.scissors.push(it.scissors);
@@ -570,6 +575,10 @@ function buildWorld(level, placed) {
           w.balls.push(it.ball);
         }
     }
+  }
+  for (let i = 0; i + 1 < w.portals.length; i += 2) {
+    w.portals[i].pair = w.portals[i + 1];
+    w.portals[i + 1].pair = w.portals[i];
   }
   // a rope grabs the ball sitting nearest its free end, and keeps the distance it was placed at
   for (const r of w.ropes) {
@@ -721,6 +730,17 @@ function step(w) {
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
       if (live[i].alive && live[j].alive) collideBalls(w, live[i], live[j]);
+  // a ball arriving through a portal stays locked until it has left the exit,
+  // otherwise it would bounce straight back
+  for (const b of live) {
+    if (!b.alive || !w.portals.length) continue;
+    const near = w.portals.find(p => Math.hypot(b.x - p.x, b.y - p.y) < 16);
+    if (near && near.pair && !b.warpLock) {
+      b.x = near.pair.x; b.y = near.pair.y; b.warpLock = true;
+      near.warpT = near.pair.warpT = w.t;
+      w.events.push({ t: 'warp' });
+    } else if (!w.portals.some(p => Math.hypot(b.x - p.x, b.y - p.y) < 24)) b.warpLock = false;
+  }
   for (const btn of w.buttons) {
     if (btn.pressed) continue;
     if (live.some(b => b.alive && Math.hypot(b.x - btn.x, b.y - btn.y) < b.r + 9)) {
@@ -1033,6 +1053,7 @@ const STRINGS = {
   g_power:     { en: '⚡ Machines', he: '⚡ מכונות', es: '⚡ Máquinas' },
   g_tricks:    { en: '✨ Tricks', he: '✨ טריקים', es: '✨ Trucos' },
   p_rope:      { en: 'Rope', he: 'חבל', es: 'Cuerda' },
+  p_portal:    { en: 'Portal', he: 'פורטל', es: 'Portal' },
   p_scissors:  { en: 'Scissors', he: 'מספריים', es: 'Tijeras' },
   g_balls:     { en: '⚪ Balls', he: '⚪ כדורים', es: '⚪ Bolas' },
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
@@ -1095,7 +1116,7 @@ const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor'] },
-  { id: 'g_tricks', types: ['rope', 'scissors'] },
+  { id: 'g_tricks', types: ['rope', 'scissors', 'portal'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'button', 'target', 'danger', 'timer'] },
 ];
@@ -1158,13 +1179,14 @@ function loadQr() {
   }));
 }
 const workshopGoals = parts => parts.map(p => GOAL_TYPES[p.type] && goalOf(p.type, 'u' + p.uid)).filter(Boolean);
+const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6', '#facc15']];
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -1194,6 +1216,14 @@ const PartShape = {
     },
     rings() { const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { return this.it.button && this.it.button.pressed; },
+    portalColor() {
+      const p = this.it.portal;
+      if (!p) return '#38bdf8';
+      if (!p.pair) return '#64748b';
+      return PORTAL_COLORS[Math.floor(p.k / 2) % PORTAL_COLORS.length][p.k % 2];
+    },
+    portalPaired() { return !this.it.portal || !!this.it.portal.pair; },
+    portalFlash() { const p = this.it.portal; const d = p && p.warpT ? this.time - p.warpT : 9; return d < 0.3 ? 1 - d / 0.3 : 0; },
     ropeEnd() {
       const a = (this.it.rot || 0) * Math.PI / 180;
       return [Math.cos(a) * ROPE_L, Math.sin(a) * ROPE_L];
@@ -1290,6 +1320,14 @@ const PartShape = {
       <rect x="-9" y="-6" width="18" height="8" rx="2" fill="url(#cr-steel)" stroke="#1e293b"/>
       <circle r="3" fill="#e2e8f0"/>
       <circle class="hit" r="16"/>
+    </g>
+    <g v-else-if="ty === 'portal'">
+      <ellipse rx="15" ry="20" :fill="portalColor" :opacity=".18 + portalFlash * .5"/>
+      <g :transform="'rotate(' + (time * 160) % 360 + ')'">
+        <path d="M0 -12A12 12 0 0 1 12 0M0 12A12 12 0 0 1 -12 0" fill="none" :stroke="portalColor" stroke-width="2" opacity=".8"/>
+      </g>
+      <ellipse rx="15" ry="20" fill="none" :stroke="portalColor" stroke-width="3.5" :stroke-dasharray="portalPaired ? '' : '5 4'"/>
+      <circle class="hit" r="22"/>
     </g>
     <g v-else-if="ty === 'scissors'" :transform="rot">
       <g :transform="'rotate(' + snipAngle + ')'">
@@ -1442,6 +1480,7 @@ const Sound = (() => {
     star: () => [1319, 1760, 2637].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.1, delay: i * 0.07 })),
     gate: () => { noise({ dur: 0.3, vol: 0.18, f: 400 }); tone({ f: 220, f2: 110, type: 'sawtooth', dur: 0.2, vol: 0.04 }); },
     goal: () => tone({ f: 660, f2: 990, type: 'triangle', dur: 0.22, vol: 0.14 }),
+    warp: () => tone({ f: 280, f2: 1400, type: 'sine', dur: 0.22, vol: 0.12 }),
     snip: () => { noise({ dur: 0.05, vol: 0.35, f: 4000, q: 2 }); noise({ dur: 0.05, vol: 0.25, f: 5200, q: 2 }); },
     place: () => tone({ f: 520, f2: 700, type: 'sine', dur: 0.06, vol: 0.07 }),
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: 'triangle', dur: i === 3 ? 0.5 : 0.16, vol: 0.14, delay: i * 0.11 })),
