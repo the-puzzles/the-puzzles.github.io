@@ -194,6 +194,8 @@ h1 .o { color: #60a5fa; }
   transition: all 0.15s;
 }
 .mode-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.side-bar { align-items: center; margin-top: -10px; }
+.side-label { font-size: 0.72rem; color: #6e7681; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .mode-btn.active { background: #1a0d0f; border-color: #f43f5e; color: #f472b6; }
 
 /* ── Buttons ─────────────────────────────────────────────────────── */
@@ -298,8 +300,8 @@ h1 .o { color: #60a5fa; }
       :class="{
         clickable: canClick(i),
         winning:   winLine && winLine.includes(i),
-        'preview-x': !cell && phase === 'playing' && current === 'X',
-        'preview-o': !cell && phase === 'playing' && current === 'O' && (mode === '2p' || mode === 'net'),
+        'preview-x': !cell && phase === 'playing' && current === 'X' && (mode === '2p' || mode === 'net' || humanMark === 'X'),
+        'preview-o': !cell && phase === 'playing' && current === 'O' && (mode === '2p' || mode === 'net' || humanMark === 'O'),
       }"
       :data-preview="!cell && phase === 'playing' ? current : ''"
       @click="clickCell(i)">
@@ -318,6 +320,12 @@ h1 .o { color: #60a5fa; }
     <button class="mode-btn" :class="{active: mode==='net'}"    @click="setMode('net')">{{ UI.modeNet }}</button>
   </div>
 
+  <div v-if="mode === 'easy' || mode === 'medium' || mode === 'hard'" class="mode-bar side-bar">
+    <span class="side-label">{{ UI.sideLabel }}</span>
+    <button class="mode-btn" :class="{active: humanMark === 'X'}" @click="setSide('X')">{{ UI.sideFirst }}</button>
+    <button class="mode-btn" :class="{active: humanMark === 'O'}" @click="setSide('O')">{{ UI.sideSecond }}</button>
+  </div>
+
   <!-- Actions -->
   <div class="btn-row">
     <button class="new-game-btn" @click="newGame">{{ UI.newGame }}</button>
@@ -331,6 +339,9 @@ const { createApp, ref, computed, provide, watchEffect } = Vue;
 
 const STRINGS = {
   back:        { en: 'All Games',      he: 'כל המשחקים',     es: 'Todos los juegos',      ar: 'كل الألعاب' },
+  sideLabel:   { en: 'Play as:', he: 'משחק בתור:', es: 'Juegas con:', ar: 'العب بـ:' },
+  sideFirst:   { en: 'X (first)', he: 'X (ראשון)', es: 'X (primero)', ar: 'X (أولاً)' },
+  sideSecond:  { en: 'O (second)', he: 'O (שני)', es: 'O (segundo)', ar: 'O (ثانياً)' },
   mode2p:      { en: '👥 2 Players',  he: '👥 2 שחקנים',    es: '👥 2 Jugadores',        ar: '👥 لاعبان' },
   modeEasy:    { en: '🤖 Easy',       he: '🤖 קל',            es: '🤖 Fácil',              ar: '🤖 سهل' },
   modeMedium:  { en: '🤖 Medium',     he: '🤖 בינוני',        es: '🤖 Medio',              ar: '🤖 متوسط' },
@@ -360,28 +371,30 @@ function checkWinner(board) {
   return null;
 }
 
-function minimax(board, isMaximizing, depth) {
+// `me` is the computer's mark, so it can play X (first) or O (second).
+function minimax(board, isMaximizing, depth, me = 'O') {
+  const them = me === 'O' ? 'X' : 'O';
   const result = checkWinner(board);
-  if (result) return result.winner === 'O' ? 10 - depth : depth - 10;
+  if (result) return result.winner === me ? 10 - depth : depth - 10;
   if (board.every(c => c !== null)) return 0;
 
   let best = isMaximizing ? -Infinity : Infinity;
   for (let i = 0; i < 9; i++) {
     if (board[i] !== null) continue;
-    board[i] = isMaximizing ? 'O' : 'X';
-    const score = minimax(board, !isMaximizing, depth + 1);
+    board[i] = isMaximizing ? me : them;
+    const score = minimax(board, !isMaximizing, depth + 1, me);
     board[i] = null;
     best = isMaximizing ? Math.max(best, score) : Math.min(best, score);
   }
   return best;
 }
 
-function getBestMove(board) {
+function getBestMove(board, me = 'O') {
   let best = -Infinity, move = -1;
   for (let i = 0; i < 9; i++) {
     if (board[i] !== null) continue;
-    board[i] = 'O';
-    const score = minimax(board, false, 1);
+    board[i] = me;
+    const score = minimax(board, false, 1, me);
     board[i] = null;
     if (score > best) { best = score; move = i; }
   }
@@ -394,7 +407,7 @@ function getRandomMove(board) {
 }
 
 // Medium: take a win or block a loss, otherwise random
-function getMediumMove(board) {
+function getMediumMove(board, me = 'O') {
   const findThreat = (mark) => {
     for (const [a, b, c] of WIN_LINES) {
       const cells = [a, b, c];
@@ -404,8 +417,8 @@ function getMediumMove(board) {
     }
     return -1;
   };
-  const win   = findThreat('O'); if (win   >= 0) return win;
-  const block = findThreat('X'); if (block >= 0) return block;
+  const win   = findThreat(me); if (win   >= 0) return win;
+  const block = findThreat(me === 'O' ? 'X' : 'O'); if (block >= 0) return block;
   return getRandomMove(board);
 }
 
@@ -466,6 +479,9 @@ createApp({
     const mode    = ref('2p');
     const board   = ref(Array(9).fill(null));
     const current = ref('X');
+    const humanMark = ref('X');
+    const vsAI = () => ['easy', 'medium', 'hard'].includes(mode.value);
+    const aiMark = () => humanMark.value === 'X' ? 'O' : 'X';
     const phase   = ref('playing');
     const winLine = ref(null);
     const aiThink      = ref(false);
@@ -519,7 +535,7 @@ createApp({
         if (netCtrl.netStatus !== 'connected') return false;
         return netCtrl.isMyTurn(current.value === 'X' ? 1 : 2);
       }
-      if (mode.value !== '2p' && current.value === 'O') return false;
+      if (vsAI() && current.value !== humanMark.value) return false;
       return true;
     }
 
@@ -529,6 +545,8 @@ createApp({
       phase.value   = 'playing';
       winLine.value  = null;
       aiThink.value  = false;
+      aiToken++;
+      if (vsAI() && humanMark.value === 'O') runAI();
     }
 
     function makeMove(i, remote = false) {
@@ -556,17 +574,25 @@ createApp({
 
       current.value = current.value === 'X' ? 'O' : 'X';
 
-      if (mode.value !== '2p' && mode.value !== 'net' && current.value === 'O') {
-        aiThink.value = true;
-        setTimeout(() => {
-          aiThink.value = false;
-          const move = mode.value === 'hard'   ? getBestMove([...board.value])
-                     : mode.value === 'medium' ? getMediumMove([...board.value])
-                     :                           getRandomMove([...board.value]);
-          if (move >= 0) makeMove(move);
-        }, 380);
-      }
+      if (vsAI() && current.value === aiMark()) runAI();
     }
+
+    // a reset while the computer is thinking must not let its old move land on the new board
+    let aiToken = 0;
+    function runAI() {
+      aiThink.value = true;
+      const tok = ++aiToken;
+      setTimeout(() => {
+        if (tok !== aiToken) return;
+        aiThink.value = false;
+        const me = aiMark();
+        const move = mode.value === 'hard'   ? getBestMove([...board.value], me)
+                   : mode.value === 'medium' ? getMediumMove([...board.value], me)
+                   :                           getRandomMove([...board.value]);
+        if (move >= 0) makeMove(move);
+      }, 380);
+    }
+    function setSide(m) { humanMark.value = m; resetBoard(); save(); }
 
     function clickCell(i) {
       if (!canClick(i)) return;
@@ -601,6 +627,7 @@ createApp({
         localStorage.setItem(SAVE_KEY, JSON.stringify({
           lang: lang.value,
           mode: mode.value === 'net' ? '2p' : mode.value,
+          humanMark: humanMark.value,
           humanScores: humanScores.value,
           aiScores: aiScores.value,
         }));
@@ -613,6 +640,7 @@ createApp({
         if (!s) return;
         if (s.lang)        lang.value        = s.lang;
         if (s.mode)        mode.value        = s.mode;
+        if (s.humanMark === 'O') humanMark.value = 'O';
         if (s.humanScores) humanScores.value = s.humanScores;
         if (s.aiScores)    aiScores.value    = s.aiScores;
         if (s.scores && !s.humanScores) humanScores.value = s.scores;
@@ -620,6 +648,7 @@ createApp({
     }
 
     load();
+    if (vsAI() && humanMark.value === 'O') runAI();
     const urlLang = new URLSearchParams(location.search).get('lang');
     if (urlLang && ["en","he","es","ar"].includes(urlLang)) lang.value = urlLang;
 
@@ -629,7 +658,7 @@ createApp({
     });
 
     return {
-      lang, mode, board, current, phase, winLine, scores, aiThink, netCtrl,
+      humanMark, setSide, lang, mode, board, current, phase, winLine, scores, aiThink, netCtrl,
       isRTL, UI, showPlayerMark, statusText, statusClass,
       canClick, clickCell, newGame, setMode, setLang, resetScores,
     };
