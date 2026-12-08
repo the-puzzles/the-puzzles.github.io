@@ -32,7 +32,7 @@ Private educational games live in the `Education` category (`hidden: true` in `C
 
 ## Design Lab (hidden)
 
-`theme.js` is loaded by every page right after `common.css`. Holding a page title (`h1`, `.site-title`, `.page-title`) for 2 s opens a panel with palette presets, hue/saturation/contrast filters, background, font, corners and UI size. Settings live in localStorage `design-lab` and apply site-wide. Colours are repainted with a full-screen `backdrop-filter` layer, so games need no changes — just include `<script src="theme.js"></script>` in new pages.
+`theme.js` is loaded by every page right after `common.css`. Holding a page title (`h1`, `.site-title`, `.page-title`) for 2 s opens a panel with palette presets, hue/saturation/contrast filters, background, font, corners, UI size and a Shine style (Glossy / Sparkle, also the "✨ Shiny" preset) for a glossier look. Settings live in localStorage `design-lab` and apply site-wide. Colours are repainted with a full-screen `backdrop-filter` layer, so games need no changes — just include `<script src="theme.js"></script>` in new pages.
 
 If a game names players or pieces by colour ("Orange's turn"), declare those words before `createApp` so the Design Lab renames them to the colour actually shown:
 
@@ -42,7 +42,7 @@ window.DESIGN_COLOR_WORDS = [{ hex: '#f97316', en: 'Orange', he: 'כתום', es:
 
 Use the piece's real colour (pure `#111111` / `#f1f5f9` for black/white sides). Don't declare words that describe real-world colours (flags, buoys, maps): those must stay true.
 
-Pages whose colours carry real meaning (flags, buoys, navigation lights) add `data-true-colors` to `<html>`: the Design Lab then skips the colour repaint there and only applies font, background, corners and size.
+Pages whose colours carry real meaning (flags, buoys, navigation lights) add `data-true-colors` to `<html>`: the Design Lab then skips the colour repaint there and only applies font, background, corners, size and shine.
 
 ## Visual conventions
 

@@ -6,7 +6,7 @@
   const TITLE_SEL = 'h1, .site-title, .page-title';
   const HOLD_MS = 2000;
 
-  const DEFAULTS = { hue: 0, sat: 100, contrast: 100, bright: 100, sepia: 0, gray: 0, invert: 0, bg: 'orig', font: 'orig', corners: 'orig', size: 100 };
+  const DEFAULTS = { hue: 0, sat: 100, contrast: 100, bright: 100, sepia: 0, gray: 0, invert: 0, bg: 'orig', font: 'orig', corners: 'orig', size: 100, shine: 'off' };
   // Pages whose colours carry meaning (flags, buoys, navigation lights) opt out of the repaint.
   const TRUE_COLORS = document.documentElement.hasAttribute('data-true-colors');
 
@@ -21,7 +21,59 @@
     // Inverting and turning the hue back 180° gives a light page with roughly the original colours.
     { id: 'day',     name: 'Daylight', v: { invert: 100, hue: 180 } },
     { id: 'candy',   name: 'Candy',    v: { hue: -100, sat: 160, font: 'round', corners: 'pill' } },
+    { id: 'shiny',   name: '✨ Shiny',  v: { shine: 'sparkle' } },
   ];
+
+  const GLOSS = `
+    body { background-image: radial-gradient(900px 560px at 6% -10%, rgba(88,166,255,.32), transparent 62%),
+      radial-gradient(800px 520px at 106% 4%, rgba(236,72,153,.28), transparent 62%),
+      radial-gradient(1000px 640px at 50% 118%, rgba(163,230,53,.18), transparent 62%) !important;
+      background-attachment: fixed !important; }
+    button, .btn, .mode-btn, .lang-btn, .chip, .play-btn, .tab, .lv-btn {
+      background-image: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.06) 48%, rgba(0,0,0,.18) 100%) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 6px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(120,170,255,.18);
+      text-shadow: 0 1px 2px rgba(0,0,0,.45);
+      transition: transform .15s, box-shadow .2s, filter .2s; }
+    button:hover:not(:disabled), .btn:hover, .mode-btn:hover, .play-btn:hover, .lv-btn:hover {
+      transform: translateY(-2px); filter: brightness(1.2) saturate(1.2);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 10px 26px rgba(0,0,0,.5), 0 0 24px rgba(140,190,255,.45); }
+    .card, [class*="score-item"], [class*="goal-card"], [class*="tray-item"], [class*="panel"], .board, .tablet, .preview, .learn-card, .opt {
+      background-image: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,0) 45%) !important;
+      border-color: rgba(255,255,255,.18) !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 14px 34px rgba(0,0,0,.55), 0 0 22px rgba(140,180,255,.14) !important; }
+    h1, .site-title { filter: drop-shadow(0 0 10px rgba(255,255,255,.35)) drop-shadow(0 0 26px rgba(140,180,255,.35)); }`;
+  // Sparkle drops the dark theme: a vivid moving gradient with frosted-glass cards on top.
+  // The tones stay mid-dark so the games' light text keeps its contrast.
+  const SPARKLE = GLOSS + `
+    html, body { background-color: #4c1d95 !important; }
+    body { background-image: linear-gradient(125deg, #6d28d9, #be185d, #c2410c, #0f766e, #1d4ed8, #6d28d9) !important;
+      background-size: 400% 400% !important; animation: dl-aurora 24s ease-in-out infinite; background-attachment: fixed !important; }
+    @keyframes dl-aurora { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    .card, .tile, [class*="score-item"], [class*="goal-card"], [class*="tray-item"], [class*="panel"], .tablet, .learn-card, .opt, input, select, textarea {
+      background-color: rgba(30,6,50,.30) !important;
+      background-image: linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.02) 50%) !important;
+      border-color: rgba(255,255,255,.35) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 12px 30px rgba(30,0,60,.35) !important; }
+    button, .btn, .mode-btn, .lang-btn, .chip, .play-btn, .tab, .lv-btn {
+      background-color: rgba(255,255,255,.16) !important; border-color: rgba(255,255,255,.45) !important; color: #fff !important; }
+    .active, .mode-btn.active, .lang-btn.active, .lv-btn.active, .tab.active, .chip.active {
+      background-color: rgba(255,255,255,.34) !important; border-color: #fff !important;
+      box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 0 22px rgba(255,255,255,.45) !important; }
+    p, .tagline, .help, .status, label, small, .score-label, .site-sub, .tile-tagline, .card-tagline, .category-label,
+    .back-link, .home-btn, .reset-link, a.how-to, input::placeholder { color: rgba(255,255,255,.88) !important; }
+    h1, .site-title { background-size: 220% auto !important; animation: dl-shimmer 4s linear infinite;
+      filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)) drop-shadow(0 0 18px rgba(255,255,255,.45)); }
+    @keyframes dl-shimmer { to { background-position: 220% center; } }
+    .tile-title, .card-title, .goal-card b, h2 { filter: drop-shadow(0 1px 0 rgba(0,0,0,.7)) drop-shadow(0 0 5px rgba(0,0,0,.45)); }
+    button, .btn, .mode-btn, .play-btn, .lv-btn { position: relative; overflow: hidden; }
+    button::after, .btn::after, .mode-btn::after, .play-btn::after, .lv-btn::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+      background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.6) 50%, transparent 70%);
+      transform: translateX(-130%); animation: dl-sheen 3.8s ease-in-out infinite; }
+    @keyframes dl-sheen { 0%, 62% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+    .card:hover, .tile:hover, [class*="tray-item"]:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 16px 40px rgba(30,0,60,.45), 0 0 30px rgba(255,255,255,.35) !important; }`;
+  const SHINES = { off: '', gloss: GLOSS, sparkle: SPARKLE };
 
   const BGS = { orig: null, black: '#000000', navy: '#0a1630', plum: '#1c0f26', forest: '#0c1a12', espresso: '#1b130c', slate: '#1e2430' };
   const FONTS = {
@@ -233,6 +285,7 @@
     if (s.corners === 'square') css += `*, *::before, *::after { border-radius: 0 !important; }`;
     if (s.corners === 'pill') css += `button, .btn, .mode-btn, .lang-btn, .chip, input { border-radius: 999px !important; }`;
     if (s.size !== 100) css += `html { zoom: ${s.size / 100}; }`;
+    css += SHINES[s.shine] || '';
     styleEl.textContent = css;
 
     const f = filterString();
@@ -262,6 +315,7 @@
     ['bg', 'Background', { orig: 'Original', black: 'Pitch black', navy: 'Navy', plum: 'Plum', forest: 'Forest', espresso: 'Espresso', slate: 'Slate' }],
     ['font', 'Font', { orig: 'Original', serif: 'Serif', round: 'Rounded', mono: 'Monospace', playful: 'Playful', narrow: 'Narrow' }],
     ['corners', 'Corners', { orig: 'Original', square: 'Square everything', pill: 'Pill buttons' }],
+    ['shine', 'Shine', { off: 'Off (classic)', gloss: 'Glossy (dark)', sparkle: 'Sparkle (colourful)' }],
   ];
 
   function el(tag, attrs, ...kids) {
