@@ -452,7 +452,7 @@ const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
 const ROPE_L = 110, ROCKET_V = 300;
 // fire reaches about as far as a flame's glow is drawn, so touching looks like burning
-const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4, FIRE_R = 22;
+const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4, FIRE_R = 22, CATCH_T = 0.3;
 const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
 
 const BALL = {
@@ -619,7 +619,7 @@ function buildWorld(level, placed) {
         break;
       case 'candle':
         // flip means "starts lit"
-        it.candle = { x, y, fx: x, fy: y - 22, lit: !!it.flip, litT: it.flip ? 0 : -9 };
+        it.candle = { x, y, fx: x, fy: y - 22, lit: !!it.flip, litT: it.flip ? 0 : -9, heat: 0 };
         seg(x, y - 9, x, y + 12, 6);
         w.candles.push(it.candle);
         break;
@@ -711,7 +711,11 @@ function burn(w, live) {
   }
   if (!fires.length) return;
   const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
-  for (const c of w.candles) if (!c.lit && near(c.fx, c.fy, FIRE_R)) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const c of w.candles) {
+    if (c.lit) continue;
+    c.heat = near(c.fx, c.fy, FIRE_R) ? c.heat + DT : 0;
+    if (c.heat > CATCH_T) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  }
   for (const r of w.ropes) {
     if (r.cut) continue;
     const [ex, ey] = r.ball && r.ball.alive ? [r.ball.x, r.ball.y] : [r.ex, r.ey];
