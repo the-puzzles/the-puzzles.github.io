@@ -313,7 +313,7 @@ h1 {
         'last-from': lastMove && lastMove.from === i,
         'last-to': lastMove && lastMove.to === i,
       }]"
-      :style="{ gridColumn: (i % 8) + 1, gridRow: Math.floor(i / 8) + 1 }"
+      :style="cellPos(i)"
       @click="clickCell(i)"
     ></div>
 
@@ -323,7 +323,7 @@ h1 {
         :key="p.id"
         class="piece-slot"
         :ref="el => setPieceRef(p.id, el)"
-        :style="{ gridColumn: (p.idx % 8) + 1, gridRow: Math.floor(p.idx / 8) + 1 }"
+        :style="cellPos(p.idx)"
       >
         <div class="piece" :class="[p.owner === 1 ? 'p1' : 'p2', { 'must-jump': mustCapture && forcedIdxSet.has(p.idx) }]">
           <span v-if="p.king" class="crown">♛</span>
@@ -345,6 +345,12 @@ h1 {
     <button class="mode-btn" :class="{active: mode==='easy'}" @click="setMode('easy')">{{ UI.modeEasy }}</button>
     <button class="mode-btn" :class="{active: mode==='hard'}" @click="setMode('hard')">{{ UI.modeHard }}</button>
     <button class="mode-btn" :class="{active: mode==='net'}"  @click="setMode('net')">{{ UI.modeNet }}</button>
+  </div>
+
+  <div v-if="mode === 'easy' || mode === 'hard'" class="rule-bar">
+    <span class="rule-label">{{ UI.sideLabel }}</span>
+    <button class="rule-btn" :class="{active: humanSide === 1}" @click="setSide(1)">{{ UI.sideWhite }}</button>
+    <button class="rule-btn" :class="{active: humanSide === 2}" @click="setSide(2)">{{ UI.sideBlack }}</button>
   </div>
 
   <div class="rule-bar">
@@ -378,6 +384,9 @@ const STRINGS = {
   modeEasy:    { en: '🤖 Easy',       he: '🤖 קל',            es: '🤖 Fácil' },
   modeHard:    { en: '🤖 Hard',       he: '🤖 קשה',           es: '🤖 Difícil' },
   modeNet:     { en: '🌐 Network',    he: '🌐 רשת',           es: '🌐 Red' },
+  sideLabel:      { en: 'Play as:', he: 'משחק בתור:', es: 'Juegas con:' },
+  sideWhite:      { en: '⚪ White (first)', he: '⚪ לבן (ראשון)', es: '⚪ Blancas (primero)' },
+  sideBlack:      { en: '⚫ Black (second)', he: '⚫ שחור (שני)', es: '⚫ Negras (segundo)' },
   ruleLabel:      { en: 'Backward capture:', he: 'אכילה אחורה:', es: 'Captura hacia atrás:' },
   ruleForward:    { en: 'Forward only',      he: 'קדימה בלבד', es: 'Solo adelante' },
   ruleForwardHint:{ en: 'Men can only capture forward (kings capture any direction)', he: 'חיילים אוכלים רק קדימה (מלכים אוכלים בכל כיוון)', es: 'Las piezas solo capturan hacia adelante (las damas capturan en cualquier dirección)' },
@@ -629,6 +638,12 @@ createApp({
       return b;
     });
     const turn    = ref(1);
+    const humanSide = ref(1);
+    const vsAI = () => mode.value === 'easy' || mode.value === 'hard';
+    const flipped = computed(() => vsAI() && humanSide.value === 2);
+    const cellPos = i => flipped.value
+      ? { gridColumn: 8 - (i % 8), gridRow: 8 - Math.floor(i / 8) }
+      : { gridColumn: (i % 8) + 1, gridRow: Math.floor(i / 8) + 1 };
     const phase   = ref('playing');
     const winner  = ref(null);
     const selected = ref(null);
@@ -707,7 +722,7 @@ createApp({
     const canAct = computed(() => {
       if (phase.value !== 'playing' || aiThink.value || animating.value) return false;
       if (mode.value === 'net') return netCtrl.netStatus === 'connected' && netCtrl.isMyTurn(turn.value);
-      return mode.value === '2p' || turn.value === 1;
+      return mode.value === '2p' || turn.value === humanSide.value;
     });
 
     const currentMoves = computed(() => phase.value === 'playing' ? legalMoves(board.value, turn.value, ruleset.value) : []);
@@ -739,7 +754,7 @@ createApp({
       turn.value = next;
       save();
 
-      if (mode.value !== '2p' && mode.value !== 'net' && turn.value === 2 && phase.value === 'playing') triggerAI();
+      if (vsAI() && turn.value !== humanSide.value && phase.value === 'playing') triggerAI();
     }
 
     function applyMove(mv, remote = false) {
@@ -783,10 +798,14 @@ createApp({
       hop();
     }
 
+    // a reset while the computer is thinking must not let its old move land on the new board
+    let aiToken = 0;
     function triggerAI() {
       aiThink.value = true;
+      const tok = ++aiToken;
       setTimeout(() => {
-        const mv = pickAIMove(board.value, 2, mode.value, ruleset.value);
+        if (tok !== aiToken) return;
+        const mv = pickAIMove(board.value, 3 - humanSide.value, mode.value, ruleset.value);
         aiThink.value = false;
         if (mv) applyMove(mv);
       }, 380);
@@ -812,6 +831,7 @@ createApp({
     }
 
     function resetBoard() {
+      aiToken++;
       resetLivePieces();
       turn.value = 1;
       phase.value = 'playing';
@@ -820,6 +840,7 @@ createApp({
       aiThink.value = false;
       animating.value = false;
       lastMove.value = null;
+      if (vsAI() && humanSide.value === 2) triggerAI();
     }
 
     function newGame() {
@@ -829,6 +850,7 @@ createApp({
     }
 
     function setMode(m) { mode.value = m; resetBoard(); save(); }
+    function setSide(side) { humanSide.value = side; resetBoard(); save(); }
     function setRuleset(r) { ruleset.value = r; resetBoard(); save(); }
     function setLang(l) { lang.value = l; save(); }
     function resetScores() { humanScores.value = [0,0]; aiScores.value = [0,0]; save(); }
@@ -839,6 +861,7 @@ createApp({
           lang: lang.value,
           mode: mode.value === 'net' ? '2p' : mode.value,
           ruleset: ruleset.value,
+          humanSide: humanSide.value,
           humanScores: humanScores.value,
           aiScores: aiScores.value,
         }));
@@ -852,12 +875,14 @@ createApp({
         if (urlLang && ["en","he","es"].includes(urlLang)) lang.value = urlLang;
         if (d.mode) mode.value = d.mode;
         if (d.ruleset) ruleset.value = d.ruleset;
+        if (d.humanSide === 2) humanSide.value = 2;
         if (d.humanScores) humanScores.value = d.humanScores;
         if (d.aiScores) aiScores.value = d.aiScores;
       } catch (_) {}
     }
 
     load();
+    if (vsAI() && humanSide.value === 2) triggerAI();
 
     watchEffect(() => {
       document.documentElement.lang = lang.value;
@@ -865,7 +890,7 @@ createApp({
     });
 
     return {
-      lang, mode, ruleset, board, livePieces, turn, phase, winner, selected, aiThink, animating, lastMove, netCtrl,
+      humanSide, setSide, cellPos, lang, mode, ruleset, board, livePieces, turn, phase, winner, selected, aiThink, animating, lastMove, netCtrl,
       scores, countP1, countP2, canAct, mustCapture, forcedIdxSet, slideTargetSet, captureTargetSet,
       isRTL, UI, statusClass, isDark, setPieceRef,
       clickCell, newGame, setMode, setRuleset, setLang, resetScores,
