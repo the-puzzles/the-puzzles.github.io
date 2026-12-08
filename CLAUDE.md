@@ -44,6 +44,10 @@ Use the piece's real colour (pure `#111111` / `#f1f5f9` for black/white sides). 
 
 Pages whose colours carry real meaning (flags, buoys, navigation lights) add `data-true-colors` to `<html>`: the Design Lab then skips the colour repaint there and only applies font, background, corners, size and shine.
 
+## Chain Reaction share links
+
+Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `CHAINREACTION_LINKS.md`. Each part's type is its position in `CODE_TYPES`: only ever append new parts to the end of that list, or links already sent will break.
+
 ## Visual conventions
 
 - Dark theme: `background: #0d1117`, text `#c9d1d9`, borders `#30363d / #21262d`.
