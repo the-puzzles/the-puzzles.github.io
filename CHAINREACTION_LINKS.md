@@ -69,7 +69,7 @@ saved layout; **Try it yourself** clears the board.
 | `v1` | Format version |
 | fixed parts | Every part that stays on the board (goals included), 7 characters each |
 | friend's parts | One type character per part in the friend's tray: the parts taken out of the machine, then any spare parts |
-| wires | 4 characters per connection: index of one part + index of the other, each 2 base-36 characters, counting within *fixed parts*. A conveyor or gear pointing at a motor is a **drive belt**; anything else is a **wire** from a button or windmill to the part it switches. |
+| wires | 4 characters per connection: index of one part + index of the other, each 2 base-36 characters, counting within *fixed parts*. A conveyor, gear or pulley pointing at a motor, windmill or gear is a **drive belt**; anything else is a **wire** from a button or windmill to the part it switches. |
 | par | How many parts the creator took out, in base 36. Three stars means solving with that many or fewer. |
 | name | The creator's name (URL-encoded, optional) |
 

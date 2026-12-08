@@ -427,7 +427,7 @@ h1 {
         <button class="icon-btn" @click="setSecs(1)">+</button>
       </template>
       <button v-if="SLEEPY[selPart.type]" class="icon-btn" :class="{on: selPart.sleep}" :title="T('sleepTip')" @click="toggleSleep">💤</button>
-      <button v-if="selPart.type === 'windmill' && level.sandbox" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
+      <button v-if="(selPart.type === 'windmill' || selPart.type === 'gear') && level.sandbox" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
       <button v-if="selPart.type === 'motor' && level.sandbox" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
       <button v-if="selPart.type === 'windmill' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
@@ -473,6 +473,7 @@ const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
 const ROPE_L = 110, ROCKET_V = 300;
 // fire reaches about as far as a flame's glow is drawn, so touching looks like burning
+const WINCH_V = 90;
 const GEAR_R = 20, GEAR_OM = 10, LIFT_DX = 42, LIFT_DROP = 110, LIFT_MAX = 75;
 const FUSE_T = 0.6, DYN_FUSE = 1.0, BLAST_R = 120, BLAST_V = 950, CANNON_V = 650;
 const PUNCH_L = 50, PUNCH_V = 650, WIND_T = 0.3;
@@ -642,7 +643,7 @@ function buildWorld(level, placed) {
         break;
       case 'pulley': {
         // two buckets on one rope: the heavier side sinks and lifts the other
-        const lift = { x, y, d: 0, v: 0, loadL: 0, loadR: 0, segs: [] };
+        const lift = { x, y, d: 0, v: 0, loadL: 0, loadR: 0, segs: [], drive: it.drive };
         for (const side of [-1, 1]) for (const [x1, y1, x2, y2] of [[-22, 0, 22, 0], [-22, -30, -22, 0], [22, -30, 22, 0]])
           lift.segs.push({ side, lx1: x1, ly1: y1, lx2: x2, ly2: y2, ax: 0, ay: 0, bx: 0, by: 0, t: 3, e: 0.6, mu: 0.003, kvx: 0, kvy: 0, lift });
         seg(x, y, x, y, 10);
@@ -735,10 +736,7 @@ function buildWorld(level, placed) {
   w.rockets.forEach(placeRocket);
   for (const s of w.belts) {
     const it = all.find(i => i.id === s.id);
-    const m = it && it.drive && w.motors.find(m => m.id === it.drive);
-    const wm = it && it.drive && w.windmills.find(v => v.id === it.drive);
-    if (m) { s.drive = m.id; s.belt = m.on ? s.beltOn : 0; }
-    else if (wm) { s.drive = wm.id; s.windDrive = wm; s.belt = 0; }
+    if (it && it.drive && isBeltSource(w, it.drive)) { s.drive = it.drive; s.belt = s.beltOn * beltPower(w, it.drive); }
   }
   for (const g of w.gears) {
     for (const o of w.gears) if (o !== g && Math.hypot(o.x - g.x, o.y - g.y) < GEAR_R * 2 + 8) g.mesh.push(o);
@@ -823,6 +821,18 @@ function burn(w, live) {
   for (const k of w.rockets) if (!k.v && !k.done && near(k.x - k.dx * 16, k.y - k.dy * 16, 16)) launch(w, k);
   for (const c of w.cannons) if (c.litT < 0 && near(c.fx, c.fy, 16)) { c.litT = w.t; w.events.push({ t: 'ignite' }); }
   for (const d of w.dynamites) if (d.litT < 0 && !d.boomed && near(d.fx, d.fy, 16)) { d.litT = w.t; w.events.push({ t: 'ignite' }); }
+}
+function isBeltSource(w, id) {
+  return w.motors.some(m => m.id === id) || w.windmills.some(v => v.id === id) || w.gears.some(g => g.id === id);
+}
+// -1..1: how hard and which way a belt source is turning
+function beltPower(w, id) {
+  const m = w.motors.find(m => m.id === id);
+  if (m) return m.on ? 1 : 0;
+  const v = w.windmills.find(v => v.id === id);
+  if (v) return v.spin > 0.2 ? v.spin : 0;
+  const g = w.gears.find(g => g.id === id);
+  return g ? g.om / GEAR_OM : 0;
 }
 function placeLift(l) {
   for (const s of l.segs) {
@@ -964,23 +974,22 @@ function step(w) {
       bx: r.px + x2 * c - y2 * s, by: r.py + x2 * s + y2 * c, t, e: 1, mu: 0.003,
     }));
   }
-  // gears: those belted to a running motor turn; meshing gears turn the other way
+  // gears: a belt turns a gear the same way as its source, touching gears turn the other way;
+  // belts and meshes can chain in any order, so settle the speeds over a few passes
   if (w.gears.length) {
     for (const g of w.gears) g.om = 0;
-    const queue = [];
-    for (const g of w.gears) {
-      const m = g.drive && w.motors.find(m => m.id === g.drive);
-      const wm = g.drive && w.windmills.find(v => v.id === g.drive);
-      // a windmill drives its belts only while the wind keeps it turning, and as fast as it turns
-      if (m && m.on) { g.om = GEAR_OM; queue.push(g); }
-      else if (wm && wm.spin > 0.2) { g.om = GEAR_OM * wm.spin; queue.push(g); }
-    }
-    while (queue.length) {
-      const g = queue.shift();
-      for (const o of g.mesh) if (!o.om) { o.om = -g.om; queue.push(o); }
+    for (let pass = 0; pass <= w.gears.length; pass++) {
+      let changed = false;
+      for (const g of w.gears) {
+        let om = g.drive ? beltPower(w, g.drive) * GEAR_OM : 0;
+        if (!om) for (const o of g.mesh) if (o.om) { om = -o.om; break; }
+        if (om !== g.om) { g.om = om; changed = true; }
+      }
+      if (!changed) break;
     }
     for (const g of w.gears) g.ang += g.om * DT;
   }
+  for (const s of w.belts) if (s.drive) s.belt = s.beltOn * beltPower(w, s.drive);
   for (const l of w.lifts) {
     // every ball inside a bucket counts, stacked ones too; each bucket itself weighs 1
     l.loadL = 0; l.loadR = 0;
@@ -992,7 +1001,10 @@ function step(w) {
       }
     }
     const mL = 1 + l.loadL, mR = 1 + l.loadR;
-    l.v += G * (mL - mR) / (mL + mR) * DT;
+    // a belted winch winds the rope whatever the weight; positive power raises the right bucket
+    const winch = l.drive ? beltPower(w, l.drive) : 0;
+    if (winch) l.v = WINCH_V * winch;
+    else l.v += G * (mL - mR) / (mL + mR) * DT;
     l.v *= 1 - 1.5 * DT;
     l.d += l.v * DT;
     if (l.d > LIFT_MAX) { l.d = LIFT_MAX; if (l.v > 0) l.v = 0; }
@@ -1103,7 +1115,6 @@ function step(w) {
     wm.ang += wm.spin * 14 * DT;
     wm.spunT = inWind ? wm.spunT + DT : 0;
     if (!wm.fired && wm.spunT > WIND_T) { wm.fired = true; if (wm.link) trigger(w, wm.link); w.events.push({ t: 'click' }); }
-    for (const s of w.belts) if (s.windDrive === wm) s.belt = wm.spin > 0.2 ? s.beltOn * wm.spin : 0;
   }
   for (const btn of w.buttons) {
     if (btn.pressed) continue;
@@ -1729,15 +1740,15 @@ const STRINGS = {
   p_dynamite:  { en: 'Dynamite', he: 'דינמיט', es: 'Dinamita' },
   p_windmill:  { en: 'Windmill', he: 'טחנת רוח', es: 'Molino' },
   p_punch:     { en: 'Spring punch', he: 'אגרוף קפיץ', es: 'Puño de resorte' },
-  gearHint:    { en: '⚙️ Belt it to a motor or windmill (select that, tap 🔗, tap the gear). Touching gears turn each other the opposite way and fling balls on their rim.', he: '⚙️ חברו אותו ברצועה למנוע או לטחנת רוח (בחרו אותם, הקישו 🔗 ואז על הגלגל). גלגלי שיניים נוגעים מסובבים זה את זה בכיוון הפוך וזורקים כדורים מהשפה.', es: '⚙️ Únelo con una correa a un motor o molino (selecciónalo, toca 🔗 y luego el engranaje). Los engranajes que se tocan giran en sentido contrario y lanzan bolas.' },
-  pulleyHint:  { en: '🪣 Two buckets on one rope: the heavier one sinks and lifts the other.', he: '🪣 שני דליים על חבל אחד: הכבד שוקע ומרים את השני.', es: '🪣 Dos cubos en una cuerda: el más pesado baja y sube al otro.' },
+  gearHint:    { en: '⚙️ Belt it to a motor, windmill or gear (select that, tap 🔗, tap this gear). Touching gears turn each other the opposite way and fling balls on their rim. 🔗 on a turning gear belts conveyors, gears or a pulley winch.', he: '⚙️ חברו אותו ברצועה למנוע או לטחנת רוח (בחרו אותם, הקישו 🔗 ואז על הגלגל). גלגלי שיניים נוגעים מסובבים זה את זה בכיוון הפוך וזורקים כדורים מהשפה.', es: '⚙️ Únelo con una correa a un motor o molino (selecciónalo, toca 🔗 y luego el engranaje). Los engranajes que se tocan giran en sentido contrario y lanzan bolas.' },
+  pulleyHint:  { en: '🪣 Two buckets on one rope: the heavier one sinks and lifts the other. Belt a motor, windmill or gear to it (🔗) to make it a winch.', he: '🪣 שני דליים על חבל אחד: הכבד שוקע ומרים את השני. חברו אליה ברצועה מנוע, טחנת רוח או גלגל שיניים (🔗) כדי להפוך אותה לכננת.', es: '🪣 Dos cubos en una cuerda: el más pesado baja y sube al otro. Únele con una correa un motor, molino o engranaje (🔗) para convertirla en un torno.' },
   cannonHint:  { en: '💥 Light its fuse with fire or focused light, or wire a button to it: it fires a heavy cannonball the way it points.', he: '💥 הדליקו את הפתיל באש או באור מרוכז, או חברו אליו כפתור: הוא יורה כדור כבד לכיוון שאליו הוא מצביע.', es: '💥 Enciende su mecha con fuego o luz concentrada, o conéctale un botón: dispara una bala pesada hacia donde apunta.' },
   dynamiteHint: { en: '🧨 Once its fuse is lit it explodes: balls fly, bricks break, balloons pop and other dynamite goes off.', he: '🧨 כשהפתיל נדלק הוא מתפוצץ: כדורים עפים, לבנים נשברות, בלונים מתפוצצים ודינמיט אחר מתפוצץ גם.', es: '🧨 Con la mecha encendida explota: las bolas salen volando, los ladrillos se rompen, los globos revientan y estalla otra dinamita.' },
   windmillHint: { en: '🌬️ Put it in a fan\'s wind. 🔗 belts gears or conveyors that turn while it spins; 🔌 wires a part it switches on.', he: '🌬️ שימו אותה ברוח של מאוורר. 🔗 מחבר ברצועה גלגלי שיניים או מסועים שמסתובבים כשהיא מסתובבת; 🔌 מחבר חלק שהיא מדליקה.', es: '🌬️ Ponlo en el viento de un ventilador. 🔗 une engranajes o cintas que giran mientras gira; 🔌 conecta una pieza que activa.' },
   punchHint:   { en: '🥊 A ball on its red trigger (or a wired button) makes it punch whatever is in front. ⇄ turns it around.', he: '🥊 כדור על ההדק האדום (או כפתור מחובר) גורם לו לתת אגרוף למה שלפניו. ⇄ הופך את הכיוון.', es: '🥊 Una bola en su gatillo rojo (o un botón conectado) hace que golpee lo que tenga delante. ⇄ le da la vuelta.' },
   p_motor:     { en: 'Motor', he: 'מנוע', es: 'Motor' },
-  beltTo:      { en: 'Belt to gears or conveyors', he: 'רצועה לגלגלי שיניים או מסועים', es: 'Correa a engranajes o cintas' },
-  beltHint:    { en: '⚙️ Tap gears or conveyors to belt them to it (tap again to remove). Tap it again when done.', he: '⚙️ הקישו על גלגלי שיניים או מסועים כדי לחבר אותם ברצועה (הקשה נוספת מסירה). הקישו עליו שוב לסיום.', es: '⚙️ Toca engranajes o cintas para unirlos con una correa (otra vez para quitarla). Tócalo otra vez al terminar.' },
+  beltTo:      { en: 'Belt to gears, conveyors or a pulley', he: 'רצועה לגלגלי שיניים, מסועים או גלגלת', es: 'Correa a engranajes, cintas o polea' },
+  beltHint:    { en: '⚙️ Tap gears, conveyors or a pulley to belt them to it (tap again to remove). Tap it again when done.', he: '⚙️ הקישו על גלגלי שיניים, מסועים או גלגלת כדי לחבר אותם ברצועה (הקשה נוספת מסירה). הקישו עליו שוב לסיום.', es: '⚙️ Toca engranajes, cintas o una polea para unirlos con una correa (otra vez para quitarla). Tócalo otra vez al terminar.' },
   motorHint:   { en: '⚙️ Drives every conveyor belted to it. 💤 makes it wait for a ball to bump it; a wired button can start it.', he: '⚙️ מניע כל מסוע שמחובר אליו ברצועה. 💤 גורם לו לחכות שכדור ייתקל בו; כפתור מחובר יכול להפעיל אותו.', es: '⚙️ Mueve todas las cintas unidas a él. 💤 hace que espere a que una bola lo toque; un botón conectado puede arrancarlo.' },
   p_lamp:      { en: 'Light bulb', he: 'נורה', es: 'Bombilla' },
   p_lens:      { en: 'Magnifying glass', he: 'זכוכית מגדלת', es: 'Lupa' },
@@ -1838,6 +1849,8 @@ const TRAY_GROUPS = [
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
 const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
+const BELT_SOURCES = { motor: true, windmill: true, gear: true };
+const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
 // danger zones and timers are rules rather than goals, but like goals they always stay with the level
 const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
@@ -1891,7 +1904,7 @@ function decodeChallenge(code) {
   for (let k = 0; k < l.length; k += 4) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
-      if ((from.type === 'conveyor' || from.type === 'gear') && (to.type === 'motor' || to.type === 'windmill')) from.drive = to.id;
+      if (BELT_TARGETS[from.type] && BELT_SOURCES[to.type]) from.drive = to.id;
       else from.link = to.id;
     }
   }
@@ -2577,15 +2590,15 @@ const app = createApp({
         wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by });
       }
       for (const it of world.items) {
-        if ((it.type !== 'conveyor' && it.type !== 'gear') || !it.drive) continue;
+        if (!BELT_TARGETS[it.type] || !it.drive) continue;
         const m = world.items.find(o => o.id === it.drive);
         if (!m) continue;
-        const a = (it.rot || 0) * Math.PI / 180, wheel = it.type === 'gear' ? 0 : 57;
+        const a = (it.rot || 0) * Math.PI / 180, wheel = it.type === 'conveyor' ? 57 : 0;
         const cx = Math.cos(a) * wheel, cy = Math.sin(a) * wheel;
-        const px = m.type === 'windmill' ? m.x : m.x + 10, py = m.type === 'windmill' ? m.y : m.y - 10;
+        const px = m.type === 'motor' ? m.x + 10 : m.x, py = m.type === 'motor' ? m.y - 10 : m.y;
         const [wx, wy] = Math.hypot(it.x - cx - px, it.y - cy - py) < Math.hypot(it.x + cx - px, it.y + cy - py)
           ? [it.x - cx, it.y - cy] : [it.x + cx, it.y + cy];
-        wires.push({ type: 'beltline', key: 'b' + it.key, ax: px, ay: py, bx: wx, by: wy, run: !!((m.motor && m.motor.on) || (m.wind && m.wind.spin > 0.2)) });
+        wires.push({ type: 'beltline', key: 'b' + it.key, ax: px, ay: py, bx: wx, by: wy, run: !!((m.motor && m.motor.on) || (m.wind && m.wind.spin > 0.2) || (m.gear && m.gear.om)) });
       }
       return [...wires, ...world.items.filter(it => !isBall(it.type))];
     }
@@ -2633,7 +2646,7 @@ const app = createApp({
         e.stopPropagation();
         const m = placed.value.find(p => p.uid === belting.value);
         if (!m || it.part === m) { belting.value = null; return; }
-        if (it.part.type !== 'conveyor' && it.part.type !== 'gear') return;
+        if (!BELT_TARGETS[it.part.type]) return;
         if (it.part.drive === 'u' + m.uid) delete it.part.drive;
         else it.part.drive = 'u' + m.uid;
         rebuild();
@@ -2677,7 +2690,7 @@ const app = createApp({
       rotate(e.deltaY > 0 ? 1 : -1);
     }
     function boardDown() { if (!running.value) { selUid.value = null; connecting.value = null; belting.value = null; } }
-    function startBelt() { if (selPart.value && ['motor', 'windmill'].includes(selPart.value.type)) belting.value = selPart.value.uid; }
+    function startBelt() { if (selPart.value && BELT_SOURCES[selPart.value.type]) belting.value = selPart.value.uid; }
     function startConnect() { if (selPart.value && ['button', 'windmill'].includes(selPart.value.type)) connecting.value = selPart.value.uid; }
     function onMove(e) {
       if (!drag) return;
