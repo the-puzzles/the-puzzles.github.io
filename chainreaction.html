@@ -243,7 +243,7 @@ h1 {
     <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
       <b>🔗</b><small>{{ T('challenge') }}</small>
     </button>
-    <button class="lv-btn wow" :class="{active: levelIdx === -3}" @click="goLevel(-3)">
+    <button class="lv-btn wow" :class="{active: levelIdx === -3}" @click="goWow">
       <b>🤩</b><small>{{ T('wow') }}</small>
     </button>
     <button class="lv-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">
@@ -353,7 +353,7 @@ h1 {
   </div>
   <div class="goal-card">
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
-    <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }}</b>{{ T('wowGoal') }}</template>
+    <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }} · {{ L(level.name) }}</b> {{ T('wowGoal') }}</template>
     <template v-else-if="level.challenge">
       <b>🔗 {{ T('challenge') }}<template v-if="level.name"> {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
       <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
@@ -1422,8 +1422,10 @@ const LEVELS = [
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
-// A finished machine to watch: no parts to place, just press Start.
-const SHOWCASE = {
+// Finished machines to watch: no parts to place, just press Start. The WOW button picks one at random.
+const SHOWCASES = [
+  {
+    name: { en: 'Light, fire and rocket', he: 'אור, אש וטיל', es: 'Luz, fuego y cohete' },
   showcase: true, par: 0, inv: {},
   goals: [{ type: 'bell', ball: 'm2' }, { type: 'star', id: 's1' }, { type: 'pop', ball: 't1' }, { type: 'basket', id: 'k' }],
   items: [
@@ -1444,7 +1446,29 @@ const SHOWCASE = {
     { type: 'wall', ax: 25, ay: 95, bx: 25, by: 160, t: 4 },
     { type: 'magnet', x: 55, y: 488 }, { type: 'basket', id: 'k', x: 55, y: 500, w: 70, h: 45, kind: 'steel' },
   ],
-};
+  },
+  {
+    name: { en: 'Belts, portals and a balloon', he: 'רצועות, פורטלים ובלון', es: 'Correas, portales y un globo' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'star', id: 's1' }, { type: 'pop', ball: 'bl' }, { type: 'basket', id: 'kb' }],
+    items: [
+      // 1. a bowling ball rolls down and wakes a sleeping motor
+      { type: 'wall', ax: 395, ay: 55, bx: 270, by: 85 }, { type: 'bowling', id: 'bb', x: 375, y: 40 },
+      { type: 'motor', id: 'mo', x: 196, y: 200, sleep: true },
+      // 2. the motor drives a belt that carries a marble left
+      { type: 'conveyor', id: 'c1', x: 115, y: 290, flip: true, drive: 'mo' }, { type: 'marble', id: 'm', x: 150, y: 272 },
+      // 3. the marble drops into a portal and comes out on the right, above a spring
+      { type: 'portal', x: 24, y: 345 }, { type: 'portal', x: 265, y: 300 },
+      { type: 'star', id: 's1', x: 273, y: 370 },
+      { type: 'wall', ax: 95, ay: 235, bx: 262, by: 270 }, { type: 'basket', id: 'kb', x: 372, y: 500, w: 56, h: 45, kind: 'bowling' },
+      // 4. the bounce hits a button that switches on a fan under a trapped balloon
+      { type: 'button', id: 'b', x: 295, y: 497, link: 'f' },
+      { type: 'fan', id: 'f', x: 40, y: 440, off: true },
+      { type: 'balloon', id: 'bl', x: 100, y: 440 }, { type: 'wall', ax: 20, ay: 400, bx: 150, by: 400 },
+      ...[300, 325, 350, 375].map(x => ({ type: 'pin', x, y: Math.round(55 + (395 - x) / 125 * 30) + 26, rot: 270 })),
+    ],
+  },
+];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
 
@@ -2122,6 +2146,17 @@ const app = createApp({
     const lastStars = ref(0);
     const selUid   = ref(null);
     const svgEl    = ref(null);
+    const wowIdx   = ref(0);
+    function goWow() {
+      // a different machine each time, so pressing WOW again shows something new
+      if (SHOWCASES.length > 1) {
+        let k = wowIdx.value;
+        while (k === wowIdx.value) k = Math.floor(Math.random() * SHOWCASES.length);
+        wowIdx.value = k;
+      }
+      layouts[-3] = [];
+      goLevel(-3);
+    }
     const worldView = ref(0);
     const worldOf = i => Math.floor(i / WORLD_SIZE);
     function worlds() {
@@ -2179,7 +2214,7 @@ const app = createApp({
     const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
     const L = obj => obj[lang.value] || obj.en;
     const level = computed(() => levelIdx.value === -1 ? { ...SANDBOX, goals: workshopGoals(placed.value) }
-      : levelIdx.value === -3 ? SHOWCASE
+      : levelIdx.value === -3 ? SHOWCASES[wowIdx.value]
       : levelIdx.value === -2 && challenge.value ? challenge.value : LEVELS[levelIdx.value]);
     const selPart = computed(() => placed.value.find(p => p.uid === selUid.value) || null);
 
@@ -2650,7 +2685,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
