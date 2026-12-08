@@ -71,6 +71,15 @@ h1 {
 .item.movable { cursor: grab; }
 .item.out { opacity: .35; }
 .item.locked { opacity: .4; }
+.pick-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+.pick-chip {
+  display: flex; flex-direction: column; align-items: center; width: 66px; padding: 3px 2px 4px;
+  background: #161b22; border: 2px solid #30363d; border-radius: 9px; color: #8b949e; cursor: pointer; font-family: inherit;
+}
+.pick-chip svg { width: 52px; height: 30px; pointer-events: none; }
+.pick-chip span { font-size: .6rem; line-height: 1.1; }
+.pick-chip.on { border-color: #fb7185; background: #3b0d1a; color: #fecdd3; }
+.pick-chip.lock { opacity: .45; }
 .pick-note { width: 100%; color: #fde047; font-size: .74rem; }
 .rot-handle { cursor: grab; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
@@ -292,6 +301,12 @@ h1 {
   <div v-if="picking" class="pick-bar">
     <span>{{ T('pickHint').replace('{n}', picked.length) }}</span>
     <span v-if="pickNote" class="pick-note">🔒 {{ T('pickLocked') }}</span>
+    <div class="pick-list">
+      <button v-for="p in placed" :key="p.uid" class="pick-chip" :class="{on: picked.includes(p.uid), lock: !pickable(p)}"
+              @click="togglePick(p)">
+        <part-icon :type="p.type"></part-icon><span>{{ pickable(p) ? '' : '🔒 ' }}{{ T('p_' + p.type) }}</span>
+      </button>
+    </div>
     <button class="btn" :disabled="!picked.length" @click="makeLink">{{ T('makeLink') }}</button>
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
@@ -1518,7 +1533,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      isLocked, pickNote, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
