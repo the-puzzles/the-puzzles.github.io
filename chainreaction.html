@@ -1251,23 +1251,27 @@ const EXTRA_TYPES = PART_TYPES.filter(t => !GOAL_TYPES[t]);
 // A challenge travels inside the link: one 7-character base-36 chunk per fixed part
 // (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
 const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
+// Part numbers inside shared links. Only ever append to this list: links already sent depend on
+// these positions.
+const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
+  'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
+  'marble', 'bowling', 'rubber', 'steel', 'balloon'];
 function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
   const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
-  const f = fixed.map(p => PART_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
+  const f = fixed.map(p => CODE_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
     b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0)).join('');
-  return 'v3.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
+  return 'v1.' + f + '.' + inv.map(t => CODE_TYPES.indexOf(t).toString(36)).join('') + '.' + l + '.' + par.toString(36);
 }
 function decodeChallenge(code) {
   const parts = (code || '').split('.');
-  // v1: no wires; v2 adds wires; v3 adds the creator's part count (spare parts may follow it)
-  const [v, f, i] = parts, head = { v1: 3, v2: 4, v3: 5 }[v];
-  if (!head) return null;
-  const l = head > 3 ? parts[3] || '' : '', par = head > 4 ? parseInt(parts[4], 36) : i && i.length, rest = parts.slice(head);
+  // v1.<fixed parts>.<friend's parts>.<wires>.<creator's part count>[.<name>]
+  const [v, f, i, l = '', p] = parts, par = parseInt(p, 36), rest = parts.slice(5);
+  if (v !== 'v1') return null;
   if (!f || f.length % 7 || !i || l.length % 4 || !(par > 0)) return null;
   const items = [];
   for (let k = 0; k < f.length; k += 7) {
-    const type = PART_TYPES[parseInt(f[k], 36)];
+    const type = CODE_TYPES[parseInt(f[k], 36)];
     const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     const r = parseInt(f[k + 5], 36);
@@ -1279,7 +1283,7 @@ function decodeChallenge(code) {
   }
   const inv = {};
   for (const ch of i) {
-    const t = PART_TYPES[parseInt(ch, 36)];
+    const t = CODE_TYPES[parseInt(ch, 36)];
     if (!t) return null;
     inv[t] = (inv[t] || 0) + 1;
   }
@@ -1287,7 +1291,7 @@ function decodeChallenge(code) {
   try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
   const goals = items.map(p => GOAL_TYPES[p.type] && goalOf(p.type, p.id)).filter(Boolean);
   if (!goals.length) return null;
-  return { challenge: true, code: parts.slice(0, head).join('.'), name, items, inv, goals, par };
+  return { challenge: true, code: parts.slice(0, 5).join('.'), name, items, inv, goals, par };
 }
 const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 let qrLoading = null;
