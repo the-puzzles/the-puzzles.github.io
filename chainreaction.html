@@ -105,6 +105,8 @@ h1 {
   color: #c9d1d9; font-size: 1.05rem; cursor: pointer; font-family: inherit;
 }
 .icon-btn:hover { border-color: #fde047; }
+.icon-btn.on { border-color: #facc15; background: #2a1f05; }
+.connect-hint { max-width: 340px; font-size: .76rem; color: #fde047; text-align: center; margin-bottom: 6px; }
 
 .tray-tabs { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
 .tab {
@@ -291,12 +293,14 @@ h1 {
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
 
+  <p v-if="connecting" class="connect-hint">🔌 {{ T('connectHint') }}</p>
   <div class="sel-bar" v-show="!picking">
     <template v-if="selPart && !running">
       <b>{{ T('p_' + selPart.type) }}</b>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL')" @click="rotate(-1)">↺</button>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotR')" @click="rotate(1)">↻</button>
       <button v-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip')" @click="flip">⇄</button>
+      <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
     </template>
   </div>
@@ -358,6 +362,7 @@ const PART = {
   curve:     { step: 90 },
   brick:     { step: 45 },
   magnet:    {},
+  trapdoor:  { len: 90, step: 15 },
   basket:    {},
   bell:      {},
   star:      {},
@@ -375,11 +380,13 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], popped: {}, pops: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], popped: {}, pops: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
                ...placed.map(p => ({ ...p, id: 'u' + p.uid, key: 'p' + p.uid, part: p }))];
+  // anything a button is wired to waits switched off until that button is pressed
+  const linked = new Set(all.map(i => i.link).filter(Boolean));
   for (const it of all) {
     const { x, y } = it, rot = it.rot || 0, a = rot * Math.PI / 180;
     w.items.push(it);
@@ -394,12 +401,13 @@ function buildWorld(level, placed) {
         it.seg = seg(...ends(x, y, PART.spring.len, rot), 6, { spring: KICK, snx: Math.sin(a), sny: -Math.cos(a), hitT: -9 });
         break;
       case 'conveyor':
-        seg(...ends(x, y, PART.conveyor.len, rot), 8, { belt: it.flip ? -BELT : BELT });
+        it.seg = seg(...ends(x, y, PART.conveyor.len, rot), 8, { belt: linked.has(it.id) ? 0 : it.flip ? -BELT : BELT, beltOn: it.flip ? -BELT : BELT, id: it.id });
+        w.belts.push(it.seg);
         break;
       case 'fan': {
         const dx = Math.cos(a), dy = Math.sin(a), cx = x - dx * 9, cy = y - dy * 9;
         seg(cx - dy * 16, cy + dx * 16, cx + dy * 16, cy - dx * 16, 8);
-        it.fan = { x, y, dx, dy, on: !it.off, id: it.id };
+        it.fan = { x, y, dx, dy, on: !it.off && !linked.has(it.id), id: it.id };
         w.fans.push(it.fan);
         break;
       }
@@ -435,8 +443,12 @@ function buildWorld(level, placed) {
       }
       case 'magnet':
         seg(x - 8, y, x + 8, y, 11);
-        it.magnet = { x, y };
+        it.magnet = { x, y, id: it.id, on: !linked.has(it.id) };
         w.magnets.push(it.magnet);
+        break;
+      case 'trapdoor':
+        it.gate = seg(...ends(x, y, PART.trapdoor.len, rot), 5, { open: false, openT: -9 });
+        w.gates[it.id] = it.gate;
         break;
       case 'basket': {
         const hw = (it.w || 70) / 2, h = it.h || 50;
@@ -479,6 +491,8 @@ function trigger(w, id) {
   const g = w.gates[id];
   if (g && !g.open) { g.open = true; g.openT = w.t; }
   for (const f of w.fans) if (f.id === id) f.on = true;
+  for (const s of w.belts) if (s.id === id) s.belt = s.beltOn;
+  for (const m of w.magnets) if (m.id === id) m.on = true;
 }
 
 function collide(w, b, s, rot) {
@@ -564,6 +578,7 @@ function step(w) {
       }
     }
     if (METAL[b.kind]) for (const g of w.magnets) {
+      if (!g.on) continue;
       const rx = g.x - b.x, ry = g.y - b.y, d = Math.hypot(rx, ry);
       if (d < MAG_R && d > 1) { const acc = MAG_F * (1 - d / MAG_R); ax += rx / d * acc; ay += ry / d * acc; }
       if (d < 70) { b.vx *= 1 - 5 * DT; b.vy *= 1 - 5 * DT; }
@@ -786,6 +801,11 @@ const STRINGS = {
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
+  p_trapdoor:  { en: 'Trapdoor', he: 'דלת סתרים', es: 'Trampilla' },
+  connect:     { en: 'Connect to…', he: 'חבר אל…', es: 'Conectar a…' },
+  connectHint: { en: 'Tap a fan, conveyor, magnet or trapdoor. It stays off until a ball presses this button. Tap the button again to unplug it.',
+                 he: 'הקישו על מאוורר, מסוע, מגנט או דלת סתרים. הוא יישאר כבוי עד שכדור ילחץ על הכפתור. הקישו שוב על הכפתור כדי לנתק.',
+                 es: 'Toca un ventilador, cinta, imán o trampilla. Se quedará apagado hasta que una bola pulse este botón. Toca el botón otra vez para desconectarlo.' },
   p_star:      { en: 'Star', he: 'כוכב', es: 'Estrella' },
   p_button:    { en: 'Button', he: 'כפתור', es: 'Botón' },
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
@@ -829,29 +849,37 @@ const SAVE_KEY = 'chainreaction-save';
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
-  { id: 'g_power', types: ['conveyor', 'fan', 'magnet'] },
+  { id: 'g_power', types: ['conveyor', 'fan', 'magnet', 'trapdoor'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'button'] },
 ];
+const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true };
 const GOAL_TYPES = { basket: true, bell: true, star: true, button: true };
 
 // A challenge travels inside the link: one 7-character base-36 chunk per fixed part
 // (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
 const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 function encodeChallenge(fixed, inv) {
+  const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
+  const l = fixed.map((p, k) => p.link && idx.has(p.link) ? b36(k, 2) + b36(idx.get(p.link), 2) : '').join('');
   const f = fixed.map(p => PART_TYPES.indexOf(p.type).toString(36) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
     b36(((p.rot || 0) / 15) % 24, 1) + (p.flip ? 1 : 0)).join('');
-  return 'v1.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('');
+  return 'v2.' + f + '.' + inv.map(t => PART_TYPES.indexOf(t).toString(36)).join('') + '.' + l;
 }
 function decodeChallenge(code) {
-  const [v, f, i, ...rest] = (code || '').split('.');
-  if (v !== 'v1' || !f || f.length % 7 || !i) return null;
+  const parts = (code || '').split('.');
+  const [v, f, i] = parts, l = v === 'v2' ? parts[3] || '' : '', rest = parts.slice(v === 'v2' ? 4 : 3);
+  if ((v !== 'v1' && v !== 'v2') || !f || f.length % 7 || !i || l.length % 4) return null;
   const items = [];
   for (let k = 0; k < f.length; k += 7) {
     const type = PART_TYPES[parseInt(f[k], 36)];
     const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     items.push({ type, id: 'c' + k / 7, x, y, rot: parseInt(f[k + 5], 36) * 15, flip: f[k + 6] === '1' });
+  }
+  for (let k = 0; k < l.length; k += 4) {
+    const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
+    if (from && to) from.link = to.id;
   }
   const inv = {};
   for (const ch of i) {
@@ -863,7 +891,7 @@ function decodeChallenge(code) {
   try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
   const goals = items.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: p.id }));
   if (!goals.length) return null;
-  return { challenge: true, code: [v, f, i].join('.'), name, items, inv, goals, par: i.length };
+  return { challenge: true, code: parts.slice(0, v === 'v2' ? 4 : 3).join('.'), name, items, inv, goals, par: i.length };
 }
 const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 let qrLoading = null;
@@ -877,12 +905,12 @@ function loadQr() {
 }
 const workshopGoals = parts => parts.filter(p => GOAL_TYPES[p.type]).map(p => ({ type: p.type, id: 'u' + p.uid }));
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -898,7 +926,8 @@ const PartShape = {
     flash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
     arc() { return 'M30 -30A60 60 0 0 1 -30 30'; },
     squash() { const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
-    beltOff() { return ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
+    beltOff() { return this.it.seg && !this.it.seg.belt ? 0 : ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
+    magOn() { return !this.it.magnet || this.it.magnet.on; },
     fanOn() { return this.it.fan ? this.it.fan.on : !this.it.off; },
     fanSpin() { return this.fanOn ? this.time * 28 : 0.6; },
     seeDeg() { return (this.it.rotor ? this.it.rotor.th : (this.it.flip ? SEE_A : -SEE_A)) * 180 / Math.PI; },
@@ -920,7 +949,7 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#334155" :stroke-width="(it.t || 5) * 2" stroke-linecap="round"/>
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
-    <line v-else-if="ty === 'wire'" :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="1.2" stroke-dasharray="2 5" opacity=".45"/>
+    <line v-else-if="ty === 'wire'" :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="1.6" stroke-dasharray="2 5" opacity=".75"/>
     <g v-else-if="ty === 'plank' || ty === 'longplank'" :transform="rot">
       <rect :x="-len / 2" y="-5" :width="len" height="10" rx="4" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
       <line :x1="-len / 2 + 12" y1="-1" :x2="len / 2 - 16" y2="-1" stroke="#f3d29b" stroke-width="1" opacity=".5"/>
@@ -982,11 +1011,17 @@ const PartShape = {
       <path d="M-22 -7H22M-22 8H22M0 -22V-7M-11 -7V8M11 -7V8M0 8V22" stroke="#78350f" stroke-width="1.5"/>
       <rect class="hit" x="-24" y="-24" width="48" height="48"/>
     </g>
-    <g v-else-if="ty === 'magnet'">
-      <circle v-if="time > 0" :r="18 + (time * 60) % 150" fill="none" stroke="#f87171" stroke-width="1" :opacity=".35 * (1 - ((time * 60) % 150) / 150)"/>
+    <g v-else-if="ty === 'magnet'" :opacity="magOn ? 1 : .55">
+      <circle v-if="time > 0 && magOn" :r="18 + (time * 60) % 150" fill="none" stroke="#f87171" stroke-width="1" :opacity=".35 * (1 - ((time * 60) % 150) / 150)"/>
       <path d="M-15 10V-2A15 15 0 0 1 15 -2V10H7V-2A7 7 0 0 0 -7 -2V10Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>
       <rect x="-15" y="4" width="8" height="7" fill="#e2e8f0"/><rect x="7" y="4" width="8" height="7" fill="#e2e8f0"/>
       <circle class="hit" r="22"/>
+    </g>
+    <g v-else-if="ty === 'trapdoor'" :transform="rot" :opacity="gateOp">
+      <rect x="-45" y="-5" width="90" height="10" rx="2" fill="#facc15" stroke="#713f12" stroke-width="1.2"/>
+      <path d="M-38 -5l8 10M-24 -5l8 10M-10 -5l8 10M4 -5l8 10M18 -5l8 10M32 -5l8 10" stroke="#1e293b" stroke-width="3"/>
+      <circle cx="-45" r="3" fill="#475569"/>
+      <rect class="hit" x="-46" y="-15" width="92" height="30"/>
     </g>
     <g v-else-if="ty === 'basket'">
       <rect :x="-hw" :y="-h" :width="hw * 2" :height="h" fill="#a3e635" :opacity="ok ? .3 : .07"/>
@@ -1101,6 +1136,7 @@ const app = createApp({
     const svgEl    = ref(null);
     const challenge = shallowRef(null);
     const picking  = ref(false);
+    const connecting = ref(null);
     const picked   = ref([]);
     const shareOpen = ref(false);
     const shareName = ref('');
@@ -1201,6 +1237,17 @@ const app = createApp({
     function partDown(it, e) {
       if (running.value || !it.part) return;
       if (picking.value) { e.stopPropagation(); togglePick(it.part); return; }
+      if (connecting.value) {
+        e.stopPropagation();
+        const btn = placed.value.find(p => p.uid === connecting.value);
+        if (btn && it.part === btn) delete btn.link;
+        else if (btn && WIRABLE[it.part.type]) btn.link = 'u' + it.part.uid;
+        else return;
+        connecting.value = null;
+        rebuild();
+        persist();
+        return;
+      }
       e.stopPropagation(); e.preventDefault();
       const p = toWorld(e);
       drag = { part: it.part, sx: e.clientX, sy: e.clientY, moved: false, ox: it.part.x - p.x, oy: it.part.y - p.y, out: false,
@@ -1226,7 +1273,8 @@ const app = createApp({
       e.preventDefault();
       rotate(e.deltaY > 0 ? 1 : -1);
     }
-    function boardDown() { if (!running.value) selUid.value = null; }
+    function boardDown() { if (!running.value) { selUid.value = null; connecting.value = null; } }
+    function startConnect() { if (selPart.value && selPart.value.type === 'button') connecting.value = selPart.value.uid; }
     function onMove(e) {
       if (!drag) return;
       if (drag.rotating) {
@@ -1276,6 +1324,7 @@ const app = createApp({
     }
     function removePart(part) {
       placed.value = placed.value.filter(p => p !== part);
+      for (const p of placed.value) if (p.link === 'u' + part.uid) delete p.link;
       if (selUid.value === part.uid) selUid.value = null;
     }
 
@@ -1354,7 +1403,8 @@ const app = createApp({
       selUid.value = null;
     }
     function togglePick(part) {
-      if (GOAL_TYPES[part.type]) return;
+      // wired parts stay fixed so the link survives in the shared level
+      if (GOAL_TYPES[part.type] || part.link || placed.value.some(p => p.link === 'u' + part.uid)) return;
       picked.value = picked.value.includes(part.uid) ? picked.value.filter(u => u !== part.uid) : [...picked.value, part.uid];
     }
     function makeLink() {
@@ -1402,6 +1452,7 @@ const app = createApp({
 
     function goLevel(i) {
       picking.value = false;
+      connecting.value = null;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       running.value = false;
@@ -1450,7 +1501,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
