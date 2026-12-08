@@ -819,8 +819,8 @@ function burn(w, live) {
     }
   }
   for (const k of w.rockets) if (!k.v && !k.done && near(k.x - k.dx * 16, k.y - k.dy * 16, 16)) launch(w, k);
-  for (const c of w.cannons) if (c.litT < 0 && near(c.fx, c.fy, 16)) { c.litT = w.t; w.events.push({ t: 'ignite' }); }
-  for (const d of w.dynamites) if (d.litT < 0 && !d.boomed && near(d.fx, d.fy, 16)) { d.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const c of w.cannons) if (c.litT < 0 && near(c.fx, c.fy, FIRE_R)) { c.litT = w.t; w.events.push({ t: 'ignite' }); }
+  for (const d of w.dynamites) if (d.litT < 0 && !d.boomed && near(d.fx, d.fy, FIRE_R)) { d.litT = w.t; w.events.push({ t: 'ignite' }); }
 }
 function isBeltSource(w, id) {
   return w.motors.some(m => m.id === id) || w.windmills.some(v => v.id === id) || w.gears.some(g => g.id === id);
