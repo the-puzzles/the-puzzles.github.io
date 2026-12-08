@@ -193,6 +193,7 @@ h1 {
   <div class="top-bar">
     <a class="back-link" href="index.html">{{ T('back') }}</a>
     <div class="lang-toggle">
+      <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
       <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
       <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
       <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
@@ -422,7 +423,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], popped: {}, pops: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -531,7 +532,7 @@ function buildWorld(level, placed) {
 
 function trigger(w, id) {
   const g = w.gates[id];
-  if (g && !g.open) { g.open = true; g.openT = w.t; }
+  if (g && !g.open) { g.open = true; g.openT = w.t; w.events.push({ t: 'gate' }); }
   for (const f of w.fans) if (f.id === id) f.on = true;
   for (const s of w.belts) if (s.id === id) s.belt = s.beltOn;
   for (const m of w.magnets) if (m.id === id) m.on = true;
@@ -545,10 +546,13 @@ function collide(w, b, s, rot) {
   const dx = b.x - px, dy = b.y - py, R = b.r + s.t, d2 = dx * dx + dy * dy;
   if (d2 >= R * R) return;
   if (s.pin && b.kind === 'balloon') {
-    b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t });
+    b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); w.events.push({ t: 'pop' });
     return;
   }
-  if (s.bell) { s.bell.rung = true; s.bell.ringT = w.t; if (b.id) s.bell.by[b.id] = true; }
+  if (s.bell) {
+    if (w.t - s.bell.ringT > 0.3) w.events.push({ t: 'bell' });
+    s.bell.rung = true; s.bell.ringT = w.t; if (b.id) s.bell.by[b.id] = true;
+  }
   const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, pen = R - d;
   b.x += nx * pen; b.y += ny * pen;
   let cvx = 0, cvy = 0, rx = 0, ry = 0;
@@ -557,6 +561,7 @@ function collide(w, b, s, rot) {
   const rvx = b.vx - cvx, rvy = b.vy - cvy, vn = rvx * nx + rvy * ny;
   if (vn < 0) {
     const e = vn < -70 ? b.e * s.e : 0;
+    if (vn < -110 && w.t - (b.hitT || -9) > 0.06) { b.hitT = w.t; w.events.push({ t: 'hit', v: -vn, k: b.kind }); }
     if (rot) {
       const rn = rx * ny - ry * nx, j = -(1 + e) * vn / (1 / b.m + rn * rn / rot.I);
       b.vx += j * nx / b.m; b.vy += j * ny / b.m; rot.om -= j * rn / rot.I;
@@ -572,15 +577,15 @@ function collide(w, b, s, rot) {
   }
   if (s.bump) {
     const v = b.vx * nx + b.vy * ny;
-    if (v < s.bump) { b.vx += (s.bump - v) * nx; b.vy += (s.bump - v) * ny; s.hitT = w.t; }
+    if (v < s.bump) { b.vx += (s.bump - v) * nx; b.vy += (s.bump - v) * ny; if (w.t - s.hitT > 0.1) w.events.push({ t: 'bump' }); s.hitT = w.t; }
   }
   if (s.spring && nx * s.snx + ny * s.sny > 0.5) {
     const v = b.vx * nx + b.vy * ny;
-    if (v < s.spring) { b.vx += (s.spring - v) * nx; b.vy += (s.spring - v) * ny; s.hitT = w.t; }
+    if (v < s.spring) { b.vx += (s.spring - v) * nx; b.vy += (s.spring - v) * ny; if (w.t - s.hitT > 0.1) w.events.push({ t: 'spring' }); s.hitT = w.t; }
   }
 }
 
-function collideBalls(a, b) {
+function collideBalls(w, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, R = a.r + b.r, d2 = dx * dx + dy * dy;
   if (d2 >= R * R || d2 === 0) return;
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = R - d;
@@ -590,6 +595,7 @@ function collideBalls(a, b) {
   const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
   if (vn < 0) {
     const e = vn < -70 ? Math.min(a.e, b.e) : 0, j = -(1 + e) * vn / sum;
+    if (vn < -110) w.events.push({ t: 'hit', v: -vn, k: a.m > b.m ? a.kind : b.kind });
     a.vx -= j * nx * ia; a.vy -= j * ny * ia;
     b.vx += j * nx * ib; b.vy += j * ny * ib;
   }
@@ -637,23 +643,24 @@ function step(w) {
   }
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
-      if (live[i].alive && live[j].alive) collideBalls(live[i], live[j]);
+      if (live[i].alive && live[j].alive) collideBalls(w, live[i], live[j]);
   for (const btn of w.buttons) {
     if (btn.pressed) continue;
     if (live.some(b => b.alive && Math.hypot(b.x - btn.x, b.y - btn.y) < b.r + 9)) {
       btn.pressed = true;
+      w.events.push({ t: 'click' });
       if (btn.link) trigger(w, btn.link);
     }
   }
   for (const st of w.stars) {
     if (st.got) continue;
-    if (live.some(b => b.alive && Math.hypot(b.x - st.x, b.y - st.y) < b.r + 12)) { st.got = true; st.gotT = w.t; }
+    if (live.some(b => b.alive && Math.hypot(b.x - st.x, b.y - st.y) < b.r + 12)) { st.got = true; st.gotT = w.t; w.events.push({ t: 'star' }); }
   }
   for (const k of w.baskets) {
     const inside = live.some(b => b.alive && (!k.kind || b.kind === k.kind) &&
       b.x > k.x1 && b.x < k.x2 && b.y > k.y1 && b.y < k.y2);
     k.inT = inside ? k.inT + DT : 0;
-    if (k.inT > 0.35) k.ok = true;
+    if (k.inT > 0.35 && !k.ok) { k.ok = true; w.events.push({ t: 'goal' }); }
   }
   let moving = false;
   for (const b of live) {
@@ -836,6 +843,7 @@ const STRINGS = {
   help:      { en: 'Drag parts from the tray onto the board. To rotate a part, select it and drag its yellow handle, tap it again, or use the mouse wheel. Drag a part off the board to put it back. Grey parts are fixed.',
                he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
                es: 'Arrastra piezas de la bandeja al tablero. Para girar una pieza, selecciónala y arrastra su asa amarilla, tócala otra vez o usa la rueda del ratón. Arrastra una pieza fuera del tablero para devolverla. Las piezas grises son fijas.' },
+  sound:       { en: 'Sound', he: 'צליל', es: 'Sonido' },
   resetProgress: { en: 'Reset progress', he: 'איפוס התקדמות', es: 'Reiniciar progreso' },
   confirmReset:  { en: 'Erase all stars and saved machines?', he: 'למחוק את כל הכוכבים והמכונות השמורות?', es: '¿Borrar todas las estrellas y máquinas guardadas?' },
   g_ramps:     { en: '📐 Ramps', he: '📐 רמפות', es: '📐 Rampas' },
@@ -1130,6 +1138,71 @@ const PartShape = {
   setup() { return { COIL, BALL, ballFill: k => `url(#cr-${k === 'steel' ? 'steel-ball' : k})` }; },
 };
 
+// Every sound is synthesised on the fly, so there are no files to download and it works offline.
+const Sound = (() => {
+  let ctx = null, on = true, noiseBuf = null;
+  function ac() {
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      ctx = new C();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone({ f = 440, f2 = 0, type = 'sine', dur = 0.15, vol = 0.2, delay = 0 }) {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise({ dur = 0.15, vol = 0.3, f = 1000, q = 0.8 }) {
+    const c = ac(); if (!c) return;
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = c.currentTime, src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(c.destination);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+  const HIT = {
+    marble:  v => tone({ f: 2100, type: 'sine', dur: 0.07, vol: v * 0.12 }),
+    steel:   v => tone({ f: 3200, type: 'triangle', dur: 0.12, vol: v * 0.1 }),
+    bowling: v => { tone({ f: 95, f2: 60, type: 'sine', dur: 0.18, vol: v * 0.35 }); noise({ dur: 0.08, vol: v * 0.15, f: 250 }); },
+    rubber:  v => tone({ f: 330, f2: 190, type: 'sine', dur: 0.14, vol: v * 0.2 }),
+    balloon: v => tone({ f: 180, f2: 140, type: 'sine', dur: 0.1, vol: v * 0.1 }),
+  };
+  const FX = {
+    hit: e => (HIT[e.k] || HIT.marble)(Math.min(1, e.v / 700)),
+    spring: () => tone({ f: 160, f2: 640, type: 'triangle', dur: 0.28, vol: 0.16 }),
+    bump: () => { tone({ f: 1046, type: 'square', dur: 0.06, vol: 0.06 }); tone({ f: 1568, type: 'square', dur: 0.08, vol: 0.05, delay: 0.05 }); },
+    bell: () => [1, 2.76, 5.4].forEach((m, i) => tone({ f: 784 * m, dur: 1.6 / (i + 1), vol: 0.13 / (i + 1) })),
+    pop: () => { noise({ dur: 0.18, vol: 0.6, f: 1100, q: 0.5 }); tone({ f: 120, f2: 60, dur: 0.12, vol: 0.2 }); },
+    click: () => tone({ f: 1500, type: 'square', dur: 0.035, vol: 0.07 }),
+    star: () => [1319, 1760, 2637].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.2, vol: 0.1, delay: i * 0.07 })),
+    gate: () => { noise({ dur: 0.3, vol: 0.18, f: 400 }); tone({ f: 220, f2: 110, type: 'sawtooth', dur: 0.2, vol: 0.04 }); },
+    goal: () => tone({ f: 660, f2: 990, type: 'triangle', dur: 0.22, vol: 0.14 }),
+    place: () => tone({ f: 520, f2: 700, type: 'sine', dur: 0.06, vol: 0.07 }),
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: 'triangle', dur: i === 3 ? 0.5 : 0.16, vol: 0.14, delay: i * 0.11 })),
+    fail: () => { tone({ f: 392, f2: 370, type: 'triangle', dur: 0.2, vol: 0.1 }); tone({ f: 330, f2: 260, type: 'triangle', dur: 0.4, vol: 0.1, delay: 0.2 }); },
+  };
+  return {
+    play(name, e) { if (on && FX[name]) try { FX[name](e || {}); } catch (err) {} },
+    set(v) { on = v; },
+    unlock() { if (on) ac(); },
+  };
+})();
+
 const FW_COLORS = ['#a3e635', '#fb7185', '#fde047', '#38bdf8', '#f97316'];
 function launchFireworks() {
   const canvas = document.createElement('canvas');
@@ -1185,6 +1258,12 @@ const app = createApp({
     const lastStars = ref(0);
     const selUid   = ref(null);
     const svgEl    = ref(null);
+    const soundOn  = ref(true);
+    function toggleSound() {
+      soundOn.value = !soundOn.value;
+      Sound.set(soundOn.value);
+      persist();
+    }
     const challenge = shallowRef(null);
     const picking  = ref(false);
     const connecting = ref(null);
@@ -1222,7 +1301,7 @@ const app = createApp({
     function persist() {
       layouts[levelIdx.value] = placed.value;
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts,
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts, sound: soundOn.value,
           challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
           name: shareName.value }));
       } catch (e) {}
@@ -1235,6 +1314,8 @@ const app = createApp({
         layouts = s.layouts || {};
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
         shareName.value = s.name || '';
+        soundOn.value = s.sound !== false;
+        Sound.set(soundOn.value);
         if (s.challenge) challenge.value = decodeChallenge(s.challenge);
         if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
         placed.value = layouts[levelIdx.value] || [];
@@ -1377,6 +1458,7 @@ const app = createApp({
       } else if (d.out && d.part) {
         removePart(d.part);
       }
+      if (d.part && !d.out) Sound.play('place');
       rebuild();
       persist();
     }
@@ -1408,6 +1490,7 @@ const app = createApp({
     }
 
     function start() {
+      Sound.unlock();
       selUid.value = null;
       result.value = null;
       world = buildWorld(level.value, placed.value);
@@ -1424,9 +1507,14 @@ const app = createApp({
         acc -= DT;
         if (!result.value && solved(world, level.value)) win();
       }
+      // a crowded frame could fire dozens of clicks at once, so only the first few are played
+      world.events.splice(0).slice(0, 5).forEach(e => Sound.play(e.t, e));
       frame.value++;
       if (world.over) {
-        if (!result.value) result.value = level.value.sandbox ? 'done' : 'fail';
+        if (!result.value) {
+          result.value = level.value.sandbox ? 'done' : 'fail';
+          if (result.value === 'fail') Sound.play('fail');
+        }
         raf = 0;
         return;
       }
@@ -1441,12 +1529,13 @@ const app = createApp({
     }
     function win() {
       result.value = 'win';
-      if (level.value.sandbox) { verifiedSig = layoutSig(); launchFireworks(); return; }
+      if (level.value.sandbox) { verifiedSig = layoutSig(); Sound.play('win'); launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
       lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
       const i = levelIdx.value;
       if (i >= 0) stars.value = { ...stars.value, [i]: Math.max(stars.value[i] || 0, lastStars.value) };
       persist();
+      Sound.play('win');
       launchFireworks();
     }
 
@@ -1572,7 +1661,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
