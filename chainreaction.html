@@ -1010,6 +1010,35 @@ const LEVELS = [
       {type: 'basket', id: 'k', x: 360, y: 500, w: 70, h: 45},
     ],
   },
+  {
+    name: { en: 'Snip!', he: 'גזור!', es: '¡Tijeretazo!' },
+    goal: { en: 'Cut the rope at just the right moment to fling the marble into the basket.', he: 'גזרו את החבל ברגע המדויק כדי לזרוק את הגולה לסל.', es: 'Corta la cuerda en el momento justo para lanzar la canica a la cesta.' },
+    par: 1, inv: { scissors: 1 },
+    goals: [{ type: 'basket', id: 'k' }],
+    hint: [{ type: 'scissors', x: 220, y: 100, rot: 0 }],
+    items: [
+      { type: 'timer', x: 370, y: 36, secs: 5 },
+      { type: 'rope', x: 170, y: 70, rot: 180 },
+      { type: 'marble', id: 'm', x: 60, y: 70 },
+      { type: 'wall', ax: 295, ay: 263, bx: 395, by: 263 },
+      { type: 'basket', id: 'k', x: 340, y: 260, w: 70, h: 45 },
+    ],
+  },
+  {
+    name: { en: 'Teleport', he: 'שיגור', es: 'Teletransporte' },
+    goal: { en: 'The basket is sealed in a box. Use the portal inside it.', he: 'הסל סגור בתוך קופסה. השתמשו בפורטל שבתוכה.', es: 'La cesta está encerrada en una caja. Usa el portal que hay dentro.' },
+    par: 1, inv: { portal: 1, plank: 1 },
+    goals: [{ type: 'basket', id: 'k' }],
+    hint: [{ type: 'portal', x: 200, y: 160 }],
+    items: [
+      { type: 'portal', x: 330, y: 380 },
+      { type: 'wall', ax: 270, ay: 330, bx: 395, by: 330 },
+      { type: 'wall', ax: 270, ay: 330, bx: 270, by: 500 },
+      { type: 'basket', id: 'k', x: 330, y: 500, w: 70, h: 45 },
+      { type: 'wall', ax: 20, ay: 70, bx: 140, by: 100 },
+      { type: 'marble', id: 'm', x: 35, y: 58 },
+    ],
+  },
 ];
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
