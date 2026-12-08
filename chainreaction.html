@@ -45,6 +45,7 @@ h1 {
 .lv-btn small { font-size: .55rem; color: #a3e635; letter-spacing: -.05em; min-height: .7rem; }
 .lv-btn.active { border-color: #a3e635; color: #e6edf3; background: #1a2410; }
 .lv-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
+.lv-btn.wow small { color: #fde047; letter-spacing: 0; }
 .lv-btn.sandbox small { color: #fb7185; letter-spacing: 0; }
 
 .goal-card {
@@ -242,6 +243,9 @@ h1 {
     <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
       <b>🔗</b><small>{{ T('challenge') }}</small>
     </button>
+    <button class="lv-btn wow" :class="{active: levelIdx === -3}" @click="goLevel(-3)">
+      <b>🤩</b><small>{{ T('wow') }}</small>
+    </button>
     <button class="lv-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">
       <b>🛠️</b><small>{{ T('sandbox') }}</small>
     </button>
@@ -315,14 +319,20 @@ h1 {
       </g>
     </svg>
     <div v-if="result === 'win'" class="win-panel">
-      <div v-if="level.sandbox || watching" class="stars">🎉</div>
+      <div v-if="level.showcase" class="stars">🤩</div>
+      <div v-else-if="level.sandbox || watching" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
-      <p v-if="watching">{{ watchTitle() }}<br>{{ T('watchWin') }}</p>
+      <p v-if="level.showcase">{{ T('wowWin') }}</p>
+      <p v-else-if="watching">{{ watchTitle() }}<br>{{ T('watchWin') }}</p>
       <p v-else-if="level.sandbox">{{ T('works') }}</p>
       <p v-else-if="level.challenge">{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}<br>{{ T('challengeWin') }}</p>
       <p v-else>{{ T('used').replace('{n}', placed.length).replace('{p}', level.par) }}</p>
-      <button v-if="!watching && !level.sandbox" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
-      <template v-if="watching">
+      <button v-if="!watching && !level.sandbox && !level.showcase" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
+      <template v-if="level.showcase">
+        <button class="btn" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
+        <button class="btn ghost" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
+      </template>
+      <template v-else-if="watching">
         <button class="btn" @click="endWatching">✏️ {{ T('tryYourself') }}</button>
         <button class="btn ghost" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
       </template>
@@ -343,6 +353,7 @@ h1 {
   </div>
   <div class="goal-card">
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
+    <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }}</b>{{ T('wowGoal') }}</template>
     <template v-else-if="level.challenge">
       <b>🔗 {{ T('challenge') }}<template v-if="level.name"> {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
       <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
@@ -1411,6 +1422,30 @@ const LEVELS = [
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
+// A finished machine to watch: no parts to place, just press Start.
+const SHOWCASE = {
+  showcase: true, par: 0, inv: {},
+  goals: [{ type: 'bell', ball: 'm2' }, { type: 'star', id: 's1' }, { type: 'pop', ball: 't1' }, { type: 'basket', id: 'k' }],
+  items: [
+    { type: 'wall', ax: 20, ay: 60, bx: 140, by: 78 }, { type: 'marble', id: 'm1', x: 32, y: 48 },
+    { type: 'wall', ax: 140, ay: 80, bx: 205, by: 80 }, { type: 'button', id: 'b1', x: 172, y: 77, link: 'L' },
+    { type: 'wall', ax: 205, ay: 58, bx: 205, by: 80, t: 3 },
+    { type: 'lamp', id: 'L', x: 385, y: 128, rot: 180 }, { type: 'lens', x: 325, y: 128 },
+    { type: 'candle', id: 'c1', x: 255, y: 150 },
+    { type: 'rope', x: 240, y: 90, rot: 90 }, { type: 'bowling', id: 'bb', x: 240, y: 198 },
+    { type: 'seesaw', x: 200, y: 450 }, { type: 'marble', id: 'm2', x: 135, y: 448 },
+    { type: 'star', id: 's1', x: 262, y: 300 },
+    { type: 'bell', id: 'bell', x: 330, y: 252 }, { type: 'wall', ax: 330, ay: 268, bx: 330, by: 500, t: 3 },
+    { type: 'candle', id: 'c2', x: 235, y: 150 }, { type: 'candle', id: 'c3', x: 215, y: 150 },
+    { type: 'candle', id: 'c4', x: 195, y: 150 }, { type: 'candle', id: 'c5', x: 175, y: 150 },
+    { type: 'target', id: 't1', x: 200, y: 105 },
+    { type: 'rocket', id: 'r', x: 150, y: 135, rot: 180 },
+    { type: 'wall', ax: 75, ay: 147, bx: 118, by: 147 }, { type: 'steel', id: 's', x: 95, y: 135 },
+    { type: 'wall', ax: 25, ay: 95, bx: 25, by: 160, t: 4 },
+    { type: 'magnet', x: 55, y: 488 }, { type: 'basket', id: 'k', x: 55, y: 500, w: 70, h: 45, kind: 'steel' },
+  ],
+};
+
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
 
 const STRINGS = {
@@ -1442,6 +1477,9 @@ const STRINGS = {
   hint:        { en: 'Hint', he: 'רמז', es: 'Pista' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
+  wow:         { en: 'WOW', he: 'וואו', es: 'GUAU' },
+  wowGoal:     { en: 'A giant machine is ready. Press Start and watch the chain reaction!', he: 'מכונה ענקית מוכנה. לחצו התחל וצפו בתגובת השרשרת!', es: '¡Una máquina gigante está lista! Pulsa Empezar y mira la reacción en cadena.' },
+  wowWin:      { en: 'What a machine! Build your own in the Workshop.', he: 'איזו מכונה! בנו אחת משלכם בסדנה.', es: '¡Menuda máquina! Construye la tuya en el Taller.' },
   sound:       { en: 'Sound', he: 'צליל', es: 'Sonido' },
   resetProgress: { en: 'Reset progress', he: 'איפוס התקדמות', es: 'Reiniciar progreso' },
   confirmReset:  { en: 'Erase all stars and saved machines?', he: 'למחוק את כל הכוכבים והמכונות השמורות?', es: '¿Borrar todas las estrellas y máquinas guardadas?' },
@@ -2105,7 +2143,7 @@ const app = createApp({
     const hintsShown = ref(0);
     const hintList = () => (level.value && level.value.hint) || [];
     const HINT_AFTER = 3;
-    const hintAvailable = () => !level.value.sandbox && !level.value.challenge && hintsShown.value < hintList().length;
+    const hintAvailable = () => !level.value.sandbox && !level.value.challenge && !level.value.showcase && hintsShown.value < hintList().length;
     const canHint = () => !running.value && fails.value >= HINT_AFTER && hintAvailable();
     const hintIn = () => Math.max(0, HINT_AFTER - fails.value);
     function showHint() { if (canHint()) hintsShown.value++; }
@@ -2141,6 +2179,7 @@ const app = createApp({
     const T = key => STRINGS[key][lang.value] || STRINGS[key].en;
     const L = obj => obj[lang.value] || obj.en;
     const level = computed(() => levelIdx.value === -1 ? { ...SANDBOX, goals: workshopGoals(placed.value) }
+      : levelIdx.value === -3 ? SHOWCASE
       : levelIdx.value === -2 && challenge.value ? challenge.value : LEVELS[levelIdx.value]);
     const selPart = computed(() => placed.value.find(p => p.uid === selUid.value) || null);
 
@@ -2414,7 +2453,7 @@ const app = createApp({
     }
     function win() {
       result.value = 'win';
-      if (watching.value) { Sound.play('win'); launchFireworks(); return; }
+      if (watching.value || level.value.showcase) { Sound.play('win'); launchFireworks(); return; }
       if (level.value.sandbox) { verifiedSig = layoutSig(); Sound.play('win'); launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
       lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
