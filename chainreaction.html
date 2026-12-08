@@ -1468,6 +1468,25 @@ const SHOWCASES = [
       ...[300, 325, 350, 375].map(x => ({ type: 'pin', x, y: Math.round(55 + (395 - x) / 125 * 30) + 26, rot: 270 })),
     ],
   },
+  {
+    name: { en: 'Swing, bounce and blast-off', he: 'תנופה, קפיצה ושיגור', es: 'Columpio, rebote y despegue' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'basket', id: 'k1' }, { type: 'pop', ball: 't1' }, { type: 'pop', ball: 't2' }, { type: 'bell', ball: 'mc' }],
+    items: [
+      // act 1: a swinging marble is cut loose at the right moment into a high basket
+      { type: 'rope', x: 170, y: 70, rot: 180 }, { type: 'marble', id: 'ma', x: 60, y: 70 },
+      { type: 'scissors', x: 220, y: 100 },
+      { type: 'wall', ax: 295, ay: 263, bx: 395, by: 263 }, { type: 'basket', id: 'k1', x: 340, y: 260, w: 70, h: 45 },
+      // act 2: a rubber ball bounces through bumpers and target balloons
+      { type: 'wall', ax: 20, ay: 230, bx: 110, by: 250 }, { type: 'rubber', id: 'rb', x: 32, y: 218 },
+      { type: 'bumper', x: 160, y: 330 }, { type: 'target', id: 't1', x: 258, y: 262 },
+      { type: 'bumper', x: 260, y: 400 }, { type: 'target', id: 't2', x: 202, y: 300 },
+      // act 3: a button (or a stray bounce) fires a rocket that pushes a marble into a low bell
+      { type: 'button', id: 'bt', x: 185, y: 497, link: 'rk' },
+      { type: 'rocket', id: 'rk', x: 45, y: 482, rot: 0 }, { type: 'marble', id: 'mc', x: 90, y: 489 },
+      { type: 'bell', id: 'bl', x: 378, y: 466 }, { type: 'wall', ax: 378, ay: 480, bx: 378, by: 500, t: 2 },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
