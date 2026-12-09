@@ -382,6 +382,7 @@ h1 {
     </button>
     <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
   </div>
+  <p v-if="ballNote && !running" class="hint-text">⚪ {{ T('tooClose') }}</p>
   <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}</p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
@@ -545,6 +546,7 @@ function buildWorld(level, placed) {
   for (const i of all) if (i.sleep) linked.add(i.id);
   for (const it of all) {
     const { x, y } = it, rot = it.rot || 0, a = rot * Math.PI / 180;
+    if (it.part && w.partSegs === undefined) w.partSegs = w.segs.length;
     w.items.push(it);
     switch (it.type) {
       case 'wall':
@@ -733,6 +735,7 @@ function buildWorld(level, placed) {
         }
     }
   }
+  if (w.partSegs !== undefined) for (const b of w.balls) liftOntoParts(w, b);
   w.rockets.forEach(placeRocket);
   for (const s of w.belts) {
     const it = all.find(i => i.id === s.id);
@@ -1163,6 +1166,27 @@ function goalMet(w, g) {
   if (g.type === 'star') return w.stars.some(st => st.id === g.id && st.got);
   if (g.type === 'button') return w.buttons.some(b => b.id === g.id && b.pressed);
   return false;
+}
+const segGap = (px, py, s) => {
+  const dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+  const k = l2 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / l2)) : 0;
+  return Math.hypot(px - s.ax - k * dx, py - s.ay - k * dy) - (s.t || 0) / 2;
+};
+// A ball resting where a part was laid under it (a conveyor on the floor of its room) starts sitting
+// on top of that part, the way a person expects, instead of inside it.
+const LIFT_PX = 20;
+function liftOntoParts(w, b) {
+  const mine = w.segs.slice(w.partSegs), fixed = w.segs.slice(0, w.partSegs);
+  const free = y => mine.every(s => segGap(b.x, y, s) >= b.r) && fixed.every(s => segGap(b.x, y, s) >= b.r - 0.5);
+  if (mine.every(s => segGap(b.x, b.y, s) >= b.r)) return;
+  for (let d = 1; d <= LIFT_PX; d++) if (free(b.y - d)) { b.y -= d; return; }
+}
+// A part dropped into a ball would shove it away at the start, which isn't a real way to move it.
+// Grazing it (up to a quarter of its radius) is fine: parts snap to a grid, so one laid under a resting ball rarely fits exactly.
+function overlapsBall(level, part) {
+  const w = buildWorld(level, [{ ...part, uid: 0 }]);
+  const segs = w.segs.slice(w.partSegs);
+  return w.balls.some(b => segs.some(s => segGap(b.x, b.y, s) < b.r * 0.75));
 }
 const solved = (w, level) => !w.failed && level.goals.length > 0 && level.goals.every(g => goalMet(w, g));
 
@@ -1996,6 +2020,7 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Add a 🎯 goal and make your machine work once to share it as a challenge.', he: 'הוסיפו 🎯 מטרה והפעילו את המכונה בהצלחה פעם אחת כדי לשתף אותה כאתגר.', es: 'Añade una 🎯 meta y haz funcionar tu máquina una vez para compartirla como reto.' },
   pickHint:    { en: 'Tap the parts your friend must place ({n} chosen)', he: 'הקישו על החלקים שהחבר יצטרך להציב ({n} נבחרו)', es: 'Toca las piezas que tu amigo tendrá que colocar ({n} elegidas)' },
+  tooClose:    { en: 'That spot is inside a ball. Try a little further away.', he: 'המקום הזה בתוך כדור. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola. Prueba un poco más lejos.' },
   pickLocked:  { en: 'Goals and wired parts stay in place. Pick a ball, plank, spring…', he: 'מטרות וחלקים מחוברים נשארים במקום. בחרו כדור, קרש, קפיץ…', es: 'Las metas y las piezas conectadas se quedan fijas. Elige una bola, tabla, muelle…' },
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר ({n})', es: '➕ Piezas extra para tu amigo ({n})' },
   extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר למצוא דרך משלו. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo encuentre su propio camino. Toca para añadir, − para quitar.' },
@@ -2875,7 +2900,7 @@ const app = createApp({
       e.stopPropagation(); e.preventDefault();
       const p = toWorld(e);
       drag = { part: it.part, sx: e.clientX, sy: e.clientY, moved: false, ox: it.part.x - p.x, oy: it.part.y - p.y, out: false,
-               again: selUid.value === it.part.uid };
+               again: selUid.value === it.part.uid, from: { x: it.part.x, y: it.part.y } };
       selUid.value = it.part.uid;
       listen(true);
     }
@@ -2888,7 +2913,7 @@ const app = createApp({
     function handleDown(e) {
       if (!selPart.value) return;
       e.stopPropagation(); e.preventDefault();
-      drag = { rotating: selPart.value };
+      drag = { rotating: selPart.value, fromRot: selPart.value.rot || 0 };
       listen(true);
     }
     function onWheel(e) {
@@ -2930,6 +2955,7 @@ const app = createApp({
       drag = null;
       listen(false);
       if (d.rotating) {
+        if (overlapsBall(level.value, d.rotating)) { d.rotating.rot = d.fromRot; rebuild(); noteBall(); }
         persist();
         return;
       }
@@ -2941,8 +2967,13 @@ const app = createApp({
         const p = newPart(d.type, W / 2, H / 2);
         placed.value = [...placed.value, p];
         selUid.value = p.uid;
+        if (!fitPart(p)) { removePart(p); noteBall(); }
       } else if (d.out && d.part) {
         removePart(d.part);
+      } else if (d.part && !fitPart(d.part)) {
+        if (d.from) Object.assign(d.part, d.from); else removePart(d.part);
+        d.out = true;
+        noteBall();
       }
       if (d.part && !d.out) Sound.play('place');
       rebuild();
@@ -2957,6 +2988,27 @@ const app = createApp({
       if (selUid.value === part.uid) selUid.value = null;
     }
 
+    // a drop that lands inside a ball slides to the nearest free grid spot (below first, so a part
+    // dropped into a low room ends up under the ball); only when none is close is it refused
+    const ballNote = ref(false);
+    let ballNoteTimer = 0;
+    function noteBall() {
+      ballNote.value = true;
+      clearTimeout(ballNoteTimer);
+      ballNoteTimer = setTimeout(() => { ballNote.value = false; }, 2500);
+    }
+    const NUDGES = [[0, 10], [0, 20], [-10, 0], [10, 0], [-10, 10], [10, 10], [0, -10], [-20, 0], [20, 0], [0, -20]];
+    function fitPart(part) {
+      if (!overlapsBall(level.value, part)) return true;
+      const { x, y } = part;
+      for (const [dx, dy] of NUDGES) {
+        part.x = clamp(x + dx, 0, W); part.y = clamp(y + dy, 0, H);
+        if (!overlapsBall(level.value, part)) return true;
+      }
+      part.x = x; part.y = y;
+      return false;
+    }
+
     function edit(fn) {
       const p = selPart.value;
       if (!p || running.value) return;
@@ -2966,10 +3018,15 @@ const app = createApp({
     }
     const setSecs = d => edit(p => { p.secs = Math.max(2, Math.min(35, (p.secs || 10) + d)); });
     const rotate = dir => edit(p => {
-      const st = PART[p.type].step;
-      if (st) p.rot = ((p.rot || 0) + dir * st + 360) % 360;
+      const st = PART[p.type].step, was = p.rot || 0;
+      if (st) p.rot = (was + dir * st + 360) % 360;
+      if (overlapsBall(level.value, p)) { p.rot = was; noteBall(); }
     });
-    const flip = () => edit(p => { if (PART[p.type].flip) p.flip = !p.flip; });
+    const flip = () => edit(p => {
+      if (!PART[p.type].flip) return;
+      p.flip = !p.flip;
+      if (overlapsBall(level.value, p)) { p.flip = !p.flip; noteBall(); }
+    });
     const toggleSleep = () => edit(p => { if (SLEEPY[p.type]) p.sleep = !p.sleep; });
     const removeSel = () => edit(removePart);
     function clearParts() {
@@ -3219,7 +3276,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, pickNote, ballNote, pickable, togglePick, connecting, startConnect, challenge, picking, picked, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified, isPicked,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
