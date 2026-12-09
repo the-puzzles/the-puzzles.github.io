@@ -2058,17 +2058,17 @@ const STRINGS = {
 };
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of this many; a new world appears as soon as levels spill into it
-const WORLD_SIZE = 6;
+const WORLD_SIZE = 10;
 const WORLD_INFO = [
   { icon: '🌱', name: { en: 'Basics', he: 'ראשית', es: 'Primeros pasos' } },
   { icon: '⚙️', name: { en: 'Gadgets', he: 'מתקנים', es: 'Artilugios' } },
-  { icon: '🧩', name: { en: 'Tricky', he: 'מאתגר', es: 'Con truco' } },
-  { icon: '🏆', name: { en: 'Masters', he: 'אלופים', es: 'Maestros' } },
-  { icon: '🔥', name: { en: 'Legends', he: 'אגדות', es: 'Leyendas' } },
-  { icon: '🚀', name: { en: 'Beyond', he: 'מעבר', es: 'Más allá' } },
+  { icon: '🧩', name: { en: 'Tricks', he: 'תעלולים', es: 'Trucos' } },
+  { icon: '🔥', name: { en: 'Fire & boom', he: 'אש ופיצוץ', es: 'Fuego y bum' } },
   { icon: '🌟', name: { en: 'Inventors', he: 'ממציאים', es: 'Inventores' } },
 ];
 const SAVE_KEY = 'chainreaction-save';
+// bumped whenever the level list is rebuilt, so stars and layouts saved for old levels are dropped
+const LEVEL_SET = 2;
 
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
@@ -2785,7 +2785,7 @@ const app = createApp({
     function persist() {
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ level: levelIdx.value, stars: stars.value, layouts, sound: soundOn.value,
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value, stars: stars.value, layouts, sound: soundOn.value,
           challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
           name: shareName.value }));
       } catch (e) {}
@@ -2794,8 +2794,9 @@ const app = createApp({
       try {
         const s = JSON.parse(localStorage.getItem(SAVE_KEY));
         if (!s) return;
-        stars.value = s.stars || {};
-        layouts = s.layouts || {};
+        const sameSet = s.set === LEVEL_SET;
+        stars.value = sameSet ? s.stars || {} : {};
+        layouts = sameSet ? s.layouts || {} : {};
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
         shareName.value = s.name || '';
         soundOn.value = s.sound !== false;
