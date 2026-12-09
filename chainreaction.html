@@ -472,7 +472,7 @@ h1 {
 const W = 400, H = 500, G = 900, DT = 1 / 240;
 const FAN_L = 230, FAN_HW = 24, FAN_F = 1700;
 const SEE_A = 20 * Math.PI / 180;
-const ROPE_L = 110, ROCKET_V = 300;
+const ROPE_L = 110, ROCKET_V = 300, PORTAL_GRAB = 16;
 // fire reaches about as far as a flame's glow is drawn, so touching looks like burning
 const WINCH_V = 90;
 const GEAR_R = 20, GEAR_OM = 10, LIFT_DX = 42, LIFT_DROP = 110, LIFT_MAX = 75;
@@ -1098,7 +1098,7 @@ function step(w) {
   // otherwise it would bounce straight back
   for (const b of live) {
     if (!b.alive || !w.portals.length) continue;
-    const near = w.portals.find(p => Math.hypot(b.x - p.x, b.y - p.y) < 16);
+    const near = w.portals.find(p => Math.hypot(b.x - p.x, b.y - p.y) < PORTAL_GRAB);
     if (near && near.pair && !b.warpLock) {
       b.x = near.pair.x; b.y = near.pair.y; b.warpLock = true;
       near.warpT = near.pair.warpT = w.t;
@@ -1174,11 +1174,19 @@ const segGap = (px, py, s) => {
 };
 // A ball resting where a part was laid under it (a conveyor on the floor of its room) starts sitting
 // on top of that part, the way a person expects, instead of inside it.
-const LIFT_PX = 20;
+// Only a part really underneath is sat on, and only by about its own thickness: a part off to the side
+// mustn't hoist a ball out of a cup.
+const LIFT_PX = 12;
+const closestY = (px, py, s) => {
+  const dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+  const k = l2 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / l2)) : 0;
+  return s.ay + k * dy;
+};
 function liftOntoParts(w, b) {
   const mine = w.segs.slice(w.partSegs), fixed = w.segs.slice(0, w.partSegs);
+  const touching = mine.filter(s => segGap(b.x, b.y, s) < b.r);
+  if (!touching.length || touching.some(s => closestY(b.x, b.y, s) <= b.y)) return;
   const free = y => mine.every(s => segGap(b.x, y, s) >= b.r) && fixed.every(s => segGap(b.x, y, s) >= b.r - 0.5);
-  if (mine.every(s => segGap(b.x, b.y, s) >= b.r)) return;
   for (let d = 1; d <= LIFT_PX; d++) if (free(b.y - d)) { b.y -= d; return; }
 }
 // A part dropped into a ball would shove it away at the start, which isn't a real way to move it.
@@ -1186,6 +1194,10 @@ function liftOntoParts(w, b) {
 function overlapsBall(level, part) {
   const w = buildWorld(level, [{ ...part, uid: 0 }]);
   const segs = w.segs.slice(w.partSegs);
+  // a portal dropped on a resting ball would beam it away before anything happens
+  if (part.type === 'portal') return w.balls.some(b => Math.hypot(b.x - part.x, b.y - part.y) < PORTAL_GRAB + b.r);
+  // a rocket fires as soon as a ball touches it, so one laid against a resting ball would go off at the start
+  if (part.type === 'rocket') return w.balls.some(b => w.rockets.some(k => segGap(b.x, b.y, k.seg) < b.r + 2));
   return w.balls.some(b => segs.some(s => segGap(b.x, b.y, s) < b.r * 0.75));
 }
 const solved = (w, level) => !w.failed && level.goals.length > 0 && level.goals.every(g => goalMet(w, g));
