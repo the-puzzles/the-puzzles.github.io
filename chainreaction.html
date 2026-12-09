@@ -1768,8 +1768,11 @@ const STRINGS = {
   p_balloon:   { en: 'Balloon', he: 'בלון', es: 'Globo' },
 };
 const LANGS = ['en', 'he', 'es'];
-// levels are shown in worlds of this many; a new world appears as soon as levels spill into it
-const WORLD_SIZE = 10;
+// levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
+// list spill into further worlds of the last size
+const WORLD_SIZES = [10, 10, 6, 6, 6];
+const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
+const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
   { icon: '🌱', name: { en: 'Basics', he: 'ראשית', es: 'Primeros pasos' } },
   { icon: '⚙️', name: { en: 'Gadgets', he: 'מתקנים', es: 'Artilugios' } },
@@ -2425,11 +2428,12 @@ const app = createApp({
       goLevel(-3);
     }
     const worldView = ref(0);
-    const worldOf = i => Math.floor(i / WORLD_SIZE);
+    const worldOf = i => { let k = 0; while (worldStart(k + 1) <= i) k++; return k; };
     function worlds() {
-      const n = Math.ceil(LEVELS.length / WORLD_SIZE);
+      let n = 0;
+      while (worldStart(n) < LEVELS.length) n++;
       return Array.from({ length: n }, (_, k) => {
-        const from = k * WORLD_SIZE, to = Math.min(LEVELS.length, from + WORLD_SIZE);
+        const from = worldStart(k), to = Math.min(LEVELS.length, worldStart(k + 1));
         let got = 0;
         for (let i = from; i < to; i++) got += stars.value[i] || 0;
         const info = WORLD_INFO[k] || { icon: '⭐', name: { en: 'World ' + (k + 1), he: 'עולם ' + (k + 1), es: 'Mundo ' + (k + 1) } };
@@ -2437,8 +2441,8 @@ const app = createApp({
       });
     }
     const worldLevels = () => {
-      const from = worldView.value * WORLD_SIZE;
-      return Array.from({ length: Math.min(WORLD_SIZE, LEVELS.length - from) }, (_, k) => from + k);
+      const from = worldStart(worldView.value);
+      return Array.from({ length: Math.min(worldSize(worldView.value), LEVELS.length - from) }, (_, k) => from + k);
     };
     const soundOn  = ref(true);
     const fails    = ref(0);
