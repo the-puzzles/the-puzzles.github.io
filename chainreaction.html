@@ -43,6 +43,8 @@ h1 {
 }
 .lv-btn b { font-size: .9rem; }
 .lv-btn small { font-size: .55rem; color: #a3e635; letter-spacing: -.05em; min-height: .7rem; }
+.lv-btn { position: relative; }
+.lv-btn .hinted { position: absolute; top: -5px; right: -4px; font-style: normal; font-size: .7rem; }
 .lv-btn.active { border-color: #a3e635; color: #e6edf3; background: #1a2410; }
 .lv-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
 .lv-btn.wow small { color: #fde047; letter-spacing: 0; }
@@ -108,7 +110,9 @@ h1 {
 .rot-handle { cursor: grab; }
 .hint-ghost { opacity: .38; pointer-events: none; animation: hint-ghost 1.6s ease-in-out infinite alternate; }
 @keyframes hint-ghost { from { opacity: .2; } to { opacity: .5; } }
-.btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; }
+.btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.btn.hint .hold-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(253, 224, 71, .35); pointer-events: none; }
+.btn.hint .hold-label { position: relative; }
 .hint-text { color: #fde047; font-size: .78rem; text-align: center; margin: -2px 0 8px; }
 .sel-ring { fill: none; stroke: #fde047; stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
 .hit { fill: transparent; }
@@ -240,6 +244,7 @@ h1 {
   <div class="levels">
     <button v-for="i in worldLevels()" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
       <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
+      <i v-if="hinted[i]" class="hinted" :title="T('hint')">💡</i>
     </button>
     <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
       <b>🔗</b><small>{{ T('challenge') }}</small>
@@ -376,8 +381,10 @@ h1 {
     <button v-if="!running" class="btn go" @click="start">▶ {{ T('start') }}</button>
     <button v-else class="btn go stop" @click="stop">↺ {{ T('reset') }}</button>
     <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
-    <button v-if="hintAvailable() && !running" class="btn hint" :disabled="!canHint()" @click="showHint">
-      💡 {{ canHint() ? T('hint') : T('hintIn').replace('{n}', hintIn()) }}
+    <button v-if="hintAvailable() && !running" class="btn hint" :disabled="!canHint()"
+            @pointerdown="holdStart($event)" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd" @contextmenu.prevent>
+      <span class="hold-fill" :style="{ width: hintHold * 100 + '%' }"></span>
+      <span class="hold-label">💡 {{ canHint() ? T('hintHold') : T('hintIn').replace('{n}', hintIn()) }}</span>
     </button>
     <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
   </div>
@@ -1910,6 +1917,7 @@ const STRINGS = {
                he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
                es: 'Arrastra piezas de la bandeja al tablero. Para girar una pieza, selecciónala y arrastra su asa amarilla, tócala otra vez o usa la rueda del ratón. Arrastra una pieza fuera del tablero para devolverla. Las piezas grises son fijas.' },
   hint:        { en: 'Hint', he: 'רמז', es: 'Pista' },
+  hintHold:    { en: 'Hold for a hint (−1 ★)', he: 'החזיקו לרמז (−1 ★)', es: 'Mantén para una pista (−1 ★)' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
   wow:         { en: 'WOW', he: 'וואו', es: 'GUAU' },
@@ -2710,12 +2718,36 @@ const app = createApp({
     const soundOn  = ref(true);
     const fails    = ref(0);
     const hintsShown = ref(0);
+    // how many hints each level has had: they stay revealed, keep costing stars and mark the level
+    const hinted = ref({});
     const hintList = () => (level.value && level.value.hint) || [];
     const HINT_AFTER = 3;
+    // a try only counts towards a hint if the machine really ran and something was changed since the last one
+    const MIN_TRY_S = 3;
+    let lastTrySig = null;
+    const hintHold = ref(0);
+    let holdTimer = 0;
     const hintAvailable = () => !level.value.sandbox && !level.value.challenge && !level.value.showcase && hintsShown.value < hintList().length;
     const canHint = () => !running.value && fails.value >= HINT_AFTER && hintAvailable();
     const hintIn = () => Math.max(0, HINT_AFTER - fails.value);
-    function showHint() { if (canHint()) hintsShown.value++; }
+    function showHint() {
+      if (!canHint()) return;
+      hintsShown.value++;
+      if (levelIdx.value >= 0) { hinted.value = { ...hinted.value, [levelIdx.value]: Math.max(hinted.value[levelIdx.value] || 0, hintsShown.value) }; persist(); }
+    }
+    // the hint button has to be held for a few seconds, so it isn't tapped on reflex
+    const HOLD_MS = 3000;
+    function holdStart(e) {
+      if (!canHint()) return;
+      e.preventDefault();
+      const t0 = performance.now();
+      clearInterval(holdTimer);
+      holdTimer = setInterval(() => {
+        hintHold.value = Math.min(1, (performance.now() - t0) / HOLD_MS);
+        if (hintHold.value >= 1) { holdEnd(); showHint(); }
+      }, 50);
+    }
+    function holdEnd() { clearInterval(holdTimer); hintHold.value = 0; }
     const hintGhosts = () => running.value ? [] : hintList().slice(0, hintsShown.value).map((h, i) => ({ ...h, key: 'h' + i }));
     function toggleSound() {
       soundOn.value = !soundOn.value;
@@ -2764,7 +2796,7 @@ const app = createApp({
     function persist() {
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value, stars: stars.value, layouts, sound: soundOn.value,
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value, stars: stars.value, hinted: hinted.value, layouts, sound: soundOn.value,
           challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
           name: shareName.value }));
       } catch (e) {}
@@ -2776,6 +2808,7 @@ const app = createApp({
         const sameSet = s.set === LEVEL_SET;
         stars.value = sameSet ? s.stars || {} : {};
         layouts = sameSet ? s.layouts || {} : {};
+        hinted.value = sameSet ? s.hinted || {} : {};
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
         shareName.value = s.name || '';
         soundOn.value = s.sound !== false;
@@ -3068,8 +3101,10 @@ const app = createApp({
       raf = requestAnimationFrame(loop);
     }
     function stop() {
-      // any run that is reset without a win counts as a try towards the hint
-      if (running.value && result.value !== 'win') fails.value++;
+      if (running.value && result.value !== 'win' && now() >= MIN_TRY_S && layoutSig() !== lastTrySig) {
+        fails.value++;
+        lastTrySig = layoutSig();
+      }
       cancelAnimationFrame(raf);
       raf = 0;
       running.value = false;
@@ -3081,7 +3116,8 @@ const app = createApp({
       if (watching.value || level.value.showcase) { Sound.play('win'); launchFireworks(); return; }
       if (level.value.sandbox) { verifiedSig = layoutSig(); Sound.play('win'); launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
-      lastStars.value = used <= par ? 3 : used <= par + 1 ? 2 : 1;
+      // every hint used costs a star
+      lastStars.value = Math.max(1, Math.min(used <= par ? 3 : used <= par + 1 ? 2 : 1, 3 - hintsShown.value));
       const i = levelIdx.value;
       if (i >= 0) stars.value = { ...stars.value, [i]: Math.max(stars.value[i] || 0, lastStars.value) };
       persist();
@@ -3203,7 +3239,8 @@ const app = createApp({
 
     function goLevel(i) {
       fails.value = 0;
-      hintsShown.value = 0;
+      hintsShown.value = i >= 0 ? hinted.value[i] || 0 : 0;
+      lastTrySig = null;
       picking.value = false;
       connecting.value = null;
       belting.value = null;
@@ -3223,6 +3260,7 @@ const app = createApp({
     function resetProgress() {
       if (!confirm(T('confirmReset'))) return;
       stars.value = {};
+      hinted.value = {};
       layouts = {};
       placed.value = [];
       goLevel(0);
@@ -3260,7 +3298,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
