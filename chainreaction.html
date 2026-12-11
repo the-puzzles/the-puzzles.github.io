@@ -419,6 +419,11 @@ h1 {
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL')" @click="rotate(-1)">↺</button>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotR')" @click="rotate(1)">↻</button>
       <button v-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip')" @click="flip">⇄</button>
+      <template v-if="selPart.type === 'barrier'">
+        <button class="icon-btn" @click="setLen(-1)">−</button>
+        <span class="secs">{{ selPart.len || 100 }}</span>
+        <button class="icon-btn" @click="setLen(1)">+</button>
+      </template>
       <template v-if="selPart.type === 'timer'">
         <button class="icon-btn" @click="setSecs(-1)">−</button>
         <span class="secs">{{ selPart.secs || 10 }} s</span>
@@ -518,6 +523,8 @@ const PART = {
   dynamite:  {},
   windmill:  {},
   punch:     { flip: true },
+  // a workshop wall: its length is set per piece
+  barrier:   { len: 100, step: 15 },
   basket:    {},
   bell:      {},
   star:      {},
@@ -556,6 +563,9 @@ function buildWorld(level, placed) {
         break;
       case 'plank': case 'longplank':
         seg(...ends(x, y, PART[it.type].len, rot), 5);
+        break;
+      case 'barrier':
+        seg(...ends(x, y, it.len || PART.barrier.len, rot), 6);
         break;
       case 'spring':
         it.seg = seg(...ends(x, y, PART.spring.len, rot), 6, { spring: KICK, snx: Math.sin(a), sny: -Math.cos(a), hitT: -9 });
@@ -1993,6 +2003,7 @@ const STRINGS = {
   challengeWin:  { en: 'Challenge solved! Build one back in the Workshop.', he: 'פתרתם את האתגר! בנו אחד בחזרה בסדנה.', es: '¡Reto resuelto! Crea uno de vuelta en el Taller.' },
   shareText:   { en: 'Can you solve my Chain Reaction machine?', he: 'תצליחו לפתור את המכונה שלי בתגובת שרשרת?', es: '¿Puedes resolver mi máquina de Reacción en cadena?' },
   works:       { en: 'It works! Your machine reached every goal.', he: 'זה עובד! המכונה שלכם הגיעה לכל המטרות.', es: '¡Funciona! Tu máquina alcanzó todas las metas.' },
+  p_barrier:   { en: 'Wall', he: 'קיר', es: 'Muro' },
   p_plank:     { en: 'Plank', he: 'קרש', es: 'Tabla' },
   p_longplank: { en: 'Long plank', he: 'קרש ארוך', es: 'Tabla larga' },
   p_spring:    { en: 'Spring', he: 'קפיץ', es: 'Muelle' },
@@ -2028,7 +2039,7 @@ const SAVE_KEY = 'chainreaction-save';
 const LEVEL_SET = 2;
 
 const TRAY_GROUPS = [
-  { id: 'g_ramps', types: ['plank', 'longplank', 'curve', 'brick'] },
+  { id: 'g_ramps', types: ['barrier', 'plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'magnet', 'trapdoor', 'button'] },
   { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
@@ -2046,7 +2057,7 @@ const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
 const GOAL_TYPES = { basket: true, bell: true, star: true, target: true, danger: true, timer: true };
 const goalOf = (type, id) => type === 'target' ? { type: 'pop', ball: id }
   : type === 'danger' || type === 'timer' ? null : { type, id };
-const EXTRA_TYPES = PART_TYPES.filter(t => !GOAL_TYPES[t]);
+const EXTRA_TYPES = PART_TYPES.filter(t => !GOAL_TYPES[t] && t !== 'barrier');
 
 // A challenge travels inside the link: one 7-character base-36 chunk per fixed part
 // (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
@@ -2056,14 +2067,16 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
-  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch'];
+  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier'];
 // One character per part type: base 36 for the first 36 types (so older links keep their meaning),
 // then capital letters, which leaves room for 62 types.
 const TYPE_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const typeChar = t => TYPE_CHARS[CODE_TYPES.indexOf(t)];
 const typeOf = ch => CODE_TYPES[TYPE_CHARS.indexOf(ch)];
+// the last character holds flip/sleep flags, or a wall's length in steps of 20
 const partChunk = p => typeChar(p.type) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
-  b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) + ((p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
+  b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) +
+  (p.type === 'barrier' ? b36(Math.round((p.len || PART.barrier.len) / 20), 1) : (p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
   if (!f || f.length % 7) return null;
   const items = [];
@@ -2072,7 +2085,9 @@ function decodeChunks(f) {
     const x = parseInt(f.substr(k + 1, 2), 36) * 10, y = parseInt(f.substr(k + 3, 2), 36) * 10;
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     const r = parseInt(f[k + 5], 36);
-    items.push({ type, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, flip: !!(parseInt(f[k + 6], 36) & 1), sleep: !!(parseInt(f[k + 6], 36) & 2) });
+    const g = parseInt(f[k + 6], 36), wall = type === 'barrier';
+    items.push({ type, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, len: wall ? Math.max(20, g * 20) : undefined,
+      flip: !wall && !!(g & 1), sleep: !wall && !!(g & 2) });
   }
   return items;
 }
@@ -2125,7 +2140,7 @@ const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6
 const ROT_OFF = { spring: -90, curve: 45 };
 const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, gear: 26, pulley: 70, cannon: 26, dynamite: 20, windmill: 34, punch: 40, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
-  plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
+  barrier: '-56 -20 112 40', plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
   basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
@@ -2140,7 +2155,7 @@ const PartShape = {
   computed: {
     ty() { this.time; return this.it.item ? this.it.kind : this.it.type; },
     rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
-    len() { this.time; return (PART[this.ty] || {}).len || 0; },
+    len() { this.time; return this.ty === 'barrier' ? this.it.len || PART.barrier.len : (PART[this.ty] || {}).len || 0; },
     r() { this.time; return BALL[this.ty] ? BALL[this.ty].r : 0; },
     spin() { this.time; return 'rotate(' + ((this.it.ang || 0) * 180 / Math.PI) + ')'; },
     flash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
@@ -2237,6 +2252,11 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
     <line v-else-if="ty === 'wire'" :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="1.6" stroke-dasharray="2 5" opacity=".75"/>
+    <g v-else-if="ty === 'barrier'" :transform="rot">
+      <line :x1="-len / 2" y1="0" :x2="len / 2" y2="0" stroke="#334155" stroke-width="12" stroke-linecap="round"/>
+      <line :x1="-len / 2" y1="0" :x2="len / 2" y2="0" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
+      <rect class="hit" :x="-len / 2" y="-15" :width="len" height="30"/>
+    </g>
     <g v-else-if="ty === 'plank' || ty === 'longplank'" :transform="rot">
       <rect :x="-len / 2" y="-5" :width="len" height="10" rx="4" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
       <line :x1="-len / 2 + 12" y1="-1" :x2="len / 2 - 16" y2="-1" stroke="#f3d29b" stroke-width="1" opacity=".5"/>
@@ -2805,7 +2825,7 @@ const app = createApp({
 
     const isSel = it => !running.value && it.part && it.part.uid === selUid.value;
     const isOut = it => !!(drag && drag.out && it.part && drag.part === it.part);
-    const selR = it => SEL_R[it.type] || 30;
+    const selR = it => it.type === 'barrier' ? (it.len || PART.barrier.len) / 2 + 10 : SEL_R[it.type] || 30;
 
     const trayPage = ref(0);
     const trayTypes = () => level.value.sandbox ? (trayGroups()[trayPage.value] || trayGroups()[0]).types : Object.keys(level.value.inv);
@@ -2824,7 +2844,7 @@ const app = createApp({
     const otherStep = part => !!level.value.sandbox && !!part && !!part.solve !== (wsStep.value === 'solve');
     const SOLVE_HIDDEN = { g_balls: true, g_goals: true };
     const trayGroups = () => wsStep.value === 'solve' && level.value.sandbox
-      ? TRAY_GROUPS.filter(g => !SOLVE_HIDDEN[g.id]).map(g => ({ ...g, types: g.types.filter(t => t !== 'button') }))
+      ? TRAY_GROUPS.filter(g => !SOLVE_HIDDEN[g.id]).map(g => ({ ...g, types: g.types.filter(t => t !== 'button' && t !== 'barrier') }))
       : TRAY_GROUPS;
     function setStep(step) {
       if (running.value) return;
@@ -2991,6 +3011,11 @@ const app = createApp({
       persist();
     }
     const setSecs = d => edit(p => { p.secs = Math.max(2, Math.min(35, (p.secs || 10) + d)); });
+    const setLen = d => edit(p => {
+      const was = p.len || PART.barrier.len;
+      p.len = Math.max(20, Math.min(600, was + d * 20));
+      if (overlapsBall(level.value, p)) { p.len = was; noteBall(); }
+    });
     const rotate = dir => edit(p => {
       const st = PART[p.type].step, was = p.rot || 0;
       if (st) p.rot = (was + dir * st + 360) % 360;
@@ -3235,7 +3260,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
