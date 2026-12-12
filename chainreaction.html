@@ -2476,11 +2476,19 @@ const PartShape = {
   // every frame); one that skips it, even on an early return, is cached by Vue for the whole run.
   computed: {
     ty() { this.time; return this.it.item ? this.it.kind : this.it.type; },
-    // a cable sags under its own weight; when its button or windmill fires, a spark runs along it and it stays lit
-    wireSag() { const it = this.it; return Math.min(40, Math.hypot(it.bx - it.ax, it.by - it.ay) * .18); },
-    // the sag's control point stays inside the board, so a cable between two parts near the floor stays visible
-    wireDip() { const it = this.it; return Math.max(Math.max(it.ay, it.by), Math.min(H - 6, (it.ay + it.by) / 2 + this.wireSag * 2)); },
-    wirePath() { const it = this.it; return 'M' + it.ax + ' ' + it.ay + 'Q' + (it.ax + it.bx) / 2 + ' ' + this.wireDip + ' ' + it.bx + ' ' + it.by; },
+    // a cable drops out of each plug and hangs in a loose U with some slack; where it would sink below the
+    // board it lies along the floor. When its button or windmill fires, a spark runs along it and it stays lit.
+    wirePts() {
+      const it = this.it, d = Math.min(70, Math.hypot(it.bx - it.ax, it.by - it.ay) * .45 + 12), F = H - 5, pts = [];
+      for (let k = 0; k <= 24; k++) {
+        const u = k / 24, v = 1 - u;
+        const x = v * v * v * it.ax + 3 * v * v * u * it.ax + 3 * v * u * u * it.bx + u * u * u * it.bx;
+        const y = v * v * v * it.ay + 3 * v * v * u * (it.ay + d) + 3 * v * u * u * (it.by + d) + u * u * u * it.by;
+        pts.push([x, Math.min(y, Math.max(F, it.ay, it.by))]);
+      }
+      return pts;
+    },
+    wirePath() { return 'M' + this.wirePts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'); },
     wireFiredT() {
       this.time; const s = this.it.src; if (!s) return null;
       const on = (s.button && s.button.pressed) || (s.wind && s.wind.fired);
@@ -2492,8 +2500,8 @@ const PartShape = {
     wirePulse() {
       const t0 = this.wireFiredT; if (t0 === null) return null;
       const u = (this.time - t0) / .35; if (u < 0 || u > 1) return null;
-      const it = this.it, cx = (it.ax + it.bx) / 2, cy = this.wireDip, v = 1 - u;
-      return [v * v * it.ax + 2 * v * u * cx + u * u * it.bx, v * v * it.ay + 2 * v * u * cy + u * u * it.by];
+      const p = this.wirePts, f = u * (p.length - 1), k = Math.min(p.length - 2, Math.floor(f)), r = f - k;
+      return [p[k][0] + (p[k + 1][0] - p[k][0]) * r, p[k][1] + (p[k + 1][1] - p[k][1]) * r];
     },
     rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
     len() { this.time; return this.ty === 'barrier' ? this.it.len || PART.barrier.len : (PART[this.ty] || {}).len || 0; },
@@ -2708,9 +2716,9 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
     <g v-else-if="ty === 'wire'" pointer-events="none">
-      <path :d="wirePath" fill="none" stroke="#0f172a" stroke-width="4.2" stroke-linecap="round" opacity=".9"/>
-      <path :d="wirePath" fill="none" :stroke="wireLive ? '#fde047' : '#ca8a04'" stroke-width="1.8" stroke-linecap="round"/>
-      <path v-if="wireLive" :d="wirePath" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" :opacity=".15 + .1 * Math.sin(time * 9)"/>
+      <path :d="wirePath" fill="none" stroke="#0f172a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+      <path :d="wirePath" fill="none" :stroke="wireLive ? '#fde047' : '#ca8a04'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path v-if="wireLive" :d="wirePath" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" :opacity=".15 + .1 * Math.sin(time * 9)"/>
       <rect :x="it.ax - 3.5" :y="it.ay - 3.5" width="7" height="7" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="1"/>
       <rect :x="it.bx - 3.5" :y="it.by - 3.5" width="7" height="7" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="1"/>
       <g v-if="wirePulse" :transform="'translate(' + wirePulse[0] + ' ' + wirePulse[1] + ')'">
