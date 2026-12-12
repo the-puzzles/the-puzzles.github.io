@@ -50,7 +50,7 @@ Pages whose colours carry real meaning (flags, buoys, navigation lights) add `da
 
 ## Chain Reaction share links
 
-Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `CHAINREACTION_LINKS.md`. Each part's type is its position in `CODE_TYPES`: only ever append new parts to the end of that list, or links already sent will break.
+Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `CHAINREACTION_LINKS.md`. Each part's type is its position in `CODE_TYPES`: only ever append new parts to the end of that list, or links already sent will break. WOW links (`#w=`) are a WOW's position in `SHOWCASES`, so new WOWs also go at the end of that list.
 
 ## Visual conventions
 
