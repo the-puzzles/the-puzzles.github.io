@@ -120,7 +120,7 @@ h1 {
 .rot-handle { cursor: grab; }
 .hint-ghost { opacity: .38; pointer-events: none; animation: hint-ghost 1.6s ease-in-out infinite alternate; }
 @keyframes hint-ghost { from { opacity: .2; } to { opacity: .5; } }
-.btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.btn.hint { background: #2a1f05; border-color: #fde047; color: #fde047; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .btn.hint .hold-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(253, 224, 71, .35); pointer-events: none; }
 .btn.hint .hold-label { position: relative; }
 .hint-text { color: #fde047; font-size: .78rem; text-align: center; margin: -2px 0 8px; }
@@ -2171,7 +2171,7 @@ const STRINGS = {
   sumTitle:    { en: 'Solve it to get the hint', he: 'פתרו כדי לקבל רמז', es: 'Resuélvelo para ver la pista' },
   sumWrong:    { en: 'Not quite, try this one', he: 'לא בדיוק, נסו את זה', es: 'Casi, prueba esta' },
   ok:          { en: 'OK', he: 'אישור', es: 'OK' },
-  hintHold:    { en: 'Hold for a hint (−1 ★)', he: 'החזיקו לרמז (−1 ★)', es: 'Mantén para una pista (−1 ★)' },
+  hintHold:    { en: 'Hold 3 s for a hint (−1 ★)', he: 'החזיקו 3 שניות לרמז (−1 ★)', es: 'Mantén 3 s para una pista (−1 ★)' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
   hintBelt:    { en: 'Then tap 🔗 and belt it to the {t}.', he: 'אחר כך הקישו 🔗 וחברו אותו ברצועה ל{t}.', es: 'Luego toca 🔗 y únelo con una correa a la pieza «{t}».' },
@@ -3022,6 +3022,8 @@ const app = createApp({
     function holdStart(e) {
       if (!canHint()) return;
       e.preventDefault();
+      // keep the press even if the finger drifts a little off the button
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
       const t0 = performance.now();
       clearInterval(holdTimer);
       holdTimer = setInterval(() => {
