@@ -215,6 +215,7 @@ h1 {
   padding: 7px 10px; font-family: inherit; font-size: .85rem;
 }
 .modal-box .link { width: 100%; direction: ltr; font-size: .72rem; color: #8b949e; }
+.share-pic { width: 150px; border-radius: 8px; border: 1px solid #30363d; }
 .qr { width: 220px; height: 220px; background: #fff; border-radius: 10px; padding: 6px; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .modal-box .small { font-size: .72rem; color: #6e7681; text-align: center; }
@@ -368,7 +369,7 @@ h1 {
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
     <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }} · {{ L(level.name) }}</b> {{ T('wowGoal') }}</template>
     <template v-else-if="level.challenge">
-      <b>🔗 {{ T('challenge') }}<template v-if="level.name"> {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
+      <b>🔗 {{ level.title || T('challenge') }}<template v-if="level.name"> · {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
       <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
     </template>
     <template v-else>
@@ -395,6 +396,7 @@ h1 {
   <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}<template v-if="hintList()[hintsShown - 1].belt"> {{ T('hintBelt').replace('{t}', T('p_' + ((level.items.find(i => i.id === hintList()[hintsShown - 1].belt) || {}).type || 'conveyor'))) }}</template></p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
+    <label class="name-row">{{ T('levelName') }} <input v-model="shareTitle" maxlength="30"></label>
     <span>{{ T('shareGets') }}</span>
     <div class="pick-list">
       <span v-for="p in placed.filter(pickable)" :key="p.uid" class="pick-chip on">
@@ -471,6 +473,8 @@ h1 {
   <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
     <div class="modal-box">
       <h3>🔗 {{ shareKind === 'solution' ? T('shareSolTitle') : T('shareTitle') }}</h3>
+      <img v-if="sharePic" class="share-pic" :src="sharePic" alt="">
+      <label v-if="shareKind === 'challenge'" class="name-row">{{ T('levelName') }} <input v-model="shareTitle" maxlength="30"></label>
       <label class="name-row">{{ T('yourName') }} <input v-model="shareName" maxlength="20"></label>
       <div class="qr" v-html="qrSvg"></div>
       <p class="small">{{ T('scanMe') }}</p>
@@ -478,6 +482,10 @@ h1 {
       <div class="modal-row">
         <button class="btn" @click="copyLink">{{ copied ? T('copied') : T('copy') }}</button>
         <button v-if="canSend" class="btn" @click="sendLink">{{ T('sendBtn') }}</button>
+      </div>
+      <div v-if="sharePic" class="modal-row">
+        <button class="btn ghost" @click="copyPicture">{{ picCopied ? T('picCopied') : T('copyPic') }}</button>
+        <button class="btn ghost" @click="savePicture">⬇ {{ T('savePic') }}</button>
         <button class="btn ghost" @click="shareOpen = false">{{ T('close') }}</button>
       </div>
     </div>
@@ -2088,6 +2096,12 @@ const STRINGS = {
   scanMe:      { en: 'Scan with a phone camera, or send the link.', he: 'סרקו במצלמת הטלפון או שלחו את הקישור.', es: 'Escanéalo con la cámara del móvil o envía el enlace.' },
   copy:        { en: 'Copy link', he: 'העתק קישור', es: 'Copiar enlace' },
   copied:      { en: 'Copied ✓', he: 'הועתק ✓', es: 'Copiado ✓' },
+  copyPic:     { en: 'Copy picture', he: 'העתיקו תמונה', es: 'Copiar imagen' },
+  savePic:     { en: 'Save picture', he: 'שמרו תמונה', es: 'Guardar imagen' },
+  picCopied:   { en: 'Picture copied!', he: 'התמונה הועתקה!', es: '¡Imagen copiada!' },
+  picParts:    { en: '{n} parts', he: '{n} חלקים', es: '{n} piezas' },
+  picPart:     { en: '1 part', he: 'חלק אחד', es: '1 pieza' },
+  levelName:   { en: 'Level name', he: 'שם השלב', es: 'Nombre del nivel' },
   sendBtn:     { en: 'Send…', he: 'שלח…', es: 'Enviar…' },
   close:       { en: 'Close', he: 'סגור', es: 'Cerrar' },
   challenge:   { en: 'Challenge', he: 'אתגר', es: 'Reto' },
@@ -2154,6 +2168,9 @@ const EXTRA_TYPES = PART_TYPES.filter(t => !GOAL_TYPES[t] && t !== 'barrier');
 
 // A challenge travels inside the link: one 7-character base-36 chunk per fixed part
 // (type, x/10, y/10, rot/15, flip), then the friend's parts, then the creator's name.
+// the creator's name and the level's own name end a challenge link; dots in them are escaped
+const nameEnc = s => encodeURIComponent(s).replace(/\./g, '%2E');
+const nameTail = (name, title) => (name || title ? '.' + nameEnc(name || '') : '') + (title ? '.' + nameEnc(title) : '');
 const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 // Part numbers inside shared links. Only ever append to this list: links already sent depend on
 // these positions.
@@ -2212,11 +2229,12 @@ function decodeChallenge(code) {
     if (!t) return null;
     inv[t] = (inv[t] || 0) + 1;
   }
-  let name = '';
-  try { name = decodeURIComponent(rest.join('.')).slice(0, 20); } catch (e) {}
+  // after the creator's name may come the level's own name; dots inside both are escaped
+  let name = '', title = '';
+  try { name = decodeURIComponent(rest[0] || '').slice(0, 20); title = decodeURIComponent(rest.slice(1).join('.')).slice(0, 30); } catch (e) {}
   const goals = items.map(it => GOAL_TYPES[it.type] && goalOf(it.type, it.id)).filter(Boolean);
   if (!goals.length) return null;
-  return { challenge: true, code: parts.slice(0, 5).join('.'), name, items, inv, goals, par };
+  return { challenge: true, code: parts.slice(0, 5).join('.'), name, title, items, inv, goals, par };
 }
 const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 let qrLoading = null;
@@ -2854,6 +2872,7 @@ const app = createApp({
     }
     const shareOpen = ref(false);
     const shareName = ref('');
+    const shareTitle = ref('');
     const shareCode = ref('');
     const shareKind = ref('challenge');
     const watching = shallowRef(null);
@@ -2882,7 +2901,7 @@ const app = createApp({
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value, stars: stars.value, hinted: hinted.value, layouts, sound: soundOn.value,
-          challenge: challenge.value ? challenge.value.code + (challenge.value.name ? '.' + encodeURIComponent(challenge.value.name) : '') : null,
+          challenge: challenge.value ? challenge.value.code + nameTail(challenge.value.name, challenge.value.title) : null,
           name: shareName.value }));
       } catch (e) {}
     }
@@ -3251,7 +3270,7 @@ const app = createApp({
       const name = shareName.value.trim();
       if (shareKind.value === 'solution')
         return location.origin + location.pathname + '#s=' + shareCode.value + (name ? '~' + encodeURIComponent(name) : '');
-      return location.origin + location.pathname + '#c=' + shareCode.value + (name ? '.' + encodeURIComponent(name) : '');
+      return location.origin + location.pathname + '#c=' + shareCode.value + nameTail(name, shareTitle.value.trim());
     });
     async function drawQr() {
       if (!shareOpen.value) return;
@@ -3264,12 +3283,71 @@ const app = createApp({
       } catch (e) { qrSvg.value = ''; }
     }
     watch([shareLink, shareOpen], drawQr);
+
+    // A picture of the board to share with the link: the live SVG is copied with the colours it takes from
+    // the stylesheet written onto each element, drawn onto a canvas and framed with the level's name.
+    const sharePic = ref(''), picCopied = ref(false);
+    let sharePicBlob = null;
+    const PIC_PROPS = ['fill', 'stroke', 'stroke-width', 'opacity', 'fill-opacity', 'stroke-opacity', 'display', 'visibility',
+      'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-size', 'font-weight', 'font-family'];
+    const canSendPic = !!(navigator.canShare && (() => { try { return navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] }); } catch (e) { return false; } })());
+    function boardSvgText() {
+      const src = svgEl.value;
+      const copy = src.cloneNode(true);
+      const from = src.querySelectorAll('*'), to = copy.querySelectorAll('*'), drop = [];
+      for (let i = 0; i < from.length; i++) {
+        const cl = to[i].classList;
+        if (cl && (cl.contains('sel-ring') || cl.contains('hint-ghost') || cl.contains('pick-ring'))) { drop.push(to[i]); continue; }
+        const cs = getComputedStyle(from[i]);
+        to[i].setAttribute('style', PIC_PROPS.map(p => p + ':' + cs.getPropertyValue(p)).join(';'));
+      }
+      drop.forEach(n => n.remove());
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      copy.setAttribute('width', 800); copy.setAttribute('height', 1000);
+      return new XMLSerializer().serializeToString(copy);
+    }
+    async function makePicture() {
+      sharePic.value = ''; sharePicBlob = null;
+      if (!svgEl.value) return;
+      try {
+        const url = URL.createObjectURL(new Blob([boardSvgText()], { type: 'image/svg+xml' }));
+        const img = new Image();
+        await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = url; });
+        const c = document.createElement('canvas'); c.width = 840; c.height = 1160;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0d1117'; g.fillRect(0, 0, c.width, c.height);
+        g.textAlign = 'center'; g.fillStyle = '#a3e635'; g.font = '800 44px system-ui, sans-serif';
+        g.fillText(T('title'), 420, 62);
+        g.drawImage(img, 20, 90, 800, 1000);
+        URL.revokeObjectURL(url);
+        const lv = level.value;
+        const name = lv.challenge ? lv.title || T('challenge') : lv.sandbox ? shareTitle.value.trim() || T('sandbox') : lv.showcase ? T('wow') : (levelIdx.value + 1) + '. ' + L(lv.name);
+        const tail = shareKind.value === 'solution' && !lv.showcase ? '  ' + '★'.repeat(lastStars.value || 0) + '  ' + (placed.value.length === 1 ? T('picPart') : T('picParts').replace('{n}', placed.value.length)) : '';
+        g.fillStyle = '#e6edf3'; g.font = '700 30px system-ui, sans-serif';
+        g.fillText(name + tail, 420, 1132);
+        sharePicBlob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+        sharePic.value = c.toDataURL('image/png');
+      } catch (e) { sharePic.value = ''; }
+    }
+    watch(shareOpen, open => { picCopied.value = false; if (open) makePicture(); });
+    watch(shareTitle, () => { if (shareOpen.value) makePicture(); });
+    async function copyPicture() {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': sharePicBlob })]); picCopied.value = true; } catch (e) {}
+    }
+    function savePicture() {
+      const a = document.createElement('a'); a.href = sharePic.value; a.download = 'chain-reaction.png'; a.click();
+    }
     watch(shareName, () => persist());
     async function copyLink() {
       try { await navigator.clipboard.writeText(shareLink.value); copied.value = true; } catch (e) {}
     }
+    // sends the picture along with the link wherever the device can share files, otherwise just the link
     async function sendLink() {
       const text = shareKind.value === 'solution' ? T('solText') : T('shareText');
+      if (canSendPic && sharePicBlob) {
+        const file = new File([sharePicBlob], 'chain-reaction.png', { type: 'image/png' });
+        try { await navigator.share({ title: T('title'), text: text + ' ' + shareLink.value, files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      }
       try { await navigator.share({ title: T('title'), text, url: shareLink.value }); } catch (e) {}
     }
     // A solution link carries the level (a number, or a whole challenge) and the parts that solved it.
@@ -3424,7 +3502,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
