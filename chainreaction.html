@@ -2560,8 +2560,6 @@ const PartShape = {
       if (s.sigT === undefined) s.sigT = this.time;
       return s.sigT;
     },
-    // a gate's cable has done its job once the gate is open, and fades away so the doorway is clear
-    wireFade() { this.time; const g = this.it.dst && this.it.dst.gate; if (!g || !g.open || this.it.dst.type !== 'gate') return 1; return Math.max(0, 1 - (this.time - g.openT - .3) / .5); },
     wireLive() { const t0 = this.wireFiredT; return t0 !== null && this.time - t0 > .35; },
     wirePulse() {
       const t0 = this.wireFiredT; if (t0 === null) return null;
@@ -2786,7 +2784,7 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#334155" :stroke-width="(it.t || 5) * 2" stroke-linecap="round"/>
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
-    <g v-else-if="ty === 'wire'" pointer-events="none" :opacity="wireFade">
+    <g v-else-if="ty === 'wire'" pointer-events="none">
       <path :d="wirePath" fill="none" stroke="#0f172a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
       <path :d="wirePath" fill="none" :stroke="wireLive ? '#fde047' : '#ca8a04'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
       <path v-if="wireLive" :d="wirePath" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" :opacity=".15 + .1 * Math.sin(time * 9)"/>
