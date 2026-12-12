@@ -8,7 +8,7 @@ Single-page HTML games, each self-contained in one file. No build step, no depen
 index.html        — game gallery / landing page
 <game>.html       — one file per game
 manifest.json     — PWA manifest
-sw.js             — service worker
+sw.js             — service worker (saves every game for offline play; see below)
 icon.svg          — app icon
 theme.js          — hidden Design Lab (site-wide theme layer)
 ```
@@ -25,6 +25,10 @@ theme.js          — hidden Design Lab (site-wide theme layer)
 1. Create `<game>.html` — copy the shell from an existing game (xo.html is the simplest template).
 2. Add a card in `index.html` — follow the exact card pattern: `.card.<game>` class, hover/icon/title/rule-dot/play-btn styles in the `<style>` block.
 3. Each game needs: back link → `index.html`, lang toggle (en/he minimum), score bar, status line, mode bar (2p / easy / hard as applicable), new-game + reset-scores buttons.
+
+## Offline
+
+`sw.js` downloads every game when it installs and refreshes them weekly (background sync for the installed app in Chrome/Edge, otherwise on the first online visit after a week). It finds pages through the `href` in each `card-<game>.js` loaded by `index.html`, then the `src`/`href` files each page loads, so a new game needs nothing extra. Files a page only reaches through `fetch()` in code aren't found that way.
 
 ## Hidden Education section
 
