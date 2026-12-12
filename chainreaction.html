@@ -941,6 +941,8 @@ function explode(w, d) {
   // nearby dynamite goes off almost at once, so a row of sticks chains
   for (const o of w.dynamites) if (o !== d && !o.boomed && Math.hypot(o.x - d.x, o.y - d.y) < BLAST_R && (o.litT < 0 || o.fuse > 0.15)) { o.litT = w.t; o.fuse = 0.15; }
 }
+// scissors cut a rope anywhere their blades reach, not only at the pivot
+const SNIP_R = 15;
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
@@ -1164,7 +1166,7 @@ function step(w) {
     for (const sc of w.scissors) {
       const abx = b.x - r.x, aby = b.y - r.y, l2 = abx * abx + aby * aby;
       const u = Math.max(0, Math.min(1, ((sc.x - r.x) * abx + (sc.y - r.y) * aby) / l2));
-      if (Math.hypot(r.x + abx * u - sc.x, r.y + aby * u - sc.y) < 9) { r.cut = true; sc.snipT = w.t; w.events.push({ t: 'snip' }); }
+      if (Math.hypot(r.x + abx * u - sc.x, r.y + aby * u - sc.y) < SNIP_R) { r.cut = true; sc.snipT = w.t; w.events.push({ t: 'snip' }); }
     }
     if (r.cut) continue;
     const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy);
