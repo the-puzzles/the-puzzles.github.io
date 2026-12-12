@@ -758,7 +758,7 @@ function buildWorld(level, placed) {
         break;
       case 'lamp':
         // flip means "starts switched off"; a wired button switches it on
-        it.lamp = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), on: !it.flip && !linked.has(it.id) };
+        it.lamp = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), on: !it.flip && !linked.has(it.id), reach: LAMP_L };
         seg(x - Math.cos(a) * 6, y - Math.sin(a) * 6, x - Math.cos(a) * 6, y - Math.sin(a) * 6, 8);
         w.lamps.push(it.lamp);
         break;
@@ -832,6 +832,8 @@ function buildWorld(level, placed) {
     }
     if (best) { r.ball = best; r.L = Math.max(20, Math.hypot(best.x - r.x, best.y - r.y)); }
   }
+  // light stops at the first wall in front of the lamp
+  for (const l of w.lamps) for (const s of w.walls) l.reach = Math.min(l.reach, Math.max(0, rayToSeg(l.x, l.y, l.dx, l.dy, s) - s.t));
   return w;
 }
 
@@ -866,7 +868,7 @@ function burn(w, live) {
     const l = w.lamps.find(l => {
       if (!l.on) return false;
       const rx = g.x - l.x, ry = g.y - l.y, along = rx * l.dx + ry * l.dy;
-      return along > 10 && along < LAMP_L && Math.abs(rx * l.dy - ry * l.dx) < LAMP_HW;
+      return along > 10 && along < l.reach && Math.abs(rx * l.dy - ry * l.dx) < LAMP_HW;
     });
     g.hot = l ? [g.x + l.dx * FOCAL, g.y + l.dy * FOCAL] : null;
     g.heat = l ? g.heat + DT : 0;
@@ -971,6 +973,13 @@ function segSegDist(ax, ay, bx, by, cx, cy, ex, ey) {
   const d = (x1, y1, x2, y2, x3, y3) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
   if ((d(ax, ay, bx, by, cx, cy) > 0) !== (d(ax, ay, bx, by, ex, ey) > 0) && (d(cx, cy, ex, ey, ax, ay) > 0) !== (d(cx, cy, ex, ey, bx, by) > 0)) return 0;
   return Math.min(pt(ax, ay, cx, cy, ex, ey), pt(bx, by, cx, cy, ex, ey), pt(cx, cy, ax, ay, bx, by), pt(ex, ey, ax, ay, bx, by));
+}
+// distance along a ray to where it crosses segment s, or Infinity if it never does
+function rayToSeg(x, y, dx, dy, s) {
+  const ex = s.bx - s.ax, ey = s.by - s.ay, den = dx * ey - dy * ex;
+  if (Math.abs(den) < 1e-9) return Infinity;
+  const t = ((s.ax - x) * ey - (s.ay - y) * ex) / den, u = ((s.ax - x) * dy - (s.ay - y) * dx) / den;
+  return t > 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
 function launch(w, k) {
   if (k.v || k.done) return;
@@ -2568,9 +2577,11 @@ const PartShape = {
       const d = this.time - l.seenOnT;
       return d > .5 ? 1 : [1, .1, .9, 0, .6, .2, 1][Math.floor(d / .5 * 7)];
     },
+    lampReach() { const l = this.it.lamp; return Math.max(16, Math.min(260, l ? l.reach : 260)); },
     lampMotes() {
       const t = this.time;
-      return [0, 1, 2, 3, 4, 5].map(k => { const q = ((t * .25 + k / 6) % 1); return { x: 20 + q * 230, y: Math.sin(t * 1.5 + k * 2) * (6 + q * 14), o: .7 * Math.sin(q * Math.PI) }; });
+      const R = Math.max(0, this.lampReach - 24);
+      return [0, 1, 2, 3, 4, 5].map(k => { const q = ((t * .25 + k / 6) % 1); return { x: 20 + q * R, y: Math.sin(t * 1.5 + k * 2) * (6 + q * R / 16), o: .7 * Math.sin(q * Math.PI) }; });
     },
     lensSmoke() {
       const t = this.time; if (this.lensHeat < 1) return [];
@@ -2819,7 +2830,7 @@ const PartShape = {
     </g>
     <g v-else-if="ty === 'lamp'" :transform="rot">
       <g v-if="lampOn" :opacity="lampGlow" pointer-events="none">
-        <path d="M14 -9L260 -26L260 26L14 9Z" fill="url(#cr-beam)"/>
+        <path :d="'M14 -9L' + lampReach + ' ' + (-9 - lampReach / 15) + 'L' + lampReach + ' ' + (9 + lampReach / 15) + 'L14 9Z'" fill="url(#cr-beam)"/>
         <circle v-for="(m, i) in lampMotes" :key="i" :cx="m.x" :cy="m.y" r="1.3" fill="#fef9c3" :opacity="m.o"/>
         <circle cx="9" :r="15 + Math.sin(time * 6) * 2" fill="#fde047" opacity=".28"/>
         <path v-for="k in 6" :key="'r' + k" :transform="'rotate(' + (k * 60 + time * 30) + ' 9 0)'" d="M9 -13L9 -18" stroke="#fde047" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
