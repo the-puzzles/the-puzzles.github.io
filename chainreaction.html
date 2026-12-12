@@ -564,7 +564,7 @@ function ends(x, y, len, deg) {
 }
 
 function buildWorld(level, placed) {
-  const w = { t: 0, balls: [], segs: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
+  const w = { t: 0, balls: [], segs: [], walls: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
               gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
@@ -581,13 +581,13 @@ function buildWorld(level, placed) {
     w.items.push(it);
     switch (it.type) {
       case 'wall':
-        seg(it.ax, it.ay, it.bx, it.by, it.t || 5);
+        w.walls.push(seg(it.ax, it.ay, it.bx, it.by, it.t || 5));
         break;
       case 'plank': case 'longplank':
         seg(...ends(x, y, PART[it.type].len, rot), 5);
         break;
       case 'barrier':
-        seg(...ends(x, y, it.len || PART.barrier.len, rot), 6);
+        w.walls.push(seg(...ends(x, y, it.len || PART.barrier.len, rot), 6));
         break;
       case 'spring':
         it.seg = seg(...ends(x, y, PART.spring.len, rot), 6, { spring: KICK, snx: Math.sin(a), sny: -Math.cos(a), hitT: -9 });
@@ -925,6 +925,14 @@ function launch(w, k) {
   k.v = ROCKET_V; k.fireT = w.t;
   w.events.push({ t: 'rocket' });
 }
+// wind stops at walls: anything with a wall between it and the fan is out of the fan's reach
+function crossesSeg(x1, y1, x2, y2, s) {
+  const d = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d1 = d(s.ax, s.ay, s.bx, s.by, x1, y1), d2 = d(s.ax, s.ay, s.bx, s.by, x2, y2);
+  const d3 = d(x1, y1, x2, y2, s.ax, s.ay), d4 = d(x1, y1, x2, y2, s.bx, s.by);
+  return (d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0);
+}
+const windBlocked = (w, x1, y1, x2, y2) => w.walls.some(s => crossesSeg(x1, y1, x2, y2, s));
 function placeRocket(k) {
   const s = k.seg;
   s.ax = k.x - k.dx * 16; s.ay = k.y - k.dy * 16; s.bx = k.x + k.dx * 16; s.by = k.y + k.dy * 16;
@@ -1089,7 +1097,7 @@ function step(w) {
     for (const f of w.fans) {
       if (!f.on) continue;
       const rx = b.x - f.x, ry = b.y - f.y, along = rx * f.dx + ry * f.dy, perp = Math.abs(rx * f.dy - ry * f.dx);
-      if (along > 0 && along < FAN_L && perp < FAN_HW + b.r) {
+      if (along > 0 && along < FAN_L && perp < FAN_HW + b.r && !windBlocked(w, f.x, f.y, b.x, b.y)) {
         const acc = Math.min(FAN_F * (1 - 0.5 * along / FAN_L) / b.m, b.lift ? 1100 : 2600);
         ax += f.dx * acc; ay += f.dy * acc;
       }
@@ -1152,7 +1160,7 @@ function step(w) {
     const inWind = w.fans.some(f => {
       if (!f.on) return false;
       const rx = wm.x - f.x, ry = wm.y - f.y, along = rx * f.dx + ry * f.dy;
-      return along > 0 && along < FAN_L && Math.abs(rx * f.dy - ry * f.dx) < FAN_HW + 20;
+      return along > 0 && along < FAN_L && Math.abs(rx * f.dy - ry * f.dx) < FAN_HW + 20 && !windBlocked(w, f.x, f.y, wm.x, wm.y);
     });
     wm.spin = inWind ? Math.min(1, wm.spin + 2 * DT) : Math.max(0, wm.spin - 0.5 * DT);
     wm.ang += wm.spin * 14 * DT;
