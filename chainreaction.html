@@ -762,7 +762,11 @@ function buildWorld(level, placed) {
     if (it && it.drive && isBeltSource(w, it.drive)) { s.drive = it.drive; s.belt = s.beltOn * beltPower(w, it.drive); }
   }
   for (const g of w.gears) {
-    for (const o of w.gears) if (o !== g && Math.hypot(o.x - g.x, o.y - g.y) < GEAR_R * 2 + 8) g.mesh.push(o);
+    // gears mesh only when their teeth just touch: pushed on top of each other they jam
+    for (const o of w.gears) {
+      const d = Math.hypot(o.x - g.x, o.y - g.y);
+      if (o !== g && d >= GEAR_R * 2 - 10 && d <= GEAR_R * 2 + 10) g.mesh.push(o);
+    }
   }
   for (let i = 0; i + 1 < w.portals.length; i += 2) {
     w.portals[i].pair = w.portals[i + 1];
