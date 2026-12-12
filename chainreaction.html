@@ -2094,6 +2094,39 @@ const LEVELS = [
       {type: "wall", ax: 278, ay: 282, bx: 278, by: 246, t: 2},
     ],
   },
+  {
+    name: {en: "Wait for it", he: "חכו לזה", es: "Espera un poco"},
+    goal: {en: "The balloon is shut in a box until the marble reaches the button that opens it. Aim a cannon at the box and set a candle over its fuse so the shot waits for the gate.", he: "הבלון נעול בקופסה עד שהגולה מגיעה לכפתור שפותח אותה. כוונו תותח אל הקופסה והציבו נר מעל הפתיל שלו, כך שהירייה תחכה לשער.", es: "El globo está encerrado en una caja hasta que la canica llega al botón que la abre. Apunta un cañón a la caja y pon una vela sobre su mecha para que el disparo espere a la puerta."},
+    par: 5, inv: {gear: 1, fan: 1, plank: 1, cannon: 1, candle: 1},
+    goals: [{type: "bell", id: "bl"}],
+    hint: [{type: "gear", x: 40, y: 50, belt: "c"}, {type: "fan", x: 280, y: 20, rot: 90}, {type: "plank", x: 140, y: 430, rot: 30}, {type: "cannon", x: 220, y: 360, rot: 345}, {type: "candle", x: 201, y: 374, flip: true}],
+    items: [
+      {type: "wall", ax: 190, ay: 0, bx: 190, by: 400, t: 6},
+      {type: "wall", ax: 0, ay: 160, bx: 190, by: 160, t: 6},
+      {type: "wall", ax: 190, ay: 240, bx: 400, by: 240, t: 6},
+      {type: "motor", id: "mo", x: 30, y: 30},
+      {type: "gear", id: "g1", x: 30, y: 90, drive: "mo"},
+      {type: "conveyor", id: "c", x: 95, y: 145, idle: true},
+      {type: "marble", id: "m", x: 95, y: 130},
+      {type: "portal", x: 15, y: 138},
+      {type: "portal", x: 220, y: 40},
+      {type: "wall", ax: 205, ay: 130, bx: 330, by: 160},
+      {type: "gate", id: "gt", ax: 335, ay: 110, bx: 335, by: 168},
+      {type: "windmill", id: "wm", x: 300, y: 55, link: "gt"},
+      {type: "portal", x: 380, y: 200},
+      {type: "portal", x: 40, y: 180},
+      {type: "wall", ax: 20, ay: 250, bx: 75, by: 265},
+      {type: "danger", x: 110, y: 478},
+      {type: "wall", ax: 150, ay: 370, bx: 188, by: 385},
+      {type: "wall", ax: 140, ay: 480, bx: 290, by: 494},
+      {type: "button", id: "bt", x: 305, y: 497, link: "gd"},
+      {type: "wall", ax: 330, ay: 280, bx: 400, by: 280},
+      {type: "wall", ax: 330, ay: 400, bx: 400, by: 400},
+      {type: "gate", id: "gd", ax: 330, ay: 280, bx: 330, by: 400},
+      {type: "bell", id: "bl", x: 368, y: 335},
+      {type: "wall", ax: 368, ay: 321, bx: 368, by: 280, t: 2},
+    ],
+  },
 ];
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
@@ -2404,7 +2437,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 5, 5, 6];
+const WORLD_SIZES = [10, 10, 5, 5, 7];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
