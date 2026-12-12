@@ -768,7 +768,7 @@ function buildWorld(level, placed) {
         break;
       case 'candle':
         // flip means "starts lit"
-        it.candle = { x, y, fx: x, fy: y - 22, lit: !!it.flip, litT: it.flip ? 0 : -9, heat: 0 };
+        it.candle = { x, y, fx: x, fy: y - 22, lit: !!it.flip, litT: it.flip ? 0 : -9, heat: 0, burnt: 0 };
         seg(x, y - 9, x, y + 12, 6);
         w.candles.push(it.candle);
         break;
@@ -863,6 +863,11 @@ function burn(w, live) {
     if (c.lit && c.windT > BLOW_T) { c.lit = false; c.heat = 0; w.events.push({ t: 'click' }); }
   }
   const fires = [];
+  // a lit candle burns down slowly, its flame going down with it, and goes out for good once it is a stub
+  for (const c of w.candles) if (c.lit) {
+    c.burnt = Math.min(BURN_MAX, c.burnt + BURN_RATE * DT); c.fy = c.y - 22 + c.burnt;
+    if (c.burnt >= BURN_MAX) { c.lit = false; c.spent = true; }
+  }
   for (const c of w.candles) if (c.lit) fires.push([c.fx, c.fy]);
   for (const g of w.lenses) {
     const l = w.lamps.find(l => {
@@ -877,7 +882,7 @@ function burn(w, live) {
   if (!fires.length) return;
   const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
   for (const c of w.candles) {
-    if (c.lit) continue;
+    if (c.lit || c.spent) continue;
     c.heat = near(c.fx, c.fy, FIRE_R) && !c.windT ? c.heat + DT : 0;
     if (c.heat > CATCH_T) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
   }
@@ -981,6 +986,7 @@ function rayToSeg(x, y, dx, dy, s) {
   const t = ((s.ax - x) * ey - (s.ay - y) * ex) / den, u = ((s.ax - x) * dy - (s.ay - y) * dx) / den;
   return t > 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
+const BURN_RATE = 0.5, BURN_MAX = 8;
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
@@ -2637,6 +2643,7 @@ const PartShape = {
       const t = this.time, c = this.it.candle; if (!c || c.litT < 0) return 0;
       return Math.min(1, Math.max(0, (t - Math.max(0, c.litT)) / 6));
     },
+    candleBurnt() { this.time; const c = this.it.candle; return c ? c.burnt || 0 : 0; },
     candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
     rocketT() { this.time;
       const k = this.it.rocket;
@@ -2917,22 +2924,24 @@ const PartShape = {
     </g>
     <g v-else-if="ty === 'candle'">
       <g v-if="candleLit" pointer-events="none">
-        <circle cy="-24" :r="16 + Math.sin(time * 5) * 2 + Math.sin(time * 13) * 1" fill="#fb923c" :opacity=".16 * candleFlame.s"/>
-        <circle cy="-24" :r="30 + Math.sin(time * 4) * 3" fill="#fde68a" :opacity=".06 * candleFlame.s"/>
+        <circle :cy="candleBurnt - 24" :r="16 + Math.sin(time * 5) * 2 + Math.sin(time * 13) * 1" fill="#fb923c" :opacity=".16 * candleFlame.s"/>
+        <circle :cy="candleBurnt - 24" :r="30 + Math.sin(time * 4) * 3" fill="#fde68a" :opacity=".06 * candleFlame.s"/>
       </g>
-      <rect x="-5" y="-9" width="10" height="21" rx="2" fill="#fef3c7" stroke="#d6a26a" stroke-width="1"/>
+      <rect x="-5" :y="candleBurnt - 9" width="10" :height="21 - candleBurnt" rx="2" fill="#fef3c7" stroke="#d6a26a" stroke-width="1"/>
       <!-- wax runs down the side while it burns -->
+      <g :transform="'translate(0 ' + candleBurnt + ')'">
       <path v-if="candleDrip" :d="'M-5 -8Q-6.5 ' + (-8 + candleDrip * 5) + ' -5 ' + (-8 + candleDrip * 10) + 'Q-3.5 ' + (-8 + candleDrip * 5) + ' -3 -8Z'" fill="#fde68a" stroke="#d6a26a" stroke-width=".6"/>
       <path v-if="candleDrip > .5" :d="'M3 -8Q4.6 ' + (-8 + candleDrip * 3) + ' 3.6 ' + (-8 + (candleDrip - .5) * 12) + 'Q2.4 ' + (-8 + candleDrip * 3) + ' 2 -8Z'" fill="#fde68a" stroke="#d6a26a" stroke-width=".6"/>
-      <rect x="-9" y="11" width="18" height="4" rx="1.5" fill="#94a3b8"/>
       <line x1="0" y1="-9" x2="0" y2="-14" :stroke="candleEmber ? '#f97316' : '#1e293b'" stroke-width="1.4"/>
-      <g v-if="candleLit" :transform="'translate(0 -15) rotate(' + candleFlame.lean + ') scale(' + candleFlame.sx + ' ' + candleFlame.sy + ')'">
+      </g>
+      <rect x="-9" y="11" width="18" height="4" rx="1.5" fill="#94a3b8"/>
+      <g v-if="candleLit" :transform="'translate(0 ' + (candleBurnt - 15) + ') rotate(' + candleFlame.lean + ') scale(' + candleFlame.sx + ' ' + candleFlame.sy + ')'">
         <path d="M0 -15Q7 -5 3.5 0Q0 3 -3.5 0Q-7 -5 0 -15Z" fill="#f97316"/>
         <path d="M0 -10Q4 -3 2 0Q0 1.8 -2 0Q-4 -3 0 -10Z" fill="#fde047"/>
         <ellipse cy="-1" rx="1.8" ry="2.2" fill="#60a5fa" opacity=".85"/>
       </g>
-      <path v-for="(p, i) in candleSparks" :key="'s' + i" :transform="'translate(0 -22) rotate(' + p.a + ')'" :d="'M0 ' + (-4 - p.d) + 'L0 ' + (-8 - p.d * 1.6)" stroke="#fde047" stroke-width="1.6" stroke-linecap="round" :opacity="p.o" pointer-events="none"/>
-      <circle v-for="(p, i) in candleSmoke" :key="'k' + i" :cx="p.x" :cy="p.y" :r="p.r" fill="#94a3b8" :opacity="p.o" pointer-events="none"/>
+      <path v-for="(p, i) in candleSparks" :key="'s' + i" :transform="'translate(0 ' + (candleBurnt - 22) + ') rotate(' + p.a + ')'" :d="'M0 ' + (-4 - p.d) + 'L0 ' + (-8 - p.d * 1.6)" stroke="#fde047" stroke-width="1.6" stroke-linecap="round" :opacity="p.o" pointer-events="none"/>
+      <circle v-for="(p, i) in candleSmoke" :key="'k' + i" :cx="p.x" :cy="p.y + candleBurnt" :r="p.r" fill="#94a3b8" :opacity="p.o" pointer-events="none"/>
       <rect class="hit" x="-12" y="-34" width="24" height="50"/>
     </g>
     <g v-else-if="ty === 'rocket'">
