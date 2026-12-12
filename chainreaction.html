@@ -3380,7 +3380,8 @@ const app = createApp({
       raf = requestAnimationFrame(loop);
     }
     function stop() {
-      if (running.value && result.value !== 'win' && now() >= MIN_TRY_S && layoutSig() !== lastTrySig) {
+      // a machine that ran to its end counts however quickly it failed; one stopped early has to have run a while
+      if (running.value && result.value !== 'win' && (result.value === 'fail' || now() >= MIN_TRY_S) && layoutSig() !== lastTrySig) {
         fails.value++;
         lastTrySig = layoutSig();
       }
