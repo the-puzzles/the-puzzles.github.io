@@ -2545,6 +2545,8 @@ const PartShape = {
       return `M0 0L0 -14A14 14 0 ${f > .5 ? 1 : 0} 1 ${x} ${y}Z`;
     },
     starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
+    // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
+    trapAng() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const t = this.time - g.openT; return 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t); },
     gateOp() { this.time; const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
   },
   template: `
@@ -2779,9 +2781,11 @@ const PartShape = {
       <circle r="1.6" fill="#1e293b"/>
       <circle class="hit" r="16"/>
     </g>
-    <g v-else-if="ty === 'trapdoor'" :transform="rot" :opacity="gateOp">
-      <rect x="-45" y="-5" width="90" height="10" rx="2" fill="#facc15" stroke="#713f12" stroke-width="1.2"/>
-      <path d="M-38 -5l8 10M-24 -5l8 10M-10 -5l8 10M4 -5l8 10M18 -5l8 10M32 -5l8 10" stroke="#1e293b" stroke-width="3"/>
+    <g v-else-if="ty === 'trapdoor'" :transform="rot">
+      <g :transform="'rotate(' + trapAng + ' -45 0)'">
+        <rect x="-45" y="-5" width="90" height="10" rx="2" fill="#facc15" stroke="#713f12" stroke-width="1.2"/>
+        <path d="M-38 -5l8 10M-24 -5l8 10M-10 -5l8 10M4 -5l8 10M18 -5l8 10M32 -5l8 10" stroke="#1e293b" stroke-width="3"/>
+      </g>
       <circle cx="-45" r="3" fill="#475569"/>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
     </g>
