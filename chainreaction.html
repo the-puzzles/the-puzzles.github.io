@@ -432,7 +432,8 @@ h1 {
       <b>{{ T('p_' + selPart.type) }}</b>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL')" @click="rotate(-1)">↺</button>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotR')" @click="rotate(1)">↻</button>
-      <button v-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip')" @click="flip">⇄</button>
+      <button v-if="selPart.type === 'candle'" class="icon-btn" :class="{on: selPart.flip}" :title="T(selPart.flip ? 'putOut' : 'lightIt')" @click="flip">{{ selPart.flip ? '🔥' : '🕯️' }}</button>
+      <button v-else-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip')" @click="flip">⇄</button>
       <template v-if="selPart.type === 'barrier'">
         <button class="icon-btn" @click="setLen(-1)">−</button>
         <span class="secs">{{ selPart.len || 100 }}</span>
@@ -2135,6 +2136,8 @@ const STRINGS = {
   rotL:      { en: 'Rotate left', he: 'סובב שמאלה', es: 'Girar a la izquierda' },
   rotR:      { en: 'Rotate right', he: 'סובב ימינה', es: 'Girar a la derecha' },
   flip:      { en: 'Flip', he: 'הפוך', es: 'Voltear' },
+  lightIt:   { en: 'Light the candle', he: 'הדליקו את הנר', es: 'Enciende la vela' },
+  putOut:    { en: 'Put the candle out', he: 'כבו את הנר', es: 'Apaga la vela' },
   remove:    { en: 'Remove', he: 'הסר', es: 'Quitar' },
   help:      { en: 'Drag parts from the tray onto the board. To rotate a part, select it and drag its yellow handle, tap it again, or use the mouse wheel. Drag a part off the board to put it back. Grey parts are fixed.',
                he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
