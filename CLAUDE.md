@@ -28,7 +28,7 @@ theme.js          — hidden Design Lab (site-wide theme layer)
 
 ## Offline
 
-`sw.js` downloads every game when it installs and refreshes them weekly (background sync for the installed app in Chrome/Edge, otherwise on the first online visit after a week). It finds pages through the `href` in each `card-<game>.js` loaded by `index.html`, then the `src`/`href` files each page loads, so a new game needs nothing extra. Files a page only reaches through `fetch()` in code aren't found that way.
+`sw.js` downloads every game when it installs and refreshes them weekly (background sync for the installed app in Chrome/Edge, otherwise on the first online visit after a week). It finds pages through the `href` in each `card-<game>.js` loaded by `index.html`, then the `src`/`href` files each page loads, so a new game needs nothing extra. Files a page only reaches through `fetch()` in code aren't found that way. The gallery's "Save all for offline" button forces a full download (message `'refresh-all'` to the worker).
 
 ## Hidden Education section
 
