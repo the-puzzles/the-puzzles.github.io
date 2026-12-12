@@ -2493,6 +2493,17 @@ const PartShape = {
       const deg = Math.atan2(k.dy, k.dx) * 180 / Math.PI;
       return 'translate(' + (k.x - this.it.x) + ' ' + (k.y - this.it.y) + ') rotate(' + deg + ')';
     },
+    // smoke puffs left behind in flight (kept on the rocket itself, so a new run starts clean); they swell and fade
+    rocketTrail() {
+      const t = this.time, k = this.it.rocket;
+      if (!k || k.fireT < 0) return [];
+      const tr = k.puffs || (k.puffs = []);
+      if (k.v && (!tr.length || t - tr[tr.length - 1].t > 0.025)) tr.push({ x: k.x - k.dx * 22, y: k.y - k.dy * 22, t });
+      // a burst of smoke where it lit
+      if (!k.lit) { k.lit = true; for (let a = 0; a < 6; a++) tr.push({ x: k.x - k.dx * 18 + Math.cos(a) * 6, y: k.y - k.dy * 18 + Math.sin(a * 2) * 6, t, big: 1 }); }
+      while (tr.length && t - tr[0].t > 0.9) tr.shift();
+      return tr.map(p => { const age = (t - p.t) / 0.9; return { x: p.x - this.it.x, y: p.y - this.it.y, r: 3 + age * (p.big ? 14 : 9), o: 0.45 * (1 - age) }; });
+    },
     rocketFlame() { this.time; const k = this.it.rocket; return k && k.v ? 0.6 + 0.4 * Math.sin(this.time * 60) : 0; },
     asleep() { this.time;
       const it = this.it;
@@ -2725,14 +2736,19 @@ const PartShape = {
       </g>
       <rect class="hit" x="-12" y="-34" width="24" height="50"/>
     </g>
-    <g v-else-if="ty === 'rocket'" :transform="rocketT">
-      <path v-if="rocketFlame" :d="'M-16 -5L' + (-26 - rocketFlame * 10) + ' 0L-16 5Z'" fill="#fb923c"/>
-      <path v-if="rocketFlame" :d="'M-16 -3L' + (-21 - rocketFlame * 6) + ' 0L-16 3Z'" fill="#fde047"/>
+    <g v-else-if="ty === 'rocket'">
+      <circle v-for="(p, i) in rocketTrail" :key="i" :cx="p.x" :cy="p.y" :r="p.r" fill="#cbd5e1" :opacity="p.o" pointer-events="none"/>
+      <g :transform="rocketT">
+      <circle v-if="rocketFlame" cx="-24" r="13" fill="#fb923c" opacity=".22" pointer-events="none"/>
+      <path v-if="rocketFlame" :d="'M-16 -6L' + (-32 - rocketFlame * 16) + ' 0L-16 6Z'" fill="#f97316"/>
+      <path v-if="rocketFlame" :d="'M-16 -4L' + (-25 - rocketFlame * 10) + ' 0L-16 4Z'" fill="#fde047"/>
+      <path v-if="rocketFlame" d="M-16 -2L-20 0L-16 2Z" fill="#fff"/>
       <path d="M-16 -7L-22 -12L-18 -5Z M-16 7L-22 12L-18 5Z" fill="#ef4444"/>
       <path d="M-17 -7H6Q18 -7 24 0Q18 7 6 7H-17Z" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/>
       <circle cx="4" r="3.5" fill="#38bdf8" stroke="#1e293b" stroke-width="1"/>
       <path d="M14 -5Q20 -3 24 0Q20 3 14 5Z" fill="#ef4444"/>
       <rect class="hit" x="-26" y="-14" width="52" height="28"/>
+      </g>
     </g>
     <g v-else-if="ty === 'portal'">
       <ellipse rx="15" ry="20" :fill="portalColor" :opacity=".18 + portalFlash * .5"/>
