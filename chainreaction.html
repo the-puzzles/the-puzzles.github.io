@@ -94,6 +94,8 @@ h1 {
 .item.movable { cursor: grab; }
 .item.out { opacity: .35; }
 .item.locked { opacity: .4; }
+/* while choosing what to belt to, a ball resting on a conveyor mustn't catch the tap meant for it */
+.item.passthru { pointer-events: none; }
 .pick-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
 .pick-chip {
   display: flex; flex-direction: column; align-items: center; width: 66px; padding: 3px 2px 4px;
@@ -307,7 +309,7 @@ h1 {
         <line v-for="r in ropeLines()" :key="r.key" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2"
               stroke="#d6a26a" stroke-width="2.2" stroke-linecap="round"></line>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
-           :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item)}"
+           :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item), passthru: belting}"
            :transform="'translate(' + b.x + ' ' + b.y + ')'"
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
