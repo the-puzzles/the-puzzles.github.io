@@ -47,8 +47,16 @@ h1 {
 .lv-btn .hinted { position: absolute; top: -5px; right: -4px; font-style: normal; font-size: .7rem; }
 .lv-btn.active { border-color: #a3e635; color: #e6edf3; background: #1a2410; }
 .lv-btn:hover:not(.active) { border-color: #6e7681; color: #c9d1d9; }
-.lv-btn.wow small { color: #fde047; letter-spacing: 0; }
-.lv-btn.sandbox small { color: #fb7185; letter-spacing: 0; }
+.modes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; }
+.mode-btn {
+  background: #161b22; border: 1px solid #30363d; color: #c9d1d9; border-radius: 999px;
+  padding: 5px 14px; font-family: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; transition: all .15s;
+}
+.mode-btn.wow span { color: #fde047; }
+.mode-btn.sandbox span { color: #fb7185; }
+.mode-btn.challenge span { color: #38bdf8; }
+.mode-btn.active { border-color: #a3e635; background: #1a2410; }
+.mode-btn:hover:not(.active) { border-color: #6e7681; }
 
 .goal-card {
   width: min(400px, calc(100vw - 32px)); background: #161b22; border: 1px solid #30363d;
@@ -192,7 +200,6 @@ h1 {
   font-size: .8rem; color: #fecdd3; text-align: center;
 }
 .pick-bar .btn { padding: 5px 12px; font-size: .8rem; }
-.lv-btn.challenge small { color: #fb7185; letter-spacing: 0; }
 .modal {
   position: fixed; inset: 0; z-index: 300; background: rgba(1,4,9,.75);
   display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -232,6 +239,11 @@ h1 {
   <h1>{{ T('title') }}</h1>
   <p class="tagline">{{ T('tagline') }}</p>
 
+  <div class="modes">
+    <button class="mode-btn wow" :class="{active: levelIdx === -3}" @click="goWow">🤩 <span>{{ T('wow') }}</span></button>
+    <button class="mode-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">🛠️ <span>{{ T('sandbox') }}</span></button>
+    <button v-if="challenge" class="mode-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">🔗 <span>{{ T('challenge') }}</span></button>
+  </div>
   <div class="worlds">
     <button v-for="(w, k) in worlds()" :key="k" class="world-tab" :class="{active: worldView === k, done: w.got === w.max}"
             @click="worldTap(k)">
@@ -243,15 +255,6 @@ h1 {
     <button v-for="i in worldLevels()" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
       <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
       <i v-if="hinted[i]" class="hinted" :title="T('hint')">💡</i>
-    </button>
-    <button v-if="challenge" class="lv-btn challenge" :class="{active: levelIdx === -2}" @click="goLevel(-2)">
-      <b>🔗</b><small>{{ T('challenge') }}</small>
-    </button>
-    <button class="lv-btn wow" :class="{active: levelIdx === -3}" @click="goWow">
-      <b>🤩</b><small>{{ T('wow') }}</small>
-    </button>
-    <button class="lv-btn sandbox" :class="{active: levelIdx === -1}" @click="goLevel(-1)">
-      <b>🛠️</b><small>{{ T('sandbox') }}</small>
     </button>
   </div>
 
