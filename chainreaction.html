@@ -2216,6 +2216,21 @@ const SHOWCASES = [
       { type: 'target', id: 't1', x: 85, y: 396 }, { type: 'target', id: 't2', x: 131, y: 359 },
     ],
   },
+  {
+    name: { en: 'Candle clocks', he: 'שעוני נרות', es: 'Relojes de vela' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'pop', ball: 't1' }, { type: 'pop', ball: 't2' }, { type: 'pop', ball: 't3' }],
+    items: [
+      // three candles burn down over three cannon fuses set ever deeper below their flames (8, 13 and 18 px),
+      // so the cannons fire one after another, about 2.5 s apart; the tilt puts each fuse 5 px lower still
+      { type: 'wall', ax: 30, ay: 126, bx: 120, by: 126 }, { type: 'candle', x: 60, y: 110, flip: true }, { type: 'cannon', x: 84, y: 91, rot: 345 },
+      { type: 'wall', ax: 30, ay: 266, bx: 120, by: 266 }, { type: 'candle', x: 60, y: 250, flip: true }, { type: 'cannon', x: 84, y: 236, rot: 345 },
+      { type: 'wall', ax: 30, ay: 406, bx: 120, by: 406 }, { type: 'candle', x: 60, y: 390, flip: true }, { type: 'cannon', x: 84, y: 381, rot: 345 },
+      { type: 'target', id: 't1', x: 345, y: 77 }, { type: 'target', id: 't2', x: 345, y: 222 }, { type: 'target', id: 't3', x: 345, y: 367 },
+      // a spent cannonball rolls off a shelf under its target to the edge, clear of the targets below
+      { type: 'wall', ax: 300, ay: 108, bx: 385, by: 124 }, { type: 'wall', ax: 300, ay: 253, bx: 385, by: 269 }, { type: 'wall', ax: 300, ay: 398, bx: 385, by: 414 },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
