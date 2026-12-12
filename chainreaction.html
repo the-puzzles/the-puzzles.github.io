@@ -390,7 +390,7 @@ h1 {
     <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
   </div>
   <p v-if="ballNote && !running" class="hint-text">⚪ {{ T('tooClose') }}</p>
-  <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}</p>
+  <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}<template v-if="hintList()[hintsShown - 1].belt"> {{ T('hintBelt').replace('{t}', T('p_' + ((level.items.find(i => i.id === hintList()[hintsShown - 1].belt) || {}).type || 'conveyor'))) }}</template></p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
     <span>{{ T('shareGets') }}</span>
@@ -438,8 +438,8 @@ h1 {
         <button class="icon-btn" @click="setSecs(1)">+</button>
       </template>
       <button v-if="SLEEPY[selPart.type]" class="icon-btn" :class="{on: selPart.sleep}" :title="T('sleepTip')" @click="toggleSleep">💤</button>
-      <button v-if="(selPart.type === 'windmill' || selPart.type === 'gear') && level.sandbox && wsStep === 'build'" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
-      <button v-if="selPart.type === 'motor' && level.sandbox && wsStep === 'build'" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
+      <button v-if="(selPart.type === 'windmill' || selPart.type === 'gear') && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
+      <button v-if="selPart.type === 'motor' && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
       <button v-if="selPart.type === 'windmill' && level.sandbox && wsStep === 'build'" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
@@ -558,6 +558,8 @@ function buildWorld(level, placed) {
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
                ...placed.map(p => ({ ...p, id: 'u' + p.uid, key: 'p' + p.uid, part: p }))];
+  // a part placed in a level can be belted to one of the level's own machines
+  for (const p of all) if (p.part && p.belt) { const t = all.find(i => !i.part && i.id === p.belt); if (t) t.drive = p.id; }
   // anything a button is wired to waits switched off until that button is pressed
   const linked = new Set(all.map(i => i.link).filter(Boolean));
   for (const i of all) if (i.sleep) linked.add(i.id);
@@ -579,7 +581,8 @@ function buildWorld(level, placed) {
         it.seg = seg(...ends(x, y, PART.spring.len, rot), 6, { spring: KICK, snx: Math.sin(a), sny: -Math.cos(a), hitT: -9 });
         break;
       case 'conveyor':
-        it.seg = seg(...ends(x, y, PART.conveyor.len, rot), 8, { belt: linked.has(it.id) ? 0 : it.flip ? -BELT : BELT, beltOn: it.flip ? -BELT : BELT, id: it.id, wake: it.sleep && it.id });
+        // an idle conveyor stands still until something is belted to it
+        it.seg = seg(...ends(x, y, PART.conveyor.len, rot), 8, { belt: linked.has(it.id) || it.idle ? 0 : it.flip ? -BELT : BELT, beltOn: it.flip ? -BELT : BELT, id: it.id, wake: it.sleep && it.id });
         w.belts.push(it.seg);
         break;
       case 'fan': {
@@ -1997,6 +2000,7 @@ const STRINGS = {
   hintHold:    { en: 'Hold for a hint (−1 ★)', he: 'החזיקו לרמז (−1 ★)', es: 'Mantén para una pista (−1 ★)' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
+  hintBelt:    { en: 'Then tap 🔗 and belt it to the {t}.', he: 'אחר כך הקישו 🔗 וחברו אותו ברצועה ל{t}.', es: 'Luego toca 🔗 y únelo con una correa a la pieza «{t}».' },
   wow:         { en: 'WOW', he: 'וואו', es: 'GUAU' },
   wowGoal:     { en: 'A giant machine is ready. Press Start and watch the chain reaction!', he: 'מכונה ענקית מוכנה. לחצו התחל וצפו בתגובת השרשרת!', es: '¡Una máquina gigante está lista! Pulsa Empezar y mira la reacción en cadena.' },
   wowWin:      { en: 'What a machine! Build your own in the Workshop.', he: 'איזו מכונה! בנו אחת משלכם בסדנה.', es: '¡Menuda máquina! Construye la tuya en el Taller.' },
@@ -2977,6 +2981,16 @@ const app = createApp({
       listen(true);
     }
     function partDown(it, e) {
+      // in a level, a placed gear or motor can be belted to the level's own conveyor, gear or pulley
+      if (belting.value && !running.value && !watching.value && !it.part && !level.value.sandbox && BELT_TARGETS[it.type] && it.id) {
+        e.stopPropagation();
+        const m = placed.value.find(p => p.uid === belting.value);
+        if (!m) { belting.value = null; return; }
+        if (m.belt === it.id) delete m.belt; else m.belt = it.id;
+        rebuild();
+        persist();
+        return;
+      }
       if (running.value || !it.part || watching.value) return;
       if (picking.value) return;
       if (otherStep(it.part)) return;
@@ -3255,12 +3269,16 @@ const app = createApp({
     function shareSolution() {
       const lvl = level.value.challenge ? level.value.code : 'L' + levelIdx.value.toString(36);
       shareKind.value = 'solution';
-      shareCode.value = lvl + '~' + placed.value.map(partChunk).join('');
+      // belts from placed parts to the level's own machines follow as pairs: part index, item index
+      const items = level.value.items || [];
+      const belts = placed.value.map((p, k) => p.belt && items.findIndex(i => i.id === p.belt) >= 0 ? b36(k, 2) + b36(items.findIndex(i => i.id === p.belt), 2) : '').join('');
+      shareCode.value = lvl + '~' + placed.value.map(partChunk).join('') + (belts ? '.' + belts : '');
       copied.value = false;
       shareOpen.value = true;
     }
     function openSolution(code) {
-      const [lvl, chunk, name] = code.split('~');
+      const [lvl, chunkAll, name] = code.split('~');
+      const [chunk, beltCode = ''] = (chunkAll || '').split('.');
       const parts = decodeChunks(chunk);
       if (!parts || !parts.length) return false;
       let idx;
@@ -3278,6 +3296,11 @@ const app = createApp({
       let who = '';
       try { who = decodeURIComponent(name || '').slice(0, 20); } catch (e) {}
       watching.value = { name: who, prev: placed.value };
+      const items = level.value.items || [];
+      for (let k = 0; k + 3 < beltCode.length; k += 4) {
+        const p = parts[parseInt(beltCode.substr(k, 2), 36)], it = items[parseInt(beltCode.substr(k + 2, 2), 36)];
+        if (p && it && it.id) p.belt = it.id;
+      }
       placed.value = parts.map(p => ({ ...p, uid: uidSeq++ }));
       selUid.value = null;
       rebuild();
