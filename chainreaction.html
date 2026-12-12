@@ -331,6 +331,17 @@ h1 {
           <circle :r="20 + b.f * 110" fill="#fb923c" :opacity=".55 * (1 - b.f)"></circle>
           <circle :r="10 + b.f * 60" fill="#fde047" :opacity=".8 * (1 - b.f)"></circle>
         </g>
+        <g v-if="zap" pointer-events="none">
+          <rect :x="zap.zone.x - zap.zone.hw - 4" :y="zap.zone.y - zap.zone.hh - 4" :width="zap.zone.hw * 2 + 8" :height="zap.zone.hh * 2 + 8" rx="6"
+                fill="none" stroke="#f87171" stroke-width="3" :opacity="(1 - zap.f) * (zap.flick ? 1 : .5)"></rect>
+          <path v-if="zap.f < .6" :d="zapBolt(zap)" fill="none" stroke="#fde047" stroke-width="3" stroke-linejoin="round" :opacity="zap.flick ? 1 : .55"></path>
+          <g :transform="'translate(' + zap.x + ' ' + zap.y + ')'">
+            <circle :r="10 + zap.f * 40" fill="#ef4444" :opacity=".45 * (1 - zap.f)"></circle>
+            <circle :r="6 + zap.f * 70" fill="none" stroke="#fca5a5" stroke-width="2" :opacity="1 - zap.f"></circle>
+            <path v-for="k in 8" :key="k" :transform="'rotate(' + (k * 45 + 20) + ')'"
+                  :d="'M0 ' + (-12 - zap.f * 30) + 'l4 -6l-5 -3l4 -8'" fill="none" stroke="#fde047" stroke-width="2" stroke-linejoin="round" :opacity="1 - zap.f"></path>
+          </g>
+        </g>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
                 stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
@@ -3212,6 +3223,35 @@ const app = createApp({
     const liveBalls = () => world ? world.balls.filter(b => b.alive) : [];
     const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
       .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
+    // a ball that touches a danger zone gets zapped: the run is over, so this plays on its own clock
+    const zap = ref(null);
+    let zapRaf = 0;
+    function startZap() {
+      const z = world.dangers.find(d => d.hit); if (!z) return;
+      let best = null;
+      for (const b of world.balls) {
+        if (!b.alive) continue;
+        const d = Math.hypot(Math.max(Math.abs(b.x - z.x) - z.hw, 0), Math.max(Math.abs(b.y - z.y) - z.hh, 0)) - b.r;
+        if (!best || d < best.d) best = { d, b };
+      }
+      if (!best) return;
+      const { x, y } = best.b, t0 = performance.now();
+      // the bolt runs from the ball to the nearest point of the zone
+      const zx = Math.max(z.x - z.hw, Math.min(z.x + z.hw, x)), zy = Math.max(z.y - z.hh, Math.min(z.y + z.hh, y));
+      const tick = () => {
+        const f = (performance.now() - t0) / 900;
+        if (f >= 1) { zap.value = null; zapRaf = 0; return; }
+        zap.value = { x, y, zx, zy, f, flick: Math.floor(f * 30) % 2, zone: z };
+        zapRaf = requestAnimationFrame(tick);
+      };
+      cancelAnimationFrame(zapRaf); tick();
+    }
+    const zapBolt = z => {
+      const pts = [[z.x, z.y]], n = 5;
+      for (let i = 1; i < n; i++) { const k = i / n, j = (i % 2 ? 1 : -1) * (6 + 5 * Math.sin(z.f * 40 + i)); pts.push([z.x + (z.zx - z.x) * k + j, z.y + (z.zy - z.y) * k - j * .4]); }
+      pts.push([z.zx, z.zy]);
+      return 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+    };
     const pops = () => world ? world.pops.filter(p => world.t - p.t < 0.4)
       .map(p => ({ x: p.x, y: p.y, o: 1 - (world.t - p.t) / 0.4, s: (world.t - p.t) * 30 })) : [];
 
@@ -3473,6 +3513,7 @@ const app = createApp({
         if (!result.value) {
           result.value = level.value.sandbox && !world.failed ? 'done' : 'fail';
           if (result.value === 'fail') Sound.play('fail');
+          if (world.failed === 'danger') startZap();
         }
         raf = 0;
         return;
@@ -3480,6 +3521,7 @@ const app = createApp({
       raf = requestAnimationFrame(loop);
     }
     function stop() {
+      cancelAnimationFrame(zapRaf); zapRaf = 0; zap.value = null;
       // a machine that ran to its end counts however quickly it failed; one stopped early has to have run a while
       if (running.value && result.value !== 'win' && (result.value === 'fail' || now() >= MIN_TRY_S) && layoutSig() !== lastTrySig) {
         fails.value++;
@@ -3783,7 +3825,7 @@ const app = createApp({
       booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
-      statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
+      statusText, statusClass, now, drawItems, liveBalls, pops, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
       trayDown, partDown, boardDown, rotate, flip, removeSel, clearParts, start, stop, goLevel, resetProgress, setLang,
     };
   },
