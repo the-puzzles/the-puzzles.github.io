@@ -2065,7 +2065,8 @@ const SHOWCASES = [
     items: [
       // act 1: a swinging marble is cut loose at the right moment into a high basket
       { type: 'rope', x: 170, y: 70, rot: 180 }, { type: 'marble', id: 'ma', x: 60, y: 70 },
-      { type: 'scissors', x: 220, y: 100 },
+      // blades face the way the swinging rope arrives from
+      { type: 'scissors', x: 220, y: 100, rot: 135 },
       { type: 'wall', ax: 295, ay: 263, bx: 395, by: 263 }, { type: 'basket', id: 'k1', x: 340, y: 260, w: 70, h: 45 },
       // act 2: a rubber ball bounces through bumpers and target balloons
       { type: 'wall', ax: 20, ay: 230, bx: 110, by: 250 }, { type: 'rubber', id: 'rb', x: 32, y: 218 },
