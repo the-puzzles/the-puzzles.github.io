@@ -2335,6 +2335,29 @@ const SHOWCASES = [
       { type: 'wall', ax: 300, ay: 108, bx: 385, by: 124 }, { type: 'wall', ax: 300, ay: 253, bx: 385, by: 269 }, { type: 'wall', ax: 300, ay: 398, bx: 385, by: 414 },
     ],
   },
+  {
+    // built in the Workshop and shared as a challenge; it runs by itself, so it became a WOW
+    name: { en: 'From spark to bell', he: 'מניצוץ לפעמון', es: 'De la chispa a la campana' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'bell', id: 'c14' }],
+    items: [
+      { type: 'brick', id: 'c0', x: 200, y: 250 },
+      { type: 'candle', id: 'c1', x: 200, y: 210, flip: true },
+      { type: 'dynamite', id: 'c2', x: 200, y: 230 },
+      { type: 'cannon', id: 'c3', x: 230, y: 180 },
+      { type: 'punch', id: 'c4', x: 350, y: 490, flip: true },
+      { type: 'marble', id: 'c5', x: 310, y: 490 },
+      { type: 'button', id: 'c6', x: 120, y: 480, rot: 90, link: 'c7' },
+      { type: 'motor', id: 'c7', x: 80, y: 480 },
+      { type: 'conveyor', id: 'c8', x: 50, y: 450, rot: 315, drive: 'c7' },
+      { type: 'marble', id: 'c9', x: 10, y: 130 },
+      { type: 'button', id: 'c10', x: 120, y: 410, link: 'c11' },
+      { type: 'lamp', id: 'c11', x: 120, y: 360, rot: 270, flip: true },
+      { type: 'lens', id: 'c12', x: 120, y: 290 },
+      { type: 'cannon', id: 'c13', x: 120, y: 200, rot: 270 },
+      { type: 'bell', id: 'c14', x: 120, y: 70 },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
