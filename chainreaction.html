@@ -1666,10 +1666,10 @@ const LEVELS = [
   },
   {
     name: {en: "Snip, fire, steer", he: "גזרו, שגרו, כוונו", es: "Corta, dispara, guía"},
-    goal: {en: "Cut the marble loose so it fires a rocket, knock the bowling ball out of its cup and steer it into the basket.", he: "גזרו את הגולה כדי שתפעיל טיל, העיפו את כדור הבאולינג מהגביע וכוונו אותו לסל.", es: "Suelta la canica para que dispare un cohete, saca la bola de su copa y guíala a la cesta."},
+    goal: {en: "Cut the marble loose so it fires a rocket, knock the bowling ball off its ledge and steer it into the basket.", he: "גזרו את הגולה כדי שתפעיל טיל, העיפו את כדור הבאולינג מהמדף וכוונו אותו לסל.", es: "Suelta la canica para que dispare un cohete, tira la bola de su repisa y guíala a la cesta."},
     par: 3, inv: {scissors: 1, rocket: 1, curve: 1},
     goals: [{type: "basket", id: "k", kind: "bowling"}],
-    hint: [{type: "scissors", x: 100, y: 30}, {type: "rocket", x: 80, y: 140, rot: 45}, {type: "curve", x: 340, y: 360, rot: 0}],
+    hint: [{type: "scissors", x: 100, y: 30}, {type: "rocket", x: 90, y: 150, rot: 45}, {type: "curve", x: 360, y: 400, rot: 0}],
     items: [
       {type: "wall", ax: 60, ay: 20, bx: 140, by: 20},
       {type: "rope", id: "r", x: 100, y: 20, rot: 90},
@@ -1678,8 +1678,6 @@ const LEVELS = [
       {type: "bowling", id: "bb", x: 250, y: 312},
       {type: "basket", id: "k", x: 250, y: 500, w: 70, h: 45, kind: "bowling"},
       {type: "danger", x: 360, y: 478},
-      {type: "wall", ax: 228, ay: 330, bx: 228, by: 300, t: 4},
-      {type: "wall", ax: 272, ay: 330, bx: 272, by: 300, t: 4},
     ],
   },
   {
