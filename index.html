@@ -144,6 +144,12 @@ header { text-align: center; margin-bottom: 40px; }
 .play-arrow { font-size: 1rem; transition: transform .15s; }
 
 footer { margin-top: 64px; color: #444c56; font-size: .78rem; text-align: center; }
+.offline-row { margin-top: 10px; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.offline-btn { background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.offline-btn:hover:not(:disabled) { border-color: #6e7681; }
+.offline-btn:disabled { opacity: .6; cursor: default; }
+.offline-note { color: #6e7681; }
+.offline-note.bad { color: #f87171; }
 
 @media (max-width: 480px) {
   .site-title { font-size: 2.2rem; }
@@ -208,6 +214,11 @@ footer { margin-top: 64px; color: #444c56; font-size: .78rem; text-align: center
     {{ T('footerHint') }}
     &nbsp;·&nbsp; <a href="how-to-play.html" style="color:#6e7681;text-decoration:none;transition:color .15s" onmouseover="this.style.color='#c9d1d9'" onmouseout="this.style.color='#6e7681'">{{ T('howToPlay') }}</a>
     &nbsp;·&nbsp; <span id="ver" style="font-family:monospace"></span>
+    <div v-if="canOffline" class="offline-row">
+      <button class="offline-btn" :disabled="offline === 'saving'" @click="saveOffline">{{ offline === 'saving' ? T('offSaving') : '⬇ ' + T('offSave') }}</button>
+      <span v-if="offline === 'fail'" class="offline-note bad">{{ T('offFail') }}</span>
+      <span v-else-if="offlineAt" class="offline-note">✓ {{ T('offSaved') }} {{ offlineAt }}</span>
+    </div>
   </footer>
 
   <div v-if="infoGame" class="modal-backdrop" @click.self="closeInfo">
@@ -298,6 +309,10 @@ const STRINGS = {
                 he: 'גררו צורות · הקישו לבחירה · החליקו לסיבוב',
                 es: 'Arrastra formas · Toca para seleccionar · Desliza para girar' },
   play:       { en: 'Play', he: 'שחק', es: 'Jugar' },
+  offSave:    { en: 'Save all for offline', he: 'שמירת הכל לשימוש ללא רשת', es: 'Guardar todo sin conexión' },
+  offSaving:  { en: 'Saving…', he: 'שומר…', es: 'Guardando…' },
+  offSaved:   { en: 'Saved for offline', he: 'נשמר לשימוש ללא רשת', es: 'Guardado sin conexión' },
+  offFail:    { en: 'Couldn\'t save everything — check the connection', he: 'לא הכל נשמר — בדקו את החיבור', es: 'No se guardó todo — revisa la conexión' },
   searchPlaceholder: { en: 'Search games…', he: 'חיפוש משחקים…', es: 'Buscar juegos…' },
   allCategories:     { en: 'All', he: 'הכל', es: 'Todos' },
   noResults:  { en: 'No games match your search.', he: 'לא נמצאו משחקים התואמים לחיפוש.', es: 'No se encontraron juegos.' },
@@ -324,6 +339,7 @@ Vue.createApp({
     CATEGORIES, lang: localStorage.getItem(LANG_KEY) || 'en',
     searchQuery: '', activeCategory: 'All', infoGame: null,
     showHidden: localStorage.getItem(EDU_KEY) === '1', titleTaps: 0,
+    canOffline: 'serviceWorker' in navigator && 'caches' in window, offline: '', offlineAt: '',
   }),
   computed: {
     visibleCategories() { return this.CATEGORIES.filter(cat => !cat.hidden || this.showHidden); },
@@ -345,9 +361,25 @@ Vue.createApp({
   },
   mounted() {
     this.applyDir();
+    this.readOfflineStamp();
+    if (this.canOffline) navigator.serviceWorker.addEventListener('message', e => {
+      if (!e.data || e.data.type !== 'refresh-done') return;
+      this.offline = e.data.ok ? 'done' : 'fail';
+      this.readOfflineStamp();
+    });
     window.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeInfo(); });
   },
   methods: {
+    readOfflineStamp() {
+      if (!this.canOffline) return;
+      caches.open('puzzles-pages-v1').then(c => c.match('refreshed-at')).then(r => r && r.text()).then(t => {
+        if (t) this.offlineAt = new Date(Number(t)).toLocaleString(this.lang, { dateStyle: 'medium', timeStyle: 'short' });
+      }).catch(() => {});
+    },
+    saveOffline() {
+      this.offline = 'saving';
+      navigator.serviceWorker.ready.then(r => r.active.postMessage('refresh-all')).catch(() => { this.offline = 'fail'; });
+    },
     T(key) { const v = STRINGS[key]; return v ? (v[this.lang] || v.en) : key; },
     catLabel(label) { return (CATEGORY_LABELS[label] && CATEGORY_LABELS[label][this.lang]) || label; },
     gField(g, field) { return g[field + '_' + this.lang] || g[field]; },

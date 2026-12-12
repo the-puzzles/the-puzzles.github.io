@@ -24,7 +24,8 @@ function linksIn(text, from) {
 }
 
 let refreshing = null;
-function refreshAll() {
+// force: also fetch the CDN libraries again, which normally stay as first saved
+function refreshAll(force) {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     const pages = await caches.open(CACHE_PAGES), cdn = await caches.open(CACHE_CDN);
@@ -36,7 +37,7 @@ function refreshAll() {
       seen.add(href);
       const url = new URL(href);
       try {
-        if (isCdn(url)) { if (!(await cdn.match(href))) { const res = await fetch(href); if (res.ok) await cdn.put(href, res); } continue; }
+        if (isCdn(url)) { if (force || !(await cdn.match(href))) { const res = await fetch(href); if (res.ok) await cdn.put(href, res); } continue; }
         const res = await fetch(href, { cache: 'no-cache' });
         if (!res.ok) continue;
         await pages.put(href, res.clone());
@@ -45,6 +46,7 @@ function refreshAll() {
       } catch (err) { failed = true; }
     }
     if (!failed) await pages.put(STAMP, new Response(String(Date.now())));
+    return !failed;
   })().finally(() => { refreshing = null; });
   return refreshing;
 }
@@ -74,6 +76,12 @@ self.addEventListener('activate', e => {
     })
   );
   self.clients.claim();
+});
+
+// the gallery's "Save all for offline" button, e.g. right before a flight
+self.addEventListener('message', e => {
+  if (e.data !== 'refresh-all') return;
+  e.waitUntil(refreshAll(true).catch(() => false).then(ok => e.source && e.source.postMessage({ type: 'refresh-done', ok })));
 });
 
 self.addEventListener('periodicsync', e => {
