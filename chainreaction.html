@@ -1115,7 +1115,16 @@ function step(w) {
         const u = l2 ? Math.max(0, Math.min(1, ((fx - s.ax) * abx + (fy - s.ay) * aby) / l2)) : 0;
         return Math.hypot(s.ax + abx * u - fx, s.ay + aby * u - fy) < s.t + 2;
       });
-      if (hit) { k.v = 0; k.done = true; w.events.push({ t: 'hit', v: 400, k: 'bowling' }); }
+      // a ball pinned between the rocket's nose and something solid stops the rocket, instead of being driven through it
+      const pinned = !hit && w.balls.some(b => b.alive && Math.hypot(b.x - fx, b.y - fy) < b.r + 10 && w.segs.some(s => {
+        if (s.open || s.target || s === k.seg) return false;
+        const abx = s.bx - s.ax, aby = s.by - s.ay, l2 = abx * abx + aby * aby;
+        const u = l2 ? Math.max(0, Math.min(1, ((b.x - s.ax) * abx + (b.y - s.ay) * aby) / l2)) : 0;
+        const ox = s.ax + abx * u - b.x, oy = s.ay + aby * u - b.y, d = Math.hypot(ox, oy);
+        // only a solid nearly straight ahead of the ball: a ball struck at an angle slides off it instead
+        return d < b.r + s.t - 2 && d > 0 && (ox * k.dx + oy * k.dy) / d > 0.87;
+      }));
+      if (hit || pinned) { k.v = 0; k.done = true; w.events.push({ t: 'hit', v: 400, k: 'bowling' }); }
     }
     placeRocket(k);
   }
