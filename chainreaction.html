@@ -2478,7 +2478,9 @@ const PartShape = {
     ty() { this.time; return this.it.item ? this.it.kind : this.it.type; },
     // a cable sags under its own weight; when its button or windmill fires, a spark runs along it and it stays lit
     wireSag() { const it = this.it; return Math.min(40, Math.hypot(it.bx - it.ax, it.by - it.ay) * .18); },
-    wirePath() { const it = this.it; return 'M' + it.ax + ' ' + it.ay + 'Q' + (it.ax + it.bx) / 2 + ' ' + ((it.ay + it.by) / 2 + this.wireSag * 2) + ' ' + it.bx + ' ' + it.by; },
+    // the sag's control point stays inside the board, so a cable between two parts near the floor stays visible
+    wireDip() { const it = this.it; return Math.max(Math.max(it.ay, it.by), Math.min(H - 6, (it.ay + it.by) / 2 + this.wireSag * 2)); },
+    wirePath() { const it = this.it; return 'M' + it.ax + ' ' + it.ay + 'Q' + (it.ax + it.bx) / 2 + ' ' + this.wireDip + ' ' + it.bx + ' ' + it.by; },
     wireFiredT() {
       this.time; const s = this.it.src; if (!s) return null;
       const on = (s.button && s.button.pressed) || (s.wind && s.wind.fired);
@@ -2490,7 +2492,7 @@ const PartShape = {
     wirePulse() {
       const t0 = this.wireFiredT; if (t0 === null) return null;
       const u = (this.time - t0) / .35; if (u < 0 || u > 1) return null;
-      const it = this.it, cx = (it.ax + it.bx) / 2, cy = (it.ay + it.by) / 2 + this.wireSag * 2, v = 1 - u;
+      const it = this.it, cx = (it.ax + it.bx) / 2, cy = this.wireDip, v = 1 - u;
       return [v * v * it.ax + 2 * v * u * cx + u * u * it.bx, v * v * it.ay + 2 * v * u * cy + u * u * it.by];
     },
     rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
