@@ -481,9 +481,10 @@ h1 {
       <input class="link" readonly :value="shareLink" @focus="$event.target.select()">
       <div class="modal-row">
         <button class="btn" @click="copyLink">{{ copied ? T('copied') : T('copy') }}</button>
-        <button v-if="canSend" class="btn" @click="sendLink">{{ T('sendBtn') }}</button>
+        <button v-if="canSend" class="btn" @click="sendLink">{{ T('sendLinkBtn') }}</button>
       </div>
       <div v-if="sharePic" class="modal-row">
+        <button v-if="canSendPic" class="btn" @click="sendPicture">{{ T('sendPicBtn') }}</button>
         <button class="btn ghost" @click="copyPicture">{{ picCopied ? T('picCopied') : T('copyPic') }}</button>
         <button class="btn ghost" @click="savePicture">⬇ {{ T('savePic') }}</button>
         <button class="btn ghost" @click="shareOpen = false">{{ T('close') }}</button>
@@ -2103,6 +2104,8 @@ const STRINGS = {
   picParts:    { en: '{n} parts', he: '{n} חלקים', es: '{n} piezas' },
   picPart:     { en: '1 part', he: 'חלק אחד', es: '1 pieza' },
   levelName:   { en: 'Level name', he: 'שם השלב', es: 'Nombre del nivel' },
+  sendPicBtn:  { en: 'Send picture', he: 'שלחו תמונה', es: 'Enviar imagen' },
+  sendLinkBtn: { en: 'Send link', he: 'שלחו קישור', es: 'Enviar enlace' },
   sendBtn:     { en: 'Send…', he: 'שלח…', es: 'Enviar…' },
   close:       { en: 'Close', he: 'סגור', es: 'Cerrar' },
   challenge:   { en: 'Challenge', he: 'אתגר', es: 'Reto' },
@@ -3354,14 +3357,15 @@ const app = createApp({
     async function copyLink() {
       try { await navigator.clipboard.writeText(shareLink.value); copied.value = true; } catch (e) {}
     }
-    // sends the picture along with the link wherever the device can share files, otherwise just the link
+    // the link and the picture are sent separately: many apps keep only one of them when given both
     async function sendLink() {
       const text = shareKind.value === 'solution' ? T('solText') : T('shareText');
-      if (canSendPic && sharePicBlob) {
-        const file = new File([sharePicBlob], 'chain-reaction.png', { type: 'image/png' });
-        try { await navigator.share({ title: T('title'), text: text + ' ' + shareLink.value, files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
-      }
       try { await navigator.share({ title: T('title'), text, url: shareLink.value }); } catch (e) {}
+    }
+    async function sendPicture() {
+      if (!sharePicBlob) return;
+      const file = new File([sharePicBlob], 'chain-reaction.png', { type: 'image/png' });
+      try { await navigator.share({ files: [file] }); } catch (e) {}
     }
     // A solution link carries the level (a number, or a whole challenge) and the parts that solved it.
     function shareSolution() {
@@ -3515,7 +3519,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
