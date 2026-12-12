@@ -236,7 +236,7 @@ h1 {
 
   <div class="worlds">
     <button v-for="(w, k) in worlds()" :key="k" class="world-tab" :class="{active: worldView === k, done: w.got === w.max}"
-            @click="worldView = k">
+            @click="worldTap(k)">
       <span class="w-icon">{{ w.icon }}</span>
       <span class="w-text"><b>{{ L(w.name) }}</b><small>★ {{ w.got }}/{{ w.max }}</small></span>
     </button>
@@ -480,7 +480,7 @@ h1 {
       </div>
     </div>
   </div>
-  <button class="reset-link" @click="resetProgress">{{ T('resetProgress') }}</button>
+  <button v-if="showReset" class="reset-link" @click="resetProgress">{{ T('resetProgress') }}</button>
 </div>
 
 <script>
@@ -3331,8 +3331,23 @@ const app = createApp({
       rebuild();
       persist();
     }
+    // the reset link is hidden from young players: tap the current world's tab five times quickly to show it
+    const showReset = ref(false);
+    let resetTaps = [], resetTimer = 0;
+    function worldTap(k) {
+      worldView.value = k;
+      const t = Date.now();
+      resetTaps = resetTaps.filter(x => t - x < 2000).concat(t);
+      if (resetTaps.length >= 5) {
+        resetTaps = [];
+        showReset.value = true;
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => { showReset.value = false; }, 10000);
+      }
+    }
     function resetProgress() {
       if (!confirm(T('confirmReset'))) return;
+      showReset.value = false;
       stars.value = {};
       hinted.value = {};
       layouts = {};
@@ -3372,7 +3387,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, showReset, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
