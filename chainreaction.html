@@ -923,7 +923,8 @@ function collide(w, b, s, rot) {
     w.pops.push({ x: s.ax, y: s.ay, t: w.t }); w.events.push({ t: 'pop' });
     return;
   }
-  if (s.pin && b.kind === 'balloon') {
+  // only the metal spike pops a balloon; its round head (the first fifth) is just a bump
+  if (s.pin && b.kind === 'balloon' && u > 0.2) {
     b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); w.events.push({ t: 'pop' });
     return;
   }
@@ -1877,7 +1878,7 @@ const SHOWCASES = [
       { type: 'button', id: 'b', x: 295, y: 497, link: 'f' },
       { type: 'fan', id: 'f', x: 40, y: 440, off: true },
       { type: 'balloon', id: 'bl', x: 100, y: 440 }, { type: 'wall', ax: 20, ay: 400, bx: 150, by: 400 },
-      ...[300, 325, 350, 375].map(x => ({ type: 'pin', x, y: Math.round(55 + (395 - x) / 125 * 30) + 26, rot: 270 })),
+      ...[300, 325, 350, 375].map(x => ({ type: 'pin', x, y: Math.round(55 + (395 - x) / 125 * 30) + 6, rot: 90 })),
     ],
   },
   {
