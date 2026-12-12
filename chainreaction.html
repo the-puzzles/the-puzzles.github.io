@@ -206,6 +206,9 @@ h1 {
   font-size: .8rem; color: #fecdd3; text-align: center;
 }
 .pick-bar .btn { padding: 5px 12px; font-size: .8rem; }
+.item.pickable { cursor: pointer; }
+.item.picked { filter: drop-shadow(0 0 3px #fde047) drop-shadow(0 0 6px #fde047); }
+.pick-none { color: #fda4af; font-style: italic; }
 .modal {
   position: fixed; inset: 0; z-index: 300; background: rgba(1,4,9,.75);
   display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -311,7 +314,7 @@ h1 {
       <rect x="0" y="500" width="400" height="8" fill="#334155"/>
       <g :data-f="frame">
         <g v-for="it in drawItems()" :key="it.key" class="item"
-           :class="{movable: it.part && !running, out: isOut(it), locked: isLocked(it)}"
+           :class="{movable: it.part && !running && !picking, out: isOut(it), locked: isLocked(it), picked: picking && it.part && it.part.solve, pickable: picking && canPick(it.part)}"
            :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
@@ -430,6 +433,7 @@ h1 {
       <span v-for="p in placed.filter(pickable)" :key="p.uid" class="pick-chip on">
         <part-icon :type="p.type"></part-icon><span>{{ T('p_' + p.type) }}</span>
       </span>
+      <span v-if="!placed.some(pickable)" class="pick-none">{{ T('pickNone') }}</span>
     </div>
     <button class="btn ghost extras-toggle" @click="showExtras = !showExtras">{{ T('extras').replace('{n}', extraCount) }}</button>
     <template v-if="showExtras">
@@ -442,7 +446,7 @@ h1 {
         </div>
       </div>
     </template>
-    <button class="btn" @click="makeLink">{{ T('makeLink') }}</button>
+    <button class="btn" :disabled="!placed.some(pickable)" @click="makeLink">{{ T('makeLink') }}</button>
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
 
@@ -496,11 +500,7 @@ h1 {
     </template>
   </div>
 
-  <div v-if="level.sandbox && !watching && !picking" class="ws-steps">
-    <button class="tab" :class="{active: wsStep === 'build'}" :disabled="running" @click="setStep('build')">① {{ T('wsBuild') }}</button>
-    <button class="tab" :class="{active: wsStep === 'solve'}" :disabled="running" @click="setStep('solve')">② {{ T('wsSolve') }}</button>
-    <p class="ws-hint">{{ T(wsStep === 'build' ? 'wsBuildHint' : 'wsSolveHint') }}</p>
-  </div>
+
   <div v-if="level.sandbox && !watching" class="tray-tabs">
     <button v-for="(g, i) in trayGroups()" :key="g.id" class="tab" :class="{active: trayPage === i}" @click="trayPage = i">{{ T(g.id) }}</button>
   </div>
@@ -2450,9 +2450,10 @@ const STRINGS = {
   wsSolve:     { en: 'Solve it', he: 'פתרו אותה', es: 'Resuélvelo' },
   wsBuildHint: { en: 'Place the balls, goals and everything that stays put. This is what your friend will see.', he: 'הציבו את הכדורים, המטרות וכל מה שנשאר במקום. זה מה שהחבר יראה.', es: 'Coloca las bolas, las metas y todo lo que se queda fijo. Es lo que verá tu amigo.' },
   wsSolveHint: { en: 'Now add the parts that make it work. They go in your friend\'s tray.', he: 'עכשיו הוסיפו את החלקים שגורמים לזה לעבוד. הם יגיעו למגש של החבר.', es: 'Ahora añade las piezas que lo hacen funcionar. Irán a la bandeja de tu amigo.' },
-  shareGets:   { en: 'Your friend gets these parts:', he: 'החבר יקבל את החלקים האלה:', es: 'Tu amigo recibe estas piezas:' },
+  shareGets:   { en: 'Tap the parts your friend has to place. They leave the board and go to your friend\'s tray:', he: 'הקישו על החלקים שהחבר צריך להציב. הם יוסרו מהלוח ויגיעו למגש של החבר:', es: 'Toca las piezas que tu amigo tiene que colocar. Salen del tablero y van a su bandeja:' },
+  pickNone:    { en: 'none yet', he: 'עדיין לא נבחרו', es: 'ninguna aún' },
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
-  shareHint:   { en: 'Build a puzzle with a 🎯 goal in ①, then solve it in ② to share it as a challenge.', he: 'בנו חידה עם 🎯 מטרה בשלב ①, ואז פתרו אותה בשלב ② כדי לשתף אותה כאתגר.', es: 'Construye un reto con una 🎯 meta en ① y resuélvelo en ② para compartirlo.' },
+  shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו התחל. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר צריך להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
   tooClose:    { en: 'That spot is inside a ball. Try a little further away.', he: 'המקום הזה בתוך כדור. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola. Prueba un poco más lejos.' },
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר ({n})', es: '➕ Piezas extra para tu amigo ({n})' },
@@ -3646,13 +3647,11 @@ const app = createApp({
     const snap = v => Math.round(v / 10) * 10;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const newPart = (type, x, y) => ({ uid: uidSeq++, type, x, y, rot: type === 'pin' ? 270 : type === 'rope' ? 90 : 0, flip: false, ...(type === 'timer' ? { secs: 10 } : {}),
-      ...(level.value.sandbox && wsStep.value === 'solve' ? { solve: true } : {}) });
+      });
     // in the workshop only the current step's parts can be moved; the other step's are dimmed
-    const otherStep = part => !!level.value.sandbox && !!part && !!part.solve !== (wsStep.value === 'solve');
+    const otherStep = () => false;
     const SOLVE_HIDDEN = { g_balls: true, g_goals: true };
-    const trayGroups = () => wsStep.value === 'solve' && level.value.sandbox
-      ? TRAY_GROUPS.filter(g => !SOLVE_HIDDEN[g.id]).map(g => ({ ...g, types: g.types.filter(t => t !== 'button' && t !== 'barrier') }))
-      : TRAY_GROUPS;
+    const trayGroups = () => TRAY_GROUPS;
     function setStep(step) {
       if (running.value) return;
       wsStep.value = step;
@@ -3685,7 +3684,11 @@ const app = createApp({
         return;
       }
       if (running.value || !it.part || watching.value) return;
-      if (picking.value) return;
+      if (picking.value) {
+        e.stopPropagation();
+        if (canPick(it.part)) { it.part.solve = !it.part.solve; placed.value = [...placed.value]; persist(); }
+        return;
+      }
       if (otherStep(it.part)) return;
       if (belting.value) {
         e.stopPropagation();
@@ -3923,7 +3926,9 @@ const app = createApp({
     }
 
     const layoutSig = () => JSON.stringify(placed.value);
-    const verified = () => !!verifiedSig && verifiedSig === layoutSig() && placed.value.some(p => p.solve);
+    const verified = () => !!verifiedSig && verifiedSig === layoutSig();
+    // balls, goals, buttons and walls always belong to the riddle; any other part can go to the friend's tray
+    const canPick = part => !!part && !isBall(part.type) && !GOAL_TYPES[part.type] && part.type !== 'button' && part.type !== 'barrier';
     function startPick() {
       if (!verified()) return;
       picking.value = true;
@@ -4213,7 +4218,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
