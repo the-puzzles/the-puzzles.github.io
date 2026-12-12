@@ -214,8 +214,6 @@ h1 {
 .modal-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .modal-row .btn { padding: 6px 14px; font-size: .82rem; }
 .help { color: #6e7681; font-size: .74rem; text-align: center; max-width: 420px; margin-top: 14px; line-height: 1.5; }
-.reset-link { background: none; border: none; color: #484f58; font-size: .7rem; cursor: pointer; margin-top: 8px; font-family: inherit; }
-.reset-link:hover { color: #8b949e; }
 </style>
 </head>
 <body>
@@ -481,7 +479,6 @@ h1 {
       </div>
     </div>
   </div>
-  <button v-if="showReset" class="reset-link" @click="resetProgress">{{ T('resetProgress') }}</button>
 </div>
 
 <script>
@@ -2008,7 +2005,6 @@ const STRINGS = {
   wowGoal:     { en: 'A giant machine is ready. Press Start and watch the chain reaction!', he: 'מכונה ענקית מוכנה. לחצו התחל וצפו בתגובת השרשרת!', es: '¡Una máquina gigante está lista! Pulsa Empezar y mira la reacción en cadena.' },
   wowWin:      { en: 'What a machine! Build your own in the Workshop.', he: 'איזו מכונה! בנו אחת משלכם בסדנה.', es: '¡Menuda máquina! Construye la tuya en el Taller.' },
   sound:       { en: 'Sound', he: 'צליל', es: 'Sonido' },
-  resetProgress: { en: 'Reset progress', he: 'איפוס התקדמות', es: 'Reiniciar progreso' },
   confirmReset:  { en: 'Erase all stars and saved machines?', he: 'למחוק את כל הכוכבים והמכונות השמורות?', es: '¿Borrar todas las estrellas y máquinas guardadas?' },
   g_ramps:     { en: '📐 Ramps', he: '📐 רמפות', es: '📐 Rampas' },
   g_bounce:    { en: '🌀 Bouncy', he: '🌀 קופצים', es: '🌀 Rebotes' },
@@ -3366,23 +3362,26 @@ const app = createApp({
       rebuild();
       persist();
     }
-    // the reset link is hidden from young players: tap the current world's tab five times quickly to show it
-    const showReset = ref(false);
-    let resetTaps = [], resetTimer = 0;
+    // choosing a world opens its first level without stars; tapping the world you're already in five
+    // times quickly asks to reset all progress (hidden from young players, who'd win back a hint's star)
+    let resetTaps = [];
     function worldTap(k) {
+      const from = worldStart(k), to = Math.min(LEVELS.length, worldStart(k + 1));
+      if (worldOf(levelIdx.value) !== k || levelIdx.value < 0) {
+        resetTaps = [];
+        worldView.value = k;
+        let i = from;
+        while (i < to - 1 && stars.value[i]) i++;
+        goLevel(stars.value[i] ? from : i);
+        return;
+      }
       worldView.value = k;
       const t = Date.now();
-      resetTaps = resetTaps.filter(x => t - x < 2000).concat(t);
-      if (resetTaps.length >= 5) {
-        resetTaps = [];
-        showReset.value = true;
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => { showReset.value = false; }, 10000);
-      }
+      resetTaps = resetTaps.filter(x => t - x < 2500).concat(t);
+      if (resetTaps.length >= 5) { resetTaps = []; resetProgress(); }
     }
     function resetProgress() {
       if (!confirm(T('confirmReset'))) return;
-      showReset.value = false;
       stars.value = {};
       hinted.value = {};
       layouts = {};
@@ -3422,7 +3421,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, pickable, wsStep, setStep, trayGroups, setLen, showReset, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
