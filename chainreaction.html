@@ -211,6 +211,10 @@ h1 {
   display: flex; flex-direction: column; align-items: center; gap: 10px; max-height: 92vh; overflow: auto;
 }
 .modal-box h3 { font-size: 1.05rem; color: #e6edf3; }
+.sum-q { font-size: 2rem; font-weight: 800; color: #fde047; display: flex; align-items: center; gap: 10px; }
+.sum-input { width: 3.2em; font: inherit; text-align: center; background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 10px; padding: 2px 4px; }
+.sum-input::-webkit-inner-spin-button { display: none; }
+.sum-wrong { color: #f87171; font-size: .85rem; }
 .name-row { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #8b949e; width: 100%; }
 .name-row input, .modal-box .link {
   flex: 1; min-width: 0; background: #0d1117; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px;
@@ -472,6 +476,18 @@ h1 {
 
   <p class="help">{{ T('help') }}</p>
   </div>
+  </div>
+  <div v-if="sum" class="modal" @click.self="sum = null">
+    <div class="modal-box">
+      <h3>💡 {{ T('sumTitle') }}</h3>
+      <div class="sum-q" dir="ltr">{{ sum.a }} {{ sum.op }} {{ sum.b }} = <input class="sum-input" v-model="sumAnswer" type="number" inputmode="numeric" min="0" max="20"
+        @keydown.enter.prevent="checkSum" @keydown.esc="sum = null"></div>
+      <p v-if="sumWrong" class="sum-wrong">{{ T('sumWrong') }}</p>
+      <div class="modal-row">
+        <button class="btn" @click="checkSum">{{ T('ok') }}</button>
+        <button class="btn ghost" @click="sum = null">{{ T('cancel') }}</button>
+      </div>
+    </div>
   </div>
   <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
     <div class="modal-box">
@@ -2143,6 +2159,9 @@ const STRINGS = {
                he: 'גררו חלקים מהמגש אל הלוח. כדי לסובב חלק, בחרו אותו וגררו את הידית הצהובה, הקישו עליו שוב או השתמשו בגלגלת העכבר. גררו חלק אל מחוץ ללוח כדי להחזיר אותו. החלקים האפורים קבועים.',
                es: 'Arrastra piezas de la bandeja al tablero. Para girar una pieza, selecciónala y arrastra su asa amarilla, tócala otra vez o usa la rueda del ratón. Arrastra una pieza fuera del tablero para devolverla. Las piezas grises son fijas.' },
   hint:        { en: 'Hint', he: 'רמז', es: 'Pista' },
+  sumTitle:    { en: 'Solve it to get the hint', he: 'פתרו כדי לקבל רמז', es: 'Resuélvelo para ver la pista' },
+  sumWrong:    { en: 'Not quite, try this one', he: 'לא בדיוק, נסו את זה', es: 'Casi, prueba esta' },
+  ok:          { en: 'OK', he: 'אישור', es: 'OK' },
   hintHold:    { en: 'Hold for a hint (−1 ★)', he: 'החזיקו לרמז (−1 ★)', es: 'Mantén para una pista (−1 ★)' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
@@ -2927,7 +2946,7 @@ function launchFireworks() {
   requestAnimationFrame(frame);
 }
 
-const { createApp, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } = Vue;
+const { createApp, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick } = Vue;
 
 const app = createApp({
   setup() {
@@ -2998,10 +3017,28 @@ const app = createApp({
       clearInterval(holdTimer);
       holdTimer = setInterval(() => {
         hintHold.value = Math.min(1, (performance.now() - t0) / HOLD_MS);
-        if (hintHold.value >= 1) { holdEnd(); showHint(); }
+        if (hintHold.value >= 1) { holdEnd(); askSum(); }
       }, 50);
     }
     function holdEnd() { clearInterval(holdTimer); hintHold.value = 0; }
+    // after the hold, a small sum to solve: numbers 0-10, adding or taking away, never below zero
+    const sum = ref(null), sumAnswer = ref(''), sumWrong = ref(false);
+    function newSum() {
+      const a = Math.floor(Math.random() * 11), b = Math.floor(Math.random() * 11);
+      sum.value = Math.random() < 0.5 ? { a, b, op: '+', ans: a + b } : { a: Math.max(a, b), b: Math.min(a, b), op: '−', ans: Math.max(a, b) - Math.min(a, b) };
+      sumAnswer.value = '';
+    }
+    function askSum() {
+      if (!canHint()) return;
+      sumWrong.value = false; newSum();
+      nextTick(() => { const i = document.querySelector('.sum-input'); if (i) i.focus(); });
+    }
+    function checkSum() {
+      if (!sum.value || sumAnswer.value === '') return;
+      if (+sumAnswer.value === sum.value.ans) { sum.value = null; showHint(); return; }
+      sumWrong.value = true; newSum();
+      nextTick(() => { const i = document.querySelector('.sum-input'); if (i) i.focus(); });
+    }
     const hintGhosts = () => running.value ? [] : hintList().slice(0, hintsShown.value).map((h, i) => ({ ...h, key: 'h' + i }));
     function toggleSound() {
       soundOn.value = !soundOn.value;
