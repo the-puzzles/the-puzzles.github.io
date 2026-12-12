@@ -820,6 +820,10 @@ function trigger(w, id) {
 // Lit candles and focused light set things off: ropes burn through, balloons and targets pop,
 // rockets launch and other candles catch fire.
 function burn(w, live) {
+  for (const c of w.candles) {
+    c.windT = inWindAt(w, c.fx, c.fy) ? (c.windT || 0) + DT : 0;
+    if (c.lit && c.windT > BLOW_T) { c.lit = false; c.heat = 0; w.events.push({ t: 'click' }); }
+  }
   const fires = [];
   for (const c of w.candles) if (c.lit) fires.push([c.fx, c.fy]);
   for (const g of w.lenses) {
@@ -836,7 +840,7 @@ function burn(w, live) {
   const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
   for (const c of w.candles) {
     if (c.lit) continue;
-    c.heat = near(c.fx, c.fy, FIRE_R) ? c.heat + DT : 0;
+    c.heat = near(c.fx, c.fy, FIRE_R) && !c.windT ? c.heat + DT : 0;
     if (c.heat > CATCH_T) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
   }
   for (const r of w.ropes) {
@@ -933,6 +937,13 @@ function crossesSeg(x1, y1, x2, y2, s) {
   return (d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0);
 }
 const windBlocked = (w, x1, y1, x2, y2) => w.walls.some(s => crossesSeg(x1, y1, x2, y2, s));
+// a flame in a fan's wind goes out, and can't be lit again while the wind blows on it
+const BLOW_T = 0.25;
+const inWindAt = (w, x, y) => w.fans.some(f => {
+  if (!f.on) return false;
+  const rx = x - f.x, ry = y - f.y, along = rx * f.dx + ry * f.dy;
+  return along > 0 && along < FAN_L && Math.abs(rx * f.dy - ry * f.dx) < FAN_HW + 6 && !windBlocked(w, f.x, f.y, x, y);
+});
 function placeRocket(k) {
   const s = k.seg;
   s.ax = k.x - k.dx * 16; s.ay = k.y - k.dy * 16; s.bx = k.x + k.dx * 16; s.by = k.y + k.dy * 16;
