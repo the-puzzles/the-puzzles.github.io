@@ -341,6 +341,7 @@ h1 {
       <button v-if="!watching && !level.sandbox && !level.showcase" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
       <template v-if="level.showcase">
         <button class="btn" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
+        <button class="btn" @click="goWow">🤩 {{ T('anotherWow') }}</button>
         <button class="btn ghost" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       </template>
       <template v-else-if="watching">
@@ -2058,6 +2059,7 @@ const STRINGS = {
   watchWin:    { en: "That's how it's done! Can you find your own way?", he: 'ככה עושים את זה! תמצאו דרך משלכם?', es: '¡Así se hace! ¿Encuentras tu propio camino?' },
   tryYourself: { en: 'Try it yourself', he: 'נסו בעצמכם', es: 'Pruébalo tú' },
   watchAgain:  { en: 'Watch again', he: 'צפו שוב', es: 'Ver otra vez' },
+  anotherWow:  { en: 'Another WOW', he: 'עוד וואו', es: 'Otro WOW' },
   wsBuild:     { en: 'Build the puzzle', he: 'בנו את החידה', es: 'Construye el reto' },
   wsSolve:     { en: 'Solve it', he: 'פתרו אותה', es: 'Resuélvelo' },
   wsBuildHint: { en: 'Place the balls, goals and everything that stays put. This is what your friend will see.', he: 'הציבו את הכדורים, המטרות וכל מה שנשאר במקום. זה מה שהחבר יראה.', es: 'Coloca las bolas, las metas y todo lo que se queda fijo. Es lo que verá tu amigo.' },
