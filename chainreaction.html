@@ -2278,6 +2278,12 @@ const PartShape = {
     flash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
     arc() { this.time; return 'M30 -30A60 60 0 0 1 -30 30'; },
     squash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.18 ? 5 * (1 - d / 0.18) : 0; },
+    // a belt drawn as two strands of a loop between its wheels, offset to either side of the centre line
+    beltLoop() {
+      this.time;
+      const it = this.it, dx = it.bx - it.ax, dy = it.by - it.ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l * 5, ny = dx / l * 5;
+      return { a: [it.ax + nx, it.ay + ny, it.bx + nx, it.by + ny], b: [it.ax - nx, it.ay - ny, it.bx - nx, it.by - ny], off: it.run ? this.time * 90 : 0 };
+    },
     beltOff() { this.time; return this.it.seg && !this.it.seg.belt ? 0 : ((this.time * BELT) % 12) * (this.it.flip ? 1 : -1); },
     magOn() { this.time; return !this.it.magnet || this.it.magnet.on; },
     fanOn() { this.time; return this.it.fan ? this.it.fan.on : !this.it.off; },
@@ -2517,9 +2523,12 @@ const PartShape = {
       <circle cx="-10" cy="-11" r="3" :fill="motorOn ? '#a3e635' : '#ef4444'"/>
       <rect class="hit" x="-24" y="-20" width="48" height="38"/>
     </g>
-    <g v-else-if="ty === 'beltline'">
-      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#1e293b" stroke-width="6" stroke-linecap="round" opacity=".85"/>
-      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5" :stroke-dashoffset="it.run ? -time * 120 : 0"/>
+    <g v-else-if="ty === 'beltline'" pointer-events="none">
+      <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#0d1117" stroke-width="17" stroke-linecap="round" opacity=".55"/>
+      <line :x1="beltLoop.a[0]" :y1="beltLoop.a[1]" :x2="beltLoop.a[2]" :y2="beltLoop.a[3]" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 3" :stroke-dashoffset="-beltLoop.off"/>
+      <line :x1="beltLoop.b[0]" :y1="beltLoop.b[1]" :x2="beltLoop.b[2]" :y2="beltLoop.b[3]" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 3" :stroke-dashoffset="beltLoop.off"/>
+      <circle :cx="it.ax" :cy="it.ay" r="6.5" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
+      <circle :cx="it.bx" :cy="it.by" r="6.5" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
     </g>
     <g v-else-if="ty === 'lamp'" :transform="rot">
       <path v-if="lampOn" d="M14 -9L260 -24L260 24L14 9Z" fill="#fde68a" opacity=".13"/>
