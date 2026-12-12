@@ -390,6 +390,7 @@ h1 {
     <button v-if="level.sandbox && !running && !picking" class="btn share" :disabled="!verified()" @click="startPick">🔗 {{ T('share') }}</button>
   </div>
   <p v-if="ballNote && !running" class="hint-text">⚪ {{ T('tooClose') }}</p>
+  <p v-if="farNote && !running" class="hint-text">🔗 {{ T('beltFar') }}</p>
   <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}<template v-if="hintList()[hintsShown - 1].belt"> {{ T('hintBelt').replace('{t}', T('p_' + ((level.items.find(i => i.id === hintList()[hintsShown - 1].belt) || {}).type || 'conveyor'))) }}</template></p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
@@ -558,8 +559,8 @@ function buildWorld(level, placed) {
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
                ...placed.map(p => ({ ...p, id: 'u' + p.uid, key: 'p' + p.uid, part: p }))];
-  // a part placed in a level can be belted to one of the level's own machines
-  for (const p of all) if (p.part && p.belt) { const t = all.find(i => !i.part && i.id === p.belt); if (t) t.drive = p.id; }
+  // a part placed in a level can be belted to one of the level's own machines, if a belt reaches that far
+  for (const p of all) if (p.part && p.belt) { const t = all.find(i => !i.part && i.id === p.belt); if (t && beltReaches(p, t)) t.drive = p.id; }
   // anything a button is wired to waits switched off until that button is pressed
   const linked = new Set(all.map(i => i.link).filter(Boolean));
   for (const i of all) if (i.sleep) linked.add(i.id);
@@ -1195,6 +1196,8 @@ function goalMet(w, g) {
   if (g.type === 'button') return w.buttons.some(b => b.id === g.id && b.pressed);
   return false;
 }
+const BELT_MAX = 180;
+const beltReaches = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= BELT_MAX;
 const segGap = (px, py, s) => {
   const dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
   const k = l2 ? Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / l2)) : 0;
@@ -2075,6 +2078,7 @@ const STRINGS = {
   shareGets:   { en: 'Your friend gets these parts:', he: 'החבר יקבל את החלקים האלה:', es: 'Tu amigo recibe estas piezas:' },
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a puzzle with a 🎯 goal in ①, then solve it in ② to share it as a challenge.', he: 'בנו חידה עם 🎯 מטרה בשלב ①, ואז פתרו אותה בשלב ② כדי לשתף אותה כאתגר.', es: 'Construye un reto con una 🎯 meta en ① y resuélvelo en ② para compartirlo.' },
+  beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
   tooClose:    { en: 'That spot is inside a ball. Try a little further away.', he: 'המקום הזה בתוך כדור. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola. Prueba un poco más lejos.' },
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר ({n})', es: '➕ Piezas extra para tu amigo ({n})' },
   extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר למצוא דרך משלו. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo encuentre su propio camino. Toca para añadir, − para quitar.' },
@@ -2986,6 +2990,7 @@ const app = createApp({
         e.stopPropagation();
         const m = placed.value.find(p => p.uid === belting.value);
         if (!m) { belting.value = null; return; }
+        if (m.belt !== it.id && !beltReaches(m, it)) { noteFar(); return; }
         if (m.belt === it.id) delete m.belt; else m.belt = it.id;
         rebuild();
         persist();
@@ -3111,6 +3116,9 @@ const app = createApp({
     // dropped into a low room ends up under the ball); only when none is close is it refused
     const ballNote = ref(false);
     let ballNoteTimer = 0;
+    const farNote = ref(false);
+    let farTimer = 0;
+    function noteFar() { farNote.value = true; clearTimeout(farTimer); farTimer = setTimeout(() => { farNote.value = false; }, 2500); }
     function noteBall() {
       ballNote.value = true;
       clearTimeout(ballNoteTimer);
@@ -3414,7 +3422,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, pickable, wsStep, setStep, trayGroups, setLen, showReset, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, pickable, wsStep, setStep, trayGroups, setLen, showReset, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
