@@ -455,6 +455,7 @@ h1 {
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotL') + ' (Shift+R)'" @click="rotate(-1)">↺</button>
       <button v-if="PART[selPart.type].step" class="icon-btn" :title="T('rotR') + ' (R)'" @click="rotate(1)">↻</button>
       <button v-if="selPart.type === 'candle'" class="icon-btn" :class="{on: selPart.flip}" :title="T(selPart.flip ? 'putOut' : 'lightIt') + ' (F)'" @click="flip">{{ selPart.flip ? '🔥' : '🕯️' }}</button>
+      <button v-else-if="selPart.type === 'lamp'" class="icon-btn" :class="{on: !selPart.flip}" :title="T(selPart.flip ? 'lampStartsOff' : 'lampStartsOn') + ' (F)'" @click="flip">{{ selPart.flip ? '💡' : '🌑' }}</button>
       <button v-else-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip') + ' (F)'" @click="flip">⇄</button>
       <template v-if="selPart.type === 'barrier'">
         <button class="icon-btn" @click="setLen(-1)">−</button>
@@ -2223,6 +2224,8 @@ const STRINGS = {
   rotL:      { en: 'Rotate left', he: 'סובב שמאלה', es: 'Girar a la izquierda' },
   rotR:      { en: 'Rotate right', he: 'סובב ימינה', es: 'Girar a la derecha' },
   flip:      { en: 'Flip', he: 'הפוך', es: 'Voltear' },
+  lampStartsOn:  { en: 'Switch it off (it starts on)', he: 'כבו אותה (היא מתחילה דולקת)', es: 'Apágala (empieza encendida)' },
+  lampStartsOff: { en: 'Switch it on (it starts off)', he: 'הדליקו אותה (היא מתחילה כבויה)', es: 'Enciéndela (empieza apagada)' },
   lightIt:   { en: 'Light the candle', he: 'הדליקו את הנר', es: 'Enciende la vela' },
   putOut:    { en: 'Put the candle out', he: 'כבו את הנר', es: 'Apaga la vela' },
   remove:    { en: 'Remove', he: 'הסר', es: 'Quitar' },
@@ -2269,7 +2272,7 @@ const STRINGS = {
   p_lamp:      { en: 'Light bulb', he: 'נורה', es: 'Bombilla' },
   p_lens:      { en: 'Magnifying glass', he: 'זכוכית מגדלת', es: 'Lupa' },
   p_candle:    { en: 'Candle', he: 'נר', es: 'Vela' },
-  lampHint:    { en: '💡 Shines the way it points. ⇄ makes it start switched off; a wired button switches it on.', he: '💡 מאירה לכיוון שאליו היא מצביעה. ⇄ גורם לה להתחיל כבויה; כפתור מחובר מדליק אותה.', es: '💡 Ilumina hacia donde apunta. ⇄ hace que empiece apagada; un botón conectado la enciende.' },
+  lampHint:    { en: '💡 Shines the way it points, up to the first wall. Its button switches it off or on for the start; a wired button switches it on.', he: '💡 מאירה לכיוון שאליו היא מצביעה, עד הקיר הראשון. הכפתור שלה קובע אם היא מתחילה דולקת או כבויה; כפתור מחובר מדליק אותה.', es: '💡 Ilumina hacia donde apunta, hasta la primera pared. Su botón decide si empieza encendida o apagada; un botón conectado la enciende.' },
   lensHint:    { en: '🔍 Put it in a light beam: the focused light sets things on fire just past the glass.', he: '🔍 שימו אותה באלומת אור: האור המרוכז מצית דברים קצת אחרי הזכוכית.', es: '🔍 Ponla en un haz de luz: la luz concentrada prende fuego justo después del cristal.' },
   candleHint:  { en: '🔥 Its flame burns ropes, pops balloons, lights rockets and other candles. It burns down, and fire reaches only a little below it, so something just under the flame catches later: a timer. 🔥 lights it from the start.', he: '🔥 הלהבה שורפת חבלים, מפוצצת בלונים, מדליקה טילים ונרות אחרים. הנר נשרף ומתקצר, והאש מגיעה רק מעט מתחתיה, כך שמשהו מעט מתחת ללהבה נדלק מאוחר יותר: טיימר. 🔥 מדליק אותו מההתחלה.', es: '🔥 Su llama quema cuerdas, revienta globos, enciende cohetes y otras velas. Se consume, y el fuego llega solo un poco por debajo, así que algo justo bajo la llama prende más tarde: un temporizador. 🔥 la enciende desde el principio.' },
   p_rocket:    { en: 'Rocket', he: 'טיל', es: 'Cohete' },
