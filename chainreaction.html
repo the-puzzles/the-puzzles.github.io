@@ -986,7 +986,7 @@ function rayToSeg(x, y, dx, dy, s) {
   const t = ((s.ax - x) * ey - (s.ay - y) * ex) / den, u = ((s.ax - x) * dy - (s.ay - y) * dx) / den;
   return t > 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
-const BURN_RATE = 0.5, BURN_MAX = 8;
+const BURN_RATE = 2, BURN_MAX = 8;
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
