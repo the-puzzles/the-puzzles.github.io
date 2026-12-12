@@ -2470,6 +2470,23 @@ const PartShape = {
   // every frame); one that skips it, even on an early return, is cached by Vue for the whole run.
   computed: {
     ty() { this.time; return this.it.item ? this.it.kind : this.it.type; },
+    // a cable sags under its own weight; when its button or windmill fires, a spark runs along it and it stays lit
+    wireSag() { const it = this.it; return Math.min(40, Math.hypot(it.bx - it.ax, it.by - it.ay) * .18); },
+    wirePath() { const it = this.it; return 'M' + it.ax + ' ' + it.ay + 'Q' + (it.ax + it.bx) / 2 + ' ' + ((it.ay + it.by) / 2 + this.wireSag * 2) + ' ' + it.bx + ' ' + it.by; },
+    wireFiredT() {
+      this.time; const s = this.it.src; if (!s) return null;
+      const on = (s.button && s.button.pressed) || (s.wind && s.wind.fired);
+      if (!on) { s.sigT = undefined; return null; }
+      if (s.sigT === undefined) s.sigT = this.time;
+      return s.sigT;
+    },
+    wireLive() { const t0 = this.wireFiredT; return t0 !== null && this.time - t0 > .35; },
+    wirePulse() {
+      const t0 = this.wireFiredT; if (t0 === null) return null;
+      const u = (this.time - t0) / .35; if (u < 0 || u > 1) return null;
+      const it = this.it, cx = (it.ax + it.bx) / 2, cy = (it.ay + it.by) / 2 + this.wireSag * 2, v = 1 - u;
+      return [v * v * it.ax + 2 * v * u * cx + u * u * it.bx, v * v * it.ay + 2 * v * u * cy + u * u * it.by];
+    },
     rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
     len() { this.time; return this.ty === 'barrier' ? this.it.len || PART.barrier.len : (PART[this.ty] || {}).len || 0; },
     r() { this.time; return BALL[this.ty] ? BALL[this.ty].r : 0; },
@@ -2681,7 +2698,17 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#334155" :stroke-width="(it.t || 5) * 2" stroke-linecap="round"/>
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
-    <line v-else-if="ty === 'wire'" :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="1.6" stroke-dasharray="2 5" opacity=".75"/>
+    <g v-else-if="ty === 'wire'" pointer-events="none">
+      <path :d="wirePath" fill="none" stroke="#0f172a" stroke-width="4.2" stroke-linecap="round" opacity=".9"/>
+      <path :d="wirePath" fill="none" :stroke="wireLive ? '#fde047' : '#ca8a04'" stroke-width="1.8" stroke-linecap="round"/>
+      <path v-if="wireLive" :d="wirePath" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" :opacity=".15 + .1 * Math.sin(time * 9)"/>
+      <rect :x="it.ax - 3.5" :y="it.ay - 3.5" width="7" height="7" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="1"/>
+      <rect :x="it.bx - 3.5" :y="it.by - 3.5" width="7" height="7" rx="1.5" fill="#475569" stroke="#0f172a" stroke-width="1"/>
+      <g v-if="wirePulse" :transform="'translate(' + wirePulse[0] + ' ' + wirePulse[1] + ')'">
+        <circle r="7" fill="#fde047" opacity=".35"/>
+        <circle r="3" fill="#fffbeb"/>
+      </g>
+    </g>
     <g v-else-if="ty === 'barrier'" :transform="rot">
       <line :x1="-len / 2" y1="0" :x2="len / 2" y2="0" stroke="#334155" stroke-width="12" stroke-linecap="round"/>
       <line :x1="-len / 2" y1="0" :x2="len / 2" y2="0" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
@@ -3341,7 +3368,7 @@ const app = createApp({
         const g = world.items.find(o => o.id === it.link);
         if (!g) continue;
         const [bx, by] = g.type === 'gate' ? [(g.ax + g.bx) / 2, (g.ay + g.by) / 2] : [g.x, g.y];
-        wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by });
+        wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by, src: it });
       }
       for (const it of world.items) {
         if (!BELT_TARGETS[it.type] || !it.drive) continue;
