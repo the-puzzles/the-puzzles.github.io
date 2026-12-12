@@ -87,6 +87,8 @@ h1 {
   .side .controls { margin-top: 0; }
   .tray { max-width: 340px; }
 }
+.board.zapped { animation: zap-shake .4s ease-out; }
+@keyframes zap-shake { 0%, 100% { transform: translate(0, 0); } 15% { transform: translate(-6px, 2px); } 30% { transform: translate(5px, -3px); } 45% { transform: translate(-4px, 1px); } 60% { transform: translate(3px, 2px); } 80% { transform: translate(-1px, -1px); } }
 .board {
   display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid #30363d;
   touch-action: none; user-select: none; -webkit-user-select: none; background: #0c1624;
@@ -267,7 +269,7 @@ h1 {
 
   <div class="play">
   <div class="board-wrap">
-    <svg ref="svgEl" class="board" viewBox="0 0 400 500" @pointerdown="boardDown" @wheel="onWheel">
+    <svg ref="svgEl" class="board" :class="{ zapped: zap }" viewBox="0 0 400 500" @pointerdown="boardDown" @wheel="onWheel">
       <defs>
         <pattern id="cr-grid" width="20" height="20" patternUnits="userSpaceOnUse">
           <path d="M20 0H0V20" fill="none" stroke="#16263b" stroke-width="1"/>
@@ -332,6 +334,8 @@ h1 {
           <circle :r="10 + b.f * 60" fill="#fde047" :opacity=".8 * (1 - b.f)"></circle>
         </g>
         <g v-if="zap" pointer-events="none">
+          <!-- the whole board blinks red three times -->
+          <rect x="-50" y="-50" width="500" height="600" fill="#ef4444" :opacity=".38 * Math.abs(Math.sin(zap.f * Math.PI * 3)) * (1 - zap.f * .6)"></rect>
           <rect :x="zap.zone.x - zap.zone.hw - 4" :y="zap.zone.y - zap.zone.hh - 4" :width="zap.zone.hw * 2 + 8" :height="zap.zone.hh * 2 + 8" rx="6"
                 fill="none" stroke="#f87171" stroke-width="3" :opacity="(1 - zap.f) * (zap.flick ? 1 : .5)"></rect>
           <path v-if="zap.f < .6" :d="zapBolt(zap)" fill="none" stroke="#fde047" stroke-width="3" stroke-linejoin="round" :opacity="zap.flick ? 1 : .55"></path>
