@@ -370,6 +370,7 @@ h1 {
       <button v-if="!watching && !level.sandbox && !level.showcase" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
       <template v-if="level.showcase">
         <button class="btn" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
+        <button class="btn share" @click="shareWow">🔗 {{ T('shareWow') }}</button>
         <button class="btn" @click="goWow">🤩 {{ T('anotherWow') }}</button>
         <button class="btn ghost" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       </template>
@@ -529,10 +530,10 @@ h1 {
   </div>
   <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
     <div class="modal-box">
-      <h3>🔗 {{ shareKind === 'solution' ? T('shareSolTitle') : T('shareTitle') }}</h3>
+      <h3>🔗 {{ shareKind === 'solution' ? T('shareSolTitle') : shareKind === 'wow' ? T('shareWowTitle') : T('shareTitle') }}</h3>
       <img v-if="sharePic" class="share-pic" :src="sharePic" alt="">
       <label v-if="shareKind === 'challenge'" class="name-row">{{ T('levelName') }} <input v-model="shareTitle" maxlength="30"></label>
-      <label class="name-row">{{ T('yourName') }} <input v-model="shareName" maxlength="20"></label>
+      <label v-if="shareKind !== 'wow'" class="name-row">{{ T('yourName') }} <input v-model="shareName" maxlength="20"></label>
       <div class="qr" v-html="qrSvg"></div>
       <p class="small">{{ T('scanMe') }}</p>
       <input class="link" readonly :value="shareLink" @focus="$event.target.select()">
@@ -2335,6 +2336,9 @@ const STRINGS = {
   failTime:    { en: "Time's up! Press Reset and make it faster", he: 'נגמר הזמן! לחצו אפס ונסו מהר יותר', es: '¡Se acabó el tiempo! Pulsa Reiniciar y hazlo más rápido' },
   p_star:      { en: 'Star', he: 'כוכב', es: 'Estrella' },
   p_button:    { en: 'Button', he: 'כפתור', es: 'Botón' },
+  shareWow:    { en: 'Share this WOW', he: 'שתפו את ה-WOW הזה', es: 'Compartir este WOW' },
+  shareWowTitle: { en: 'Send this machine', he: 'שלחו את המכונה הזו', es: 'Envía esta máquina' },
+  wowText:     { en: 'Watch this machine in Chain Reaction!', he: 'צפו במכונה הזו בתגובת שרשרת!', es: '¡Mira esta máquina en Reacción en cadena!' },
   shareSol:    { en: 'Share my solution', he: 'שתפו את הפתרון', es: 'Compartir mi solución' },
   shareSolTitle: { en: 'Send your solution', he: 'שלחו את הפתרון', es: 'Envía tu solución' },
   solText:     { en: 'Look how I solved it in Chain Reaction!', he: 'תראו איך פתרתי את זה בתגובת שרשרת!', es: '¡Mira cómo lo resolví en Reacción en cadena!' },
@@ -3832,6 +3836,7 @@ const app = createApp({
       const name = shareName.value.trim();
       if (shareKind.value === 'solution')
         return location.origin + location.pathname + '#s=' + shareCode.value + (name ? '~' + encodeURIComponent(name) : '');
+      if (shareKind.value === 'wow') return location.origin + location.pathname + '#w=' + shareCode.value;
       return location.origin + location.pathname + '#c=' + shareCode.value + nameTail(name, shareTitle.value.trim());
     });
     async function drawQr() {
@@ -3917,7 +3922,7 @@ const app = createApp({
     }
     // the link and the picture are sent separately: many apps keep only one of them when given both
     async function sendLink() {
-      const text = shareKind.value === 'solution' ? T('solText') : T('shareText');
+      const text = shareKind.value === 'solution' ? T('solText') : shareKind.value === 'wow' ? T('wowText') : T('shareText');
       try { await navigator.share({ title: T('title'), text, url: shareLink.value }); } catch (e) {}
     }
     async function sendPicture() {
@@ -3926,6 +3931,13 @@ const app = createApp({
       try { await navigator.share({ files: [file] }); } catch (e) {}
     }
     // A solution link carries the level (a number, or a whole challenge) and the parts that solved it.
+    // a WOW is shared by its place in SHOWCASES, which only ever grows at the end
+    function shareWow() {
+      shareKind.value = 'wow';
+      shareCode.value = String(wowIdx.value);
+      copied.value = false;
+      shareOpen.value = true;
+    }
     function shareSolution() {
       const lvl = level.value.challenge ? level.value.code : 'L' + levelIdx.value.toString(36);
       shareKind.value = 'solution';
@@ -3982,6 +3994,14 @@ const app = createApp({
     const watchTitle = () => !watching.value ? '' : watching.value.name
       ? T('watchingOf').replace('{n}', watching.value.name) : T('watchingAnon');
     function openChallenge() {
+      const wm = location.hash.match(/[#&]w=(\d+)/);
+      if (wm && SHOWCASES[+wm[1]]) {
+        history.replaceState(null, '', location.pathname + location.search);
+        wowIdx.value = +wm[1];
+        layouts[-3] = [];
+        goLevel(-3);
+        return;
+      }
       const sm = location.hash.match(/[#&]s=([^&]+)/);
       if (sm) {
         history.replaceState(null, '', location.pathname + location.search);
@@ -4080,7 +4100,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
