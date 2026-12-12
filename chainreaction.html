@@ -277,6 +277,9 @@ h1 {
         <linearGradient id="cr-wood" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#e2b36f"/><stop offset="1" stop-color="#a36b33"/>
         </linearGradient>
+        <linearGradient id="cr-beam" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fef9c3" stop-opacity=".42"></stop><stop offset=".55" stop-color="#fde68a" stop-opacity=".14"></stop><stop offset="1" stop-color="#fde68a" stop-opacity="0"></stop>
+        </linearGradient>
         <linearGradient id="cr-steel" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#7b8aa0"/><stop offset="1" stop-color="#3d4a5c"/>
         </linearGradient>
@@ -2558,6 +2561,21 @@ const PartShape = {
       const d = Math.hypot(h[0], h[1]) || 1, px = -h[1] / d * 10, py = h[0] / d * 10;
       return [px + ' ' + py, -px + ' ' + -py];
     },
+    // a lamp flickers on like a fluorescent tube when it is switched on during a run, then holds steady
+    lampGlow() {
+      this.time; const l = this.it.lamp; if (!l || !l.on) return 1;
+      if (l.seenOnT === undefined) l.seenOnT = this.time > 0.05 ? this.time : -9;
+      const d = this.time - l.seenOnT;
+      return d > .5 ? 1 : [1, .1, .9, 0, .6, .2, 1][Math.floor(d / .5 * 7)];
+    },
+    lampMotes() {
+      const t = this.time;
+      return [0, 1, 2, 3, 4, 5].map(k => { const q = ((t * .25 + k / 6) % 1); return { x: 20 + q * 230, y: Math.sin(t * 1.5 + k * 2) * (6 + q * 14), o: .7 * Math.sin(q * Math.PI) }; });
+    },
+    lensSmoke() {
+      const t = this.time; if (this.lensHeat < 1) return [];
+      return [0, 1, 2].map(k => { const q = ((t * .9 + k / 3) % 1); return { x: Math.sin(q * 6 + k) * 3, y: -q * 22, r: 2 + q * 5, o: .4 * (1 - q) }; });
+    },
     lensHeat() { this.time; this.time; const g = this.it.lens; return g ? Math.min(1, g.heat / BURN_T) : 0; },
     candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
     rocketT() { this.time;
@@ -2800,18 +2818,26 @@ const PartShape = {
       <circle :cx="it.bx" :cy="it.by" r="6.5" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
     </g>
     <g v-else-if="ty === 'lamp'" :transform="rot">
-      <path v-if="lampOn" d="M14 -9L260 -24L260 24L14 9Z" fill="#fde68a" opacity=".13"/>
-      <circle v-if="lampOn" cx="9" r="16" fill="#fde047" opacity=".25"/>
+      <g v-if="lampOn" :opacity="lampGlow" pointer-events="none">
+        <path d="M14 -9L260 -26L260 26L14 9Z" fill="url(#cr-beam)"/>
+        <circle v-for="(m, i) in lampMotes" :key="i" :cx="m.x" :cy="m.y" r="1.3" fill="#fef9c3" :opacity="m.o"/>
+        <circle cx="9" :r="15 + Math.sin(time * 6) * 2" fill="#fde047" opacity=".28"/>
+        <path v-for="k in 6" :key="'r' + k" :transform="'rotate(' + (k * 60 + time * 30) + ' 9 0)'" d="M9 -13L9 -18" stroke="#fde047" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
+      </g>
       <rect x="-12" y="-6" width="9" height="12" rx="2" fill="#64748b" stroke="#1e293b"/>
       <path d="M-3 -6H1M-3 -2H1M-3 2H1M-3 6H1" stroke="#1e293b" stroke-width="1"/>
-      <circle cx="9" r="9" :fill="lampOn ? '#fef08a' : '#475569'" stroke="#1e293b" stroke-width="1.2"/>
-      <path d="M5 -2Q9 -6 13 -2" fill="none" :stroke="lampOn ? '#ca8a04' : '#94a3b8'" stroke-width="1.4"/>
+      <circle cx="9" r="9" :fill="lampOn && lampGlow > .5 ? '#fef08a' : '#64748b'" stroke="#1e293b" stroke-width="1.2"/>
+      <path d="M5 -2Q9 -6 13 -2" fill="none" :stroke="lampOn && lampGlow > .5 ? '#ca8a04' : '#cbd5e1'" stroke-width="1.4"/>
       <rect class="hit" x="-14" y="-14" width="36" height="28"/>
     </g>
     <g v-else-if="ty === 'lens'">
       <template v-if="lensHot">
         <path :d="'M' + lensEdge[0] + 'L' + lensHot[0] + ' ' + lensHot[1] + 'L' + lensEdge[1] + 'Z'" fill="#fde68a" opacity=".3"/>
         <circle :cx="lensHot[0]" :cy="lensHot[1]" :r="3 + lensHeat * 4" fill="#fb923c" :opacity=".5 + lensHeat * .5"/>
+        <!-- the focused spot twinkles, and smokes once it is hot enough to burn -->
+        <path :transform="'translate(' + lensHot[0] + ' ' + lensHot[1] + ') rotate(' + time * 120 + ') scale(' + (.6 + lensHeat * .6 + Math.sin(time * 20) * .1) + ')'"
+              d="M0 -9L2 -2L9 0L2 2L0 9L-2 2L-9 0L-2 -2Z" fill="#fff7ed" opacity=".9"/>
+        <circle v-for="(p, i) in lensSmoke" :key="i" :cx="lensHot[0] + p.x" :cy="lensHot[1] + p.y" :r="p.r" fill="#94a3b8" :opacity="p.o"/>
       </template>
       <line x1="8" y1="8" x2="17" y2="17" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
       <circle r="11" fill="#bae6fd" opacity=".35"/>
