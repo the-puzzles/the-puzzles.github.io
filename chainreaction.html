@@ -2560,6 +2560,8 @@ const PartShape = {
       if (s.sigT === undefined) s.sigT = this.time;
       return s.sigT;
     },
+    // a gate's cable has done its job once the gate is open, and fades away so the doorway is clear
+    wireFade() { this.time; const g = this.it.dst && this.it.dst.gate; if (!g || !g.open || this.it.dst.type !== 'gate') return 1; return Math.max(0, 1 - (this.time - g.openT - .3) / .5); },
     wireLive() { const t0 = this.wireFiredT; return t0 !== null && this.time - t0 > .35; },
     wirePulse() {
       const t0 = this.wireFiredT; if (t0 === null) return null;
@@ -2773,7 +2775,8 @@ const PartShape = {
     // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
     trapAng() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const t = this.time - g.openT; return 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t); },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
-    gateEnd() { const it = this.it, k = 1 - this.gateOpen; return [it.ax + (it.bx - it.ax) * k, it.ay + (it.by - it.ay) * k]; },
+    gateHome() { const it = this.it; return it.home === 'b' ? [it.bx, it.by, it.ax, it.ay] : [it.ax, it.ay, it.bx, it.by]; },
+    gateEnd() { const [hx, hy, ox, oy] = this.gateHome, k = 1 - this.gateOpen; return [hx + (ox - hx) * k, hy + (oy - hy) * k]; },
     gateOp() { this.time; const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
   },
   template: `
@@ -2783,7 +2786,7 @@ const PartShape = {
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#334155" :stroke-width="(it.t || 5) * 2" stroke-linecap="round"/>
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
     </template>
-    <g v-else-if="ty === 'wire'" pointer-events="none">
+    <g v-else-if="ty === 'wire'" pointer-events="none" :opacity="wireFade">
       <path :d="wirePath" fill="none" stroke="#0f172a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
       <path :d="wirePath" fill="none" :stroke="wireLive ? '#fde047' : '#ca8a04'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
       <path v-if="wireLive" :d="wirePath" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" :opacity=".15 + .1 * Math.sin(time * 9)"/>
@@ -3122,11 +3125,11 @@ const PartShape = {
     <g v-else-if="ty === 'gate'">
       <!-- an opening gate slides back into its housing at the first end, which stays to show where it was -->
       <template v-if="gateOpen < 1">
-        <line :x1="it.ax" :y1="it.ay" :x2="gateEnd[0]" :y2="gateEnd[1]" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>
-        <line :x1="it.ax" :y1="it.ay" :x2="gateEnd[0]" :y2="gateEnd[1]" stroke="#1e293b" stroke-width="8" stroke-dasharray="5 6"/>
+        <line :x1="gateHome[0]" :y1="gateHome[1]" :x2="gateEnd[0]" :y2="gateEnd[1]" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>
+        <line :x1="gateHome[0]" :y1="gateHome[1]" :x2="gateEnd[0]" :y2="gateEnd[1]" stroke="#1e293b" stroke-width="8" stroke-dasharray="5 6"/>
       </template>
-      <rect :x="it.ax - 7" :y="it.ay - 7" width="14" height="14" rx="3" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>
-      <circle :cx="it.ax" :cy="it.ay" r="2.5" :fill="gateOpen > 0 ? '#a3e635' : '#ef4444'"/>
+      <rect :x="gateHome[0] - 7" :y="gateHome[1] - 7" width="14" height="14" rx="3" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>
+      <circle :cx="gateHome[0]" :cy="gateHome[1]" r="2.5" :fill="gateOpen > 0 ? '#a3e635' : '#ef4444'"/>
     </g>
     <g v-else-if="ty === 'balloon'">
       <path :d="'M0 ' + r + 'q-5 8 0 14t0 14'" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
@@ -3463,8 +3466,10 @@ const app = createApp({
         if (!['button', 'windmill'].includes(it.type) || !it.link) continue;
         const g = world.items.find(o => o.id === it.link);
         if (!g) continue;
-        const [bx, by] = g.type === 'gate' ? [(g.ax + g.bx) / 2, (g.ay + g.by) / 2] : [g.x, g.y];
-        wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by, src: it });
+        // a gate's housing sits at the end nearest its button, so the cable reaches it without crossing the doorway
+        if (g.type === 'gate') g.home = Math.hypot(g.ax - it.x, g.ay - it.y) <= Math.hypot(g.bx - it.x, g.by - it.y) ? 'a' : 'b';
+        const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay]) : [g.x, g.y];
+        wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by, src: it, dst: g });
       }
       for (const it of world.items) {
         if (!BELT_TARGETS[it.type] || !it.drive) continue;
