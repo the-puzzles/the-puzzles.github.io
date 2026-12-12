@@ -880,7 +880,7 @@ function burn(w, live) {
     if (g.hot && g.heat > BURN_T) fires.push(g.hot);
   }
   if (!fires.length) return;
-  const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r);
+  const near = (x, y, r) => fires.some(([fx, fy]) => Math.hypot(fx - x, fy - y) < r && y - fy < FIRE_DOWN);
   for (const c of w.candles) {
     if (c.lit || c.spent) continue;
     c.heat = near(c.fx, c.fy, FIRE_R) && !c.windT ? c.heat + DT : 0;
@@ -892,7 +892,8 @@ function burn(w, live) {
     const abx = ex - r.x, aby = ey - r.y, l2 = abx * abx + aby * aby || 1;
     const hit = fires.some(([fx, fy]) => {
       const u = Math.max(0, Math.min(1, ((fx - r.x) * abx + (fy - r.y) * aby) / l2));
-      return Math.hypot(r.x + abx * u - fx, r.y + aby * u - fy) < FIRE_R;
+      const px = r.x + abx * u, py = r.y + aby * u;
+      return Math.hypot(px - fx, py - fy) < FIRE_R && py - fy < FIRE_DOWN;
     });
     if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
   }
@@ -986,7 +987,24 @@ function rayToSeg(x, y, dx, dy, s) {
   const t = ((s.ax - x) * ey - (s.ay - y) * ex) / den, u = ((s.ax - x) * dy - (s.ay - y) * dx) / den;
   return t > 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
-const BURN_RATE = 2, BURN_MAX = 8;
+// a candle burns from full height to a stub in about 9 s; its sinking flame is a timer, since fire only
+// reaches FIRE_DOWN below itself: a fuse a little under the flame catches once the flame has come down to it
+const BURN_RATE = 2, BURN_MAX = 18, FIRE_DOWN = 6;
+// a burning candle whose sinking flame will still reach something below it keeps the run going
+function candleWaits(w, c) {
+  const left = BURN_MAX - c.burnt, below = (x, y) => Math.abs(x - c.fx) < FIRE_R && y - c.fy >= FIRE_DOWN && y - c.fy < FIRE_DOWN + left;
+  if (w.cannons.some(k => k.litT < 0 && below(k.fx, k.fy))) return true;
+  if (w.dynamites.some(d => d.litT < 0 && !d.boomed && below(d.fx, d.fy))) return true;
+  if (w.rockets.some(k => !k.v && !k.done && below(k.x - k.dx * 16, k.y - k.dy * 16))) return true;
+  if (w.candles.some(o => o !== c && !o.lit && !o.spent && below(o.fx, o.fy))) return true;
+  return w.ropes.some(r => {
+    if (r.cut) return false;
+    const [ex, ey] = r.ball && r.ball.alive ? [r.ball.x, r.ball.y] : [r.ex, r.ey];
+    const abx = ex - r.x, aby = ey - r.y, l2 = abx * abx + aby * aby || 1;
+    const u = Math.max(0, Math.min(1, ((c.fx - r.x) * abx + (c.fy + FIRE_DOWN - r.y) * aby) / l2));
+    return below(r.x + abx * u, r.y + aby * u);
+  });
+}
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
@@ -1283,6 +1301,7 @@ function step(w) {
   if (w.rotors.some(r => Math.abs(r.om) > 0.1) || w.rockets.some(k => k.v)) moving = true;
   if (w.lifts.some(l => Math.abs(l.v) > 4) || w.punches.some(p => p.state !== 'idle' && p.state !== 'done')) moving = true;
   // a lit fuse is still going to do something, so the run is not over yet
+  if (w.candles.some(c => c.lit && candleWaits(w, c))) moving = true;
   if (w.cannons.some(c => c.litT >= 0 && !c.fired) || w.dynamites.some(d => d.litT >= 0 && !d.boomed)) moving = true;
   w.rest = moving || w.t < 0.5 ? 0 : w.rest + DT;
   if (w.rest > 1.5 || w.t > 40) w.over = true;
@@ -2252,7 +2271,7 @@ const STRINGS = {
   p_candle:    { en: 'Candle', he: 'נר', es: 'Vela' },
   lampHint:    { en: '💡 Shines the way it points. ⇄ makes it start switched off; a wired button switches it on.', he: '💡 מאירה לכיוון שאליו היא מצביעה. ⇄ גורם לה להתחיל כבויה; כפתור מחובר מדליק אותה.', es: '💡 Ilumina hacia donde apunta. ⇄ hace que empiece apagada; un botón conectado la enciende.' },
   lensHint:    { en: '🔍 Put it in a light beam: the focused light sets things on fire just past the glass.', he: '🔍 שימו אותה באלומת אור: האור המרוכז מצית דברים קצת אחרי הזכוכית.', es: '🔍 Ponla en un haz de luz: la luz concentrada prende fuego justo después del cristal.' },
-  candleHint:  { en: '🔥 Its flame burns ropes, pops balloons, lights rockets and other candles. ⇄ lights it from the start.', he: '🔥 הלהבה שורפת חבלים, מפוצצת בלונים, מדליקה טילים ונרות אחרים. ⇄ מדליק אותו מההתחלה.', es: '🔥 Su llama quema cuerdas, revienta globos, enciende cohetes y otras velas. ⇄ la enciende desde el principio.' },
+  candleHint:  { en: '🔥 Its flame burns ropes, pops balloons, lights rockets and other candles. It burns down, and fire reaches only a little below it, so something just under the flame catches later: a timer. 🔥 lights it from the start.', he: '🔥 הלהבה שורפת חבלים, מפוצצת בלונים, מדליקה טילים ונרות אחרים. הנר נשרף ומתקצר, והאש מגיעה רק מעט מתחתיה, כך שמשהו מעט מתחת ללהבה נדלק מאוחר יותר: טיימר. 🔥 מדליק אותו מההתחלה.', es: '🔥 Su llama quema cuerdas, revienta globos, enciende cohetes y otras velas. Se consume, y el fuego llega solo un poco por debajo, así que algo justo bajo la llama prende más tarde: un temporizador. 🔥 la enciende desde el principio.' },
   p_rocket:    { en: 'Rocket', he: 'טיל', es: 'Cohete' },
   sleepTip:    { en: 'Sleep until a ball bumps it', he: 'לישון עד שכדור נוגע בו', es: 'Dormir hasta que una bola lo toque' },
   sleepHint:   { en: '💤 Sleeping: it starts working when a ball bumps into it.', he: '💤 ישן: הוא יתחיל לעבוד כשכדור ייתקל בו.', es: '💤 Dormido: empieza a funcionar cuando una bola lo toca.' },
