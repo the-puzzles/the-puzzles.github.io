@@ -351,6 +351,7 @@ h1 {
                   :d="'M0 ' + (-12 - zap.f * 30) + 'l4 -6l-5 -3l4 -8'" fill="none" stroke="#fde047" stroke-width="2" stroke-linejoin="round" :opacity="1 - zap.f"></path>
           </g>
         </g>
+        <circle v-for="(d, i) in dusts()" :key="'dust' + i" :cx="d.x" :cy="d.y" :r="d.r" fill="#a8a29e" :opacity="d.o" pointer-events="none"></circle>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
                 stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
@@ -620,7 +621,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], walls: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], dusts: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -1083,7 +1084,11 @@ function collide(w, b, s, rot) {
   const rvx = b.vx - cvx, rvy = b.vy - cvy, vn = rvx * nx + rvy * ny;
   if (vn < 0) {
     const e = vn < -70 ? b.e * s.e : 0;
-    if (vn < -110 && w.t - (b.hitT || -9) > 0.06) { b.hitT = w.t; w.events.push({ t: 'hit', v: -vn, k: b.kind }); }
+    if (vn < -110 && w.t - (b.hitT || -9) > 0.06) {
+      b.hitT = w.t; w.events.push({ t: 'hit', v: -vn, k: b.kind });
+      // a hard landing kicks up a little dust where the ball meets the surface (only drawn, never felt)
+      if (vn < -260) { w.dusts.push({ x: b.x - nx * b.r, y: b.y - ny * b.r, nx, ny, v: -vn, t: w.t }); if (w.dusts.length > 24) w.dusts.shift(); }
+    }
     if (rot) {
       const rn = rx * ny - ry * nx, j = -(1 + e) * vn / (1 / b.m + rn * rn / rot.I);
       b.vx += j * nx / b.m; b.vy += j * ny / b.m; rot.om -= j * rn / rot.I;
@@ -1288,7 +1293,7 @@ function step(w) {
   for (const btn of w.buttons) {
     if (btn.pressed) continue;
     if (live.some(b => b.alive && Math.hypot(b.x - btn.x, b.y - btn.y) < b.r + 9)) {
-      btn.pressed = true;
+      btn.pressed = true; btn.pressT = w.t;
       w.events.push({ t: 'click' });
       if (btn.link) trigger(w, btn.link);
     }
@@ -2585,6 +2590,8 @@ const PartShape = {
     },
     rings() { this.time; const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
+    // a pressed button flashes green and sends out a ring
+    pressFx() { this.time; const b = this.it.button; if (!b || !b.pressed) return null; const d = this.time - b.pressT; return d >= 0 && d < .5 ? d / .5 : null; },
     // a blown brick bursts along its mortar lines: the pieces fly out, tumble, fall and fade
     brickBits() {
       this.time; const b = this.it; if (!b.broken) return [];
@@ -3101,6 +3108,10 @@ const PartShape = {
       <rect class="hit" x="-20" y="-14" width="40" height="22"/>
       <rect x="-17" y="-2" width="34" height="6" rx="2" fill="#475569"/>
       <rect x="-12" :y="pressed ? -4 : -8" width="24" height="6" rx="2" :fill="pressed ? '#a3e635' : '#ef4444'"/>
+      <g v-if="pressFx !== null" pointer-events="none">
+        <ellipse cy="-4" :rx="14 + pressFx * 22" :ry="6 + pressFx * 10" fill="none" stroke="#a3e635" stroke-width="2" :opacity="1 - pressFx"/>
+        <rect x="-12" y="-4" width="24" height="6" rx="2" fill="#ecfccb" :opacity="1 - pressFx * 2 > 0 ? 1 - pressFx * 2 : 0"/>
+      </g>
     </g>
     <g v-else-if="ty === 'gate'" :opacity="gateOp">
       <line :x1="it.ax" :y1="it.ay" :x2="it.bx" :y2="it.by" stroke="#facc15" stroke-width="8" stroke-linecap="round"/>
@@ -3495,6 +3506,10 @@ const app = createApp({
       pts.push([z.zx, z.zy]);
       return 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
     };
+    const dusts = () => world ? world.dusts.filter(d => world.t - d.t < .5).map(d => {
+      const f = (world.t - d.t) / .5, s = Math.min(1.6, d.v / 500), tx = -d.ny, ty = d.nx;
+      return [-1, 0, 1].map(k => ({ x: d.x + tx * k * (6 + f * 16) * s + d.nx * f * 6, y: d.y + ty * k * (6 + f * 16) * s + d.ny * f * 6, r: (3 + f * 7) * s, o: .5 * (1 - f) }));
+    }).flat() : [];
     const pops = () => world ? world.pops.filter(p => world.t - p.t < 0.4)
       .map(p => ({ x: p.x, y: p.y, o: 1 - (world.t - p.t) / 0.4, s: (world.t - p.t) * 30 })) : [];
 
@@ -4068,7 +4083,7 @@ const app = createApp({
       booms, goWow, belting, startBelt, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
-      statusText, statusClass, now, drawItems, liveBalls, pops, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
+      statusText, statusClass, now, drawItems, liveBalls, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
       trayDown, partDown, boardDown, rotate, flip, removeSel, clearParts, start, stop, goLevel, resetProgress, setLang,
     };
   },
