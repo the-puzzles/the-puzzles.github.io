@@ -2096,6 +2096,7 @@ const STRINGS = {
   scanMe:      { en: 'Scan with a phone camera, or send the link.', he: 'סרקו במצלמת הטלפון או שלחו את הקישור.', es: 'Escanéalo con la cámara del móvil o envía el enlace.' },
   copy:        { en: 'Copy link', he: 'העתק קישור', es: 'Copiar enlace' },
   copied:      { en: 'Copied ✓', he: 'הועתק ✓', es: 'Copiado ✓' },
+  scanToPlay:  { en: 'Scan to play', he: 'סרקו כדי לשחק', es: 'Escanea para jugar' },
   copyPic:     { en: 'Copy picture', he: 'העתיקו תמונה', es: 'Copiar imagen' },
   savePic:     { en: 'Save picture', he: 'שמרו תמונה', es: 'Guardar imagen' },
   picCopied:   { en: 'Picture copied!', he: 'התמונה הועתקה!', es: '¡Imagen copiada!' },
@@ -3313,7 +3314,8 @@ const app = createApp({
         const url = URL.createObjectURL(new Blob([boardSvgText()], { type: 'image/svg+xml' }));
         const img = new Image();
         await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = url; });
-        const c = document.createElement('canvas'); c.width = 840; c.height = 1160;
+        // the link's QR code goes on the picture too: some apps keep only the picture and drop the text
+        const c = document.createElement('canvas'); c.width = 840; c.height = 1300;
         const g = c.getContext('2d');
         g.fillStyle = '#0d1117'; g.fillRect(0, 0, c.width, c.height);
         g.textAlign = 'center'; g.fillStyle = '#a3e635'; g.font = '800 44px system-ui, sans-serif';
@@ -3323,8 +3325,19 @@ const app = createApp({
         const lv = level.value;
         const name = lv.challenge ? lv.title || T('challenge') : lv.sandbox ? shareTitle.value.trim() || T('sandbox') : lv.showcase ? T('wow') : (levelIdx.value + 1) + '. ' + L(lv.name);
         const tail = shareKind.value === 'solution' && !lv.showcase ? '  ' + '★'.repeat(lastStars.value || 0) + '  ' + (placed.value.length === 1 ? T('picPart') : T('picParts').replace('{n}', placed.value.length)) : '';
-        g.fillStyle = '#e6edf3'; g.font = '700 30px system-ui, sans-serif';
-        g.fillText(name + tail, 420, 1132);
+        g.textAlign = 'left'; g.fillStyle = '#e6edf3'; g.font = '700 30px system-ui, sans-serif';
+        g.fillText(name, 30, 1150);
+        if (tail) { g.fillStyle = '#fde047'; g.font = '700 28px system-ui, sans-serif'; g.fillText(tail.trim(), 30, 1192); }
+        try {
+          await loadQr();
+          const q = window.qrcode(0, 'L'); q.addData(shareLink.value); q.make();
+          const n = q.getModuleCount(), size = 170, cell = size / (n + 4), x0 = c.width - size - 24, y0 = 1110;
+          g.fillStyle = '#fff'; g.fillRect(x0, y0, size, size);
+          g.fillStyle = '#000';
+          for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x0 + (k + 2) * cell, y0 + (r + 2) * cell, Math.ceil(cell), Math.ceil(cell));
+          g.textAlign = 'right'; g.fillStyle = '#8b949e'; g.font = '600 20px system-ui, sans-serif';
+          g.fillText(T('scanToPlay'), x0 - 14, y0 + size - 8);
+        } catch (e) {}
         sharePicBlob = await new Promise(ok => c.toBlob(ok, 'image/png'));
         sharePic.value = c.toDataURL('image/png');
       } catch (e) { sharePic.value = ''; }
