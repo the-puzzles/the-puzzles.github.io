@@ -2355,6 +2355,8 @@ const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw',
   'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier'];
 // One character per part type: base 36 for the first 36 types (so older links keep their meaning),
 // then capital letters, which leaves room for 62 types.
+// the pieces a brick breaks into, along its mortar lines: centre x, y, width, height
+const BRICK_BITS = [[-11, -14.5, 22, 15], [11, -14.5, 22, 15], [-16.5, .5, 11, 15], [0, .5, 22, 15], [16.5, .5, 11, 15], [-11, 15, 22, 14], [11, 15, 22, 14]];
 const TYPE_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const typeChar = t => TYPE_CHARS[CODE_TYPES.indexOf(t)];
 const typeOf = ch => CODE_TYPES[TYPE_CHARS.indexOf(ch)];
@@ -2467,6 +2469,20 @@ const PartShape = {
     },
     rings() { this.time; const b = this.it.bell; if (!b || !b.rung) return []; const d = this.time - b.ringT; return d < 0.9 ? [d] : []; },
     pressed() { this.time; return this.it.button && this.it.button.pressed; },
+    // a blown brick bursts along its mortar lines: the pieces fly out, tumble, fall and fade
+    brickBits() {
+      this.time; const b = this.it; if (!b.broken) return [];
+      const t = this.time - b.brokenT; if (t > 1.3) return [];
+      return BRICK_BITS.map(([cx, cy, w, h], i) => {
+        const l = Math.hypot(cx, cy) || 1, sp = 150 + (i * 37) % 70;
+        return { w, h, x: cx + cx / l * sp * t, y: cy + (cy / l * sp - 140) * t + 420 * t * t, a: (i % 2 ? 1 : -1) * (300 + i * 60) * t, o: t < .8 ? 1 : Math.max(0, 1 - (t - .8) / .5) };
+      });
+    },
+    brickDust() {
+      this.time; const b = this.it; if (!b.broken) return [];
+      const t = this.time - b.brokenT; if (t > .7) return [];
+      return [[-8, -6], [9, -4], [0, 8], [-10, 9], [10, 10]].map(([x, y]) => ({ x: x * (1 + t * 3), y: y * (1 + t * 3) - t * 20, r: 8 + t * 30, o: .5 * (1 - t / .7) }));
+    },
     brickGone() { this.time; const b = this.it; return b.broken ? Math.min(1, (this.time - b.brokenT) / 0.3) : 0; },
     gearDeg() { this.time; return this.it.gear ? this.it.gear.ang * 180 / Math.PI : 0; },
     windDeg() { this.time; return this.it.wind ? this.it.wind.ang * 180 / Math.PI : 0; },
@@ -2618,9 +2634,16 @@ const PartShape = {
       <path :d="arc" fill="none" stroke="url(#cr-wood)" stroke-width="7" stroke-linecap="round"/>
       <rect class="hit" x="-36" y="-36" width="72" height="72"/>
     </g>
-    <g v-else-if="ty === 'brick'" :transform="rot + ' scale(' + (1 + brickGone * .6) + ')'" :opacity="1 - brickGone">
-      <rect x="-22" y="-22" width="44" height="44" rx="3" fill="#b45309" stroke="#78350f" stroke-width="2"/>
-      <path d="M-22 -7H22M-22 8H22M0 -22V-7M-11 -7V8M11 -7V8M0 8V22" stroke="#78350f" stroke-width="1.5"/>
+    <g v-else-if="ty === 'brick'" :transform="rot">
+      <template v-if="!it.broken">
+        <rect x="-22" y="-22" width="44" height="44" rx="3" fill="#b45309" stroke="#78350f" stroke-width="2"/>
+        <path d="M-22 -7H22M-22 8H22M0 -22V-7M-11 -7V8M11 -7V8M0 8V22" stroke="#78350f" stroke-width="1.5"/>
+      </template>
+      <g v-else pointer-events="none">
+        <circle v-for="(d, i) in brickDust" :key="'d' + i" :cx="d.x" :cy="d.y" :r="d.r" fill="#a8a29e" :opacity="d.o"/>
+        <rect v-for="(p, i) in brickBits" :key="i" :x="-p.w / 2" :y="-p.h / 2" :width="p.w" :height="p.h" rx="1.5"
+              :transform="'translate(' + p.x + ' ' + p.y + ') rotate(' + p.a + ')'" :opacity="p.o" fill="#b45309" stroke="#78350f" stroke-width="1.2"/>
+      </g>
       <rect class="hit" x="-24" y="-24" width="48" height="48"/>
     </g>
     <g v-else-if="ty === 'magnet'" :opacity="magOn ? 1 : .55">
