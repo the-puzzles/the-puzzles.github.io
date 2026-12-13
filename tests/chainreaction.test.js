@@ -38,6 +38,12 @@ A.SHOWCASES.forEach(S => {
   });
 });
 
+test('every level has its own three-character id', () => {
+  const ids = A.LEVELS.map(l => l.id);
+  assert.ok(ids.every(id => /^[0-9a-z]{3}$/.test(id)), 'ids are three letters and digits');
+  assert.strictEqual(new Set(ids).size, ids.length, 'no two levels share an id');
+});
+
 test('a challenge link decodes to what was encoded', () => {
   const fixed = [{ type: 'marble', x: 100, y: 100, rot: 0, flip: false }, { type: 'basket', x: 200, y: 480, rot: 0, flip: false }];
   const lv = A.decodeChallenge(A.encodeChallenge(fixed, ['plank', 'spring'], 2));

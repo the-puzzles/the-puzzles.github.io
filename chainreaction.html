@@ -1876,6 +1876,7 @@ function overlapsBall(level, part) {
 const solved = (w, level) => !w.failed && level.goals.length > 0 && level.goals.every(g => goalMet(w, g));
 const LEVELS = [
   {
+    id: '44y',
     name: {en: "Into the basket", he: "לתוך הסל", es: "A la cesta"},
     goal: {en: "Get the marble into the basket.", he: "הכניסו את הגולה לסל.", es: "Mete la canica en la cesta."},
     par: 1, inv: {plank: 2},
@@ -1889,6 +1890,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '1je',
     name: {en: "Strike!", he: "סטרייק!", es: "¡Pleno!"},
     goal: {en: "Roll the bowling ball into the marble and knock it into the basket.", he: "גלגלו את כדור הבאולינג אל הגולה והפילו אותה לסל.", es: "Haz rodar la bola de bolos contra la canica y tírala a la cesta."},
     par: 1, inv: {plank: 1, curve: 1},
@@ -1903,6 +1905,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '5vv',
     name: {en: "Steer clear", he: "להתרחק מהסכנה", es: "Esquiva el peligro"},
     goal: {en: "The marble is heading for the danger zone. Turn it around and into the basket.", he: "הגולה בדרך לאזור הסכנה. סובבו אותה אל הסל.", es: "La canica va directa a la zona de peligro. Dale la vuelta y métela en la cesta."},
     par: 1, inv: {curve: 1},
@@ -1917,6 +1920,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '4ke',
     name: {en: "Brick wall", he: "קיר לבנים", es: "Muro de ladrillo"},
     goal: {en: "The marble flies right past the basket. Stop it with a brick.", he: "הגולה עפה מעל הסל. עצרו אותה בעזרת לבנה.", es: "La canica pasa volando junto a la cesta. Párala con un ladrillo."},
     par: 1, inv: {brick: 1},
@@ -1930,6 +1934,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'l3a',
     name: {en: "Push the button", he: "לחצו על הכפתור", es: "Pulsa el botón"},
     goal: {en: "The button opens the yellow gate. Get the bowling ball into the basket.", he: "הכפתור פותח את השער הצהוב. הכניסו את כדור הבאולינג לסל.", es: "El botón abre la puerta amarilla. Mete la bola de bolos en la cesta."},
     par: 1, inv: {plank: 1, curve: 1},
@@ -1946,6 +1951,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'u3t',
     name: {en: "Boing!", he: "בוינג!", es: "¡Boing!"},
     goal: {en: "The basket is higher than the marble. Bounce it in.", he: "הסל גבוה מהגולה. הקפיצו אותה פנימה.", es: "La cesta está más alta que la canica. Hazla rebotar dentro."},
     par: 1, inv: {spring: 1, plank: 1},
@@ -1959,6 +1965,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '43s',
     name: {en: "Over the wall", he: "מעל החומה", es: "Por encima del muro"},
     goal: {en: "A tall wall stands between the marble and the basket. Get over it.", he: "חומה גבוהה עומדת בין הגולה לסל. עברו מעליה.", es: "Un muro alto separa la canica de la cesta. Pasa por encima."},
     par: 1, inv: {spring: 1, plank: 1},
@@ -1973,6 +1980,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '109',
     name: {en: "Pinball", he: "פינבול", es: "Pinball"},
     goal: {en: "The basket is higher than the marble. Bounce it up there.", he: "הסל גבוה מהגולה. הקפיצו אותה למעלה.", es: "La cesta está más alta que la canica. Hazla rebotar hasta allí."},
     par: 1, inv: {bumper: 1, plank: 1},
@@ -1988,6 +1996,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'p4n',
     name: {en: "Pop pop", he: "פוף פוף", es: "Pum pum"},
     goal: {en: "Pop both target balloons with one marble.", he: "פוצצו את שני בלוני המטרה עם גולה אחת.", es: "Revienta los dos globos diana con una sola canica."},
     par: 1, inv: {plank: 1, bumper: 1},
@@ -2001,6 +2010,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'cmm',
     name: {en: "Two steps", he: "שני צעדים", es: "Dos pasos"},
     goal: {en: "Collect the star and then ring the bell.", he: "אספו את הכוכב ואז צלצלו בפעמון.", es: "Recoge la estrella y luego toca la campana."},
     par: 1, inv: {plank: 1, spring: 1, curve: 1},
@@ -2016,6 +2026,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'n5r',
     name: {en: "Moving out", he: "יוצאים מהחדר", es: "Fuera de casa"},
     goal: {en: "The marble sits still in a low room. Carry it out, then get it up to the high basket.", he: "הגולה תקועה בחדר נמוך. הוציאו אותה ואז הביאו אותה לסל הגבוה.", es: "La canica está quieta en un cuarto bajo. Sácala y llévala a la cesta alta."},
     par: 2, inv: {conveyor: 1, spring: 1},
@@ -2030,6 +2041,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '3bd',
     name: {en: "Ring the bell", he: "צלצלו בפעמון", es: "Toca la campana"},
     goal: {en: "Carry the marble out of its room, then steer it onto the bell.", he: "הוציאו את הגולה מהחדר ואז כוונו אותה אל הפעמון.", es: "Saca la canica de su cuarto y guíala hasta la campana."},
     par: 2, inv: {conveyor: 1, curve: 1},
@@ -2045,6 +2057,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '4r4',
     name: {en: "Bounce back", he: "קפיצה אחורה", es: "De rebote"},
     goal: {en: "Carry the marble out of its room. The basket is behind it, so bounce it back!", he: "הוציאו את הגולה מהחדר. הסל מאחוריה, אז החזירו אותה בקפיצה!", es: "Saca la canica de su cuarto. La cesta está detrás: ¡hazla rebotar!"},
     par: 2, inv: {conveyor: 1, brick: 1},
@@ -2059,6 +2072,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'ils',
     name: {en: "Build a catapult", he: "בנו מעוט", es: "Construye una catapulta"},
     goal: {en: "Open the gate so the bowling ball drops, and put a seesaw under it to fling the marble at the bell.", he: "פתחו את השער כדי שכדור הבאולינג ייפול, ושימו מתחתיו נדנדה שתעיף את הגולה אל הפעמון.", es: "Abre la puerta para que caiga la bola y pon un balancín debajo que lance la canica a la campana."},
     par: 2, inv: {seesaw: 1, plank: 1},
@@ -2078,6 +2092,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '4ri',
     name: {en: "Trapdoor", he: "דלת סתרים", es: "Trampilla"},
     goal: {en: "The button opens the trapdoor under the bowling ball. Get the marble to the button and the bowling ball into the basket.", he: "הכפתור פותח את דלת הסתרים שמתחת לכדור הבאולינג. הביאו את הגולה לכפתור ואת כדור הבאולינג לסל.", es: "El botón abre la trampilla bajo la bola. Lleva la canica al botón y la bola a la cesta."},
     par: 2, inv: {plank: 1, curve: 1},
@@ -2097,6 +2112,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'l9j',
     name: {en: "Blow it up", he: "נשיפה למעלה", es: "Sopla hacia arriba"},
     goal: {en: "Save the marble from the danger zone, then blow it up to the bell behind the wall.", he: "הצילו את הגולה מאזור הסכנה ואז נשפו אותה אל הפעמון שמאחורי הקיר.", es: "Salva la canica de la zona de peligro y luego sóplala hasta la campana tras el muro."},
     par: 2, inv: {fan: 1, plank: 1},
@@ -2113,6 +2129,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'c1z',
     name: {en: "Out and up", he: "החוצה ולמעלה בנשיפה", es: "Fuera y arriba"},
     goal: {en: "Carry the marble out of its room, then blow it up to the bell behind the wall.", he: "הוציאו את הגולה מהחדר ואז נשפו אותה אל הפעמון שמאחורי הקיר.", es: "Saca la canica de su cuarto y luego sóplala hasta la campana tras el muro."},
     par: 2, inv: {conveyor: 1, fan: 1},
@@ -2130,6 +2147,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'hfq',
     name: {en: "Magnet pull", he: "משיכת מגנט", es: "Tirón magnético"},
     goal: {en: "Get the steel ball out of its room and pull it over the danger zone into the basket.", he: "הוציאו את כדור הפלדה מהחדר ומשכו אותו מעל אזור הסכנה אל הסל.", es: "Saca la bola de acero de su cuarto y llévala por encima del peligro hasta la cesta."},
     par: 2, inv: {magnet: 1, conveyor: 1},
@@ -2144,6 +2162,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '0or',
     name: {en: "Open and pull", he: "פתחו ומשכו", es: "Abre y tira"},
     goal: {en: "Get the marble to the button so the gate opens, then pull the steel ball over the danger zone.", he: "הביאו את הגולה לכפתור כדי שהשער ייפתח, ואז משכו את כדור הפלדה מעל אזור הסכנה.", es: "Lleva la canica al botón para abrir la puerta y luego tira de la bola de acero por encima del peligro."},
     par: 2, inv: {plank: 1, magnet: 1},
@@ -2163,6 +2182,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'ybx',
     name: {en: "Up and out", he: "החוצה ולמעלה", es: "Arriba y fuera"},
     goal: {en: "Carry the marble out of its room, then up the hill to ring the bell.", he: "הוציאו את הגולה מהחדר ואז העלו אותה במעלה הגבעה כדי לצלצל בפעמון.", es: "Saca la canica de su cuarto y súbela por la cuesta para tocar la campana."},
     par: 2, inv: {conveyor: 2},
@@ -2178,6 +2198,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '61l',
     name: {en: "Snip and steer", he: "גזרו וכוונו", es: "Corta y guía"},
     goal: {en: "Cut the marble loose, deflect it out of the chute before the danger zone, then bounce it over the wall.", he: "גזרו את החבל, הסיטו את הגולה החוצה מהפיר לפני אזור הסכנה, ואז הקפיצו אותה מעל הקיר.", es: "Suelta la canica, desvíala fuera del tubo antes del peligro y hazla rebotar por encima del muro."},
     par: 3, inv: {scissors: 1, plank: 1, spring: 1},
@@ -2197,6 +2218,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'sz7',
     name: {en: "Beam me in", he: "שגרו אותי פנימה", es: "Teletranspórtame"},
     goal: {en: "The basket is sealed in a box. Carry the marble out of its room and beam it inside with a pair of portals.", he: "הסל סגור בתוך קופסה. הוציאו את הגולה מהחדר ושגרו אותה פנימה בזוג שערי שיגור.", es: "La cesta está dentro de una caja cerrada. Saca la canica de su cuarto y teletranspórtala dentro con dos portales."},
     par: 3, inv: {conveyor: 1, portal: 2},
@@ -2213,6 +2235,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'ds0',
     name: {en: "Lift-off", he: "המראה", es: "Despegue"},
     goal: {en: "The bowling ball sits in a cup. Get the marble out of its room to fire a rocket that knocks the ball out, then steer it into the basket.", he: "כדור הבאולינג יושב בתוך גביע. הוציאו את הגולה מהחדר כדי שתפעיל טיל שיעיף את הכדור החוצה, ואז כוונו אותו לסל.", es: "La bola está en una copa. Saca la canica de su cuarto para disparar un cohete que la saque y luego guíala a la cesta."},
     par: 3, inv: {conveyor: 1, rocket: 1, curve: 1},
@@ -2231,6 +2254,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'pjb',
     name: {en: "Snip and beam", he: "גזרו ושגרו", es: "Corta y teletransporta"},
     goal: {en: "The marble hangs in a closed chute above a danger zone. Cut it loose and beam it out to the basket.", he: "הגולה תלויה בפיר סגור מעל אזור סכנה. גזרו את החבל ושגרו אותה החוצה אל הסל.", es: "La canica cuelga en un tubo cerrado sobre una zona de peligro. Suéltala y teletranspórtala a la cesta."},
     par: 3, inv: {scissors: 1, portal: 2},
@@ -2249,6 +2273,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '842',
     name: {en: "Snip, fire, steer", he: "גזרו, שגרו, כוונו", es: "Corta, dispara, guía"},
     goal: {en: "Cut the marble loose so it fires a rocket, knock the bowling ball off its ledge and steer it into the basket.", he: "גזרו את הגולה כדי שתפעיל טיל, העיפו את כדור הבאולינג מהמדף וכוונו אותו לסל.", es: "Suelta la canica para que dispare un cohete, tira la bola de su repisa y guíala a la cesta."},
     par: 3, inv: {scissors: 1, rocket: 1, curve: 1},
@@ -2265,6 +2290,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'i08',
     name: {en: "Blast through", he: "פיצוץ דרך", es: "Abre paso"},
     goal: {en: "Four rooms joined by portals. Get the marble out of its room, blow up the bricks, bridge the gap and bounce it into the basket.", he: "ארבעה חדרים שמחוברים בשערי שיגור. הוציאו את הגולה מהחדר, פוצצו את הלבנים, גשרו על הפער והקפיצו אותה לסל.", es: "Cuatro cuartos unidos por portales. Saca la canica, vuela los ladrillos, tiende un puente y hazla rebotar a la cesta."},
     par: 4, inv: {conveyor: 1, dynamite: 1, plank: 1, spring: 1},
@@ -2293,6 +2319,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'epg',
     name: {en: "Carry the flame", he: "העבירו את הלהבה", es: "Lleva la llama"},
     goal: {en: "The dynamite has no flame near it. Bring a lit candle, and solve the other three rooms too.", he: "אין להבה ליד הדינמיט. הביאו נר דולק, ופתרו גם את שלושת החדרים האחרים.", es: "No hay llama junto a la dinamita. Lleva una vela encendida y resuelve los otros tres cuartos."},
     par: 4, inv: {conveyor: 1, candle: 1, plank: 1, spring: 1},
@@ -2321,6 +2348,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'bg1',
     name: {en: "Four rooms", he: "ארבעה חדרים", es: "Cuatro cuartos"},
     goal: {en: "Cut the marble loose, blast the bricks, bridge the gap over the danger zone and bounce it up into the basket.", he: "גזרו את הגולה, פוצצו את הלבנים, גשרו מעל אזור הסכנה והקפיצו אותה לסל.", es: "Suelta la canica, vuela los ladrillos, tiende un puente sobre el peligro y hazla rebotar a la cesta."},
     par: 4, inv: {scissors: 1, dynamite: 1, plank: 1, spring: 1},
@@ -2351,6 +2379,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'ugj',
     name: {en: "Focus", he: "מיקוד", es: "Enfoque"},
     goal: {en: "Get the marble across the gap to the button that switches on the lamp. Focus its light on a cannon fuse to pop both targets.", he: "העבירו את הגולה מעל הפער אל הכפתור שמדליק את המנורה. מקדו את האור בפתיל של תותח כדי לפוצץ את שתי המטרות.", es: "Lleva la canica por encima del hueco hasta el botón de la lámpara. Enfoca su luz en la mecha de un cañón para reventar los dos globos."},
     par: 4, inv: {conveyor: 1, plank: 1, lens: 1, cannon: 1},
@@ -2374,6 +2403,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'bsg',
     name: {en: "Snip and focus", he: "גזרו ומקדו", es: "Corta y enfoca"},
     goal: {en: "Cut the marble loose, bridge it to the lamp button, then focus the light on a cannon fuse.", he: "גזרו את הגולה, גשרו אותה אל כפתור המנורה, ואז מקדו את האור בפתיל של תותח.", es: "Suelta la canica, llévala por un puente al botón de la lámpara y enfoca la luz en la mecha de un cañón."},
     par: 4, inv: {scissors: 1, plank: 1, lens: 1, cannon: 1},
@@ -2398,6 +2428,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'zdg',
     name: {en: "Gear works", he: "בית מלאכה לגלגלים", es: "Taller de engranajes"},
     goal: {en: "The conveyor stands still. Mesh a gear with the motor’s gear and belt it to the conveyor, then blast, open the gate, bridge the gap and bounce into the basket.", he: "המסוע עומד. שלבו גלגל שיניים עם הגלגל של המנוע וחברו אותו ברצועה למסוע, ואז פוצצו, פתחו את השער, גשרו על הפער והקפיצו לסל.", es: "La cinta está parada. Engrana una rueda con la del motor y únela a la cinta con una correa; luego vuela, abre la puerta, tiende un puente y rebota a la cesta."},
     par: 5, inv: {gear: 1, dynamite: 1, fan: 1, plank: 1, spring: 1},
@@ -2430,6 +2461,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '5le',
     name: {en: "Windy focus", he: "מיקוד ברוח", es: "Enfoque con viento"},
     goal: {en: "Carry the marble out, spin the windmill to open the gate, bridge the gap to the lamp button and focus the light on a cannon fuse.", he: "הוציאו את הגולה, סובבו את טחנת הרוח כדי לפתוח את השער, גשרו אל כפתור המנורה ומקדו את האור בפתיל של תותח.", es: "Saca la canica, gira el molino para abrir la puerta, tiende un puente hasta el botón de la lámpara y enfoca la luz en la mecha de un cañón."},
     par: 5, inv: {conveyor: 1, fan: 1, plank: 1, lens: 1, cannon: 1},
@@ -2459,6 +2491,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'fmj',
     name: {en: "Snip, wind, fire", he: "גזרו, רוח, אש", es: "Corta, viento, fuego"},
     goal: {en: "Cut the marble loose, spin the windmill to open the gate, bridge the gap to the lamp button and focus the light on a cannon fuse.", he: "גזרו את הגולה, סובבו את טחנת הרוח כדי לפתוח את השער, גשרו אל כפתור המנורה ומקדו את האור בפתיל של תותח.", es: "Suelta la canica, gira el molino para abrir la puerta, tiende un puente hasta el botón de la lámpara y enfoca la luz en la mecha de un cañón."},
     par: 5, inv: {scissors: 1, fan: 1, plank: 1, lens: 1, cannon: 1},
@@ -2489,6 +2522,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '9dj',
     name: {en: "Gear, wind and fire", he: "גלגל, רוח ואש", es: "Engranaje, viento y fuego"},
     goal: {en: "Belt a gear to the conveyor, spin the windmill to open the gate, bridge the gap to the lamp button and focus the light on a cannon fuse.", he: "חברו גלגל שיניים ברצועה למסוע, סובבו את טחנת הרוח כדי לפתוח את השער, גשרו אל כפתור המנורה ומקדו את האור בפתיל של תותח.", es: "Une un engranaje a la cinta, gira el molino para abrir la puerta, tiende un puente hasta el botón de la lámpara y enfoca la luz en la mecha de un cañón."},
     par: 5, inv: {gear: 1, fan: 1, plank: 1, lens: 1, cannon: 1},
@@ -2519,6 +2553,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'qty',
     name: {en: "Belt and lift", he: "רצועה והרמה", es: "Correa y polea"},
     goal: {en: "Belt a gear to the conveyor, get the marble to the button that starts the second motor, then belt a gear to the pulley to lift the steel ball to the bell.", he: "חברו גלגל שיניים ברצועה למסוע, הביאו את הגולה לכפתור שמפעיל את המנוע השני, ואז חברו גלגל לגלגלת כדי להרים את כדור הפלדה לפעמון.", es: "Une un engranaje a la cinta, lleva la canica al botón que arranca el segundo motor y luego une un engranaje a la polea para subir la bola de acero a la campana."},
     par: 5, inv: {gear: 2, dynamite: 1, fan: 1, plank: 1},
@@ -2556,6 +2591,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'fyp',
     name: {en: "Fire and lift", he: "אש והרמה", es: "Fuego y polea"},
     goal: {en: "Belt a gear to the conveyor, bring a flame to the dynamite, open the gate, reach the button, then belt a gear to the pulley to lift the steel ball to the bell.", he: "חברו גלגל שיניים ברצועה למסוע, הביאו להבה לדינמיט, פתחו את השער, הגיעו לכפתור, ואז חברו גלגל לגלגלת כדי להרים את כדור הפלדה לפעמון.", es: "Une un engranaje a la cinta, lleva una llama a la dinamita, abre la puerta, llega al botón y une otro engranaje a la polea para subir la bola de acero a la campana."},
     par: 5, inv: {gear: 2, candle: 1, fan: 1, plank: 1},
@@ -2593,6 +2629,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'moo',
     name: {en: "Wait for it", he: "חכו לזה", es: "Espera un poco"},
     goal: {en: "The balloon is shut in a box until the marble reaches the button that opens it. Aim a cannon at the box and set a candle over its fuse so the shot waits for the gate.", he: "הבלון נעול בקופסה עד שהגולה מגיעה לכפתור שפותח אותה. כוונו תותח אל הקופסה והציבו נר מעל הפתיל שלו, כך שהירייה תחכה לשער.", es: "El globo está encerrado en una caja hasta que la canica llega al botón que la abre. Apunta un cañón a la caja y pon una vela sobre su mecha para que el disparo espere a la puerta."},
     par: 5, inv: {gear: 1, fan: 1, plank: 1, cannon: 1, candle: 1},
@@ -2626,6 +2663,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'ze6',
     name: {en: "Fill and lift", he: "למלא ולהרים", es: "Llena y sube"},
     goal: {en: "Tie a rope wheel to the one above the bucket and hang your own bucket where the marble falls. The heavier it gets, the higher the other one goes: high enough to ring the bell?", he: "קשרו גלגלת חבל לזו שמעל הדלי ותלו דלי משלכם במקום שבו הגולה נופלת. ככל שהוא נעשה כבד יותר, הדלי השני עולה גבוה יותר: מספיק כדי לצלצל בפעמון?", es: "Ata una rueda de cuerda a la que está sobre el cubo y cuelga tu propio cubo donde cae la canica. Cuanto más pesa, más sube el otro: ¿lo bastante para tocar la campana?"},
     par: 2, inv: {wheel: 1, bucket: 1},
@@ -2640,6 +2678,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'nk2',
     name: {en: "Power cut", he: "ניתוק", es: "Corte de corriente"},
     goal: {en: "Electric shears only close when something switches them on. Set them so the rope runs between their blades, put a button where the marble rolls, and wire it to them.", he: "מספריים חשמליים נסגרים רק כשמשהו מפעיל אותם. הציבו אותם כך שהחבל יעבור בין הלהבים, שימו כפתור במקום שבו הגולה מתגלגלת וחברו אותו אליהם.", es: "Las tijeras eléctricas solo se cierran cuando algo las activa. Colócalas para que la cuerda pase entre sus hojas, pon un botón por donde rueda la canica y conéctalo a ellas."},
     par: 2, inv: {button: 1, eshears: 1},
@@ -2655,6 +2694,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'zd7',
     name: {en: "Pull the latch", he: "למשוך את הבריח", es: "Tira del pestillo"},
     goal: {en: "Nothing is wired to the trapdoor under the steel ball, but it has a latch. Tie a rope wheel to the latch and hang a bucket where the marble falls: heavier than 3 marbles, the bucket pulls the latch and the door drops open.", he: "שום דבר לא מחובר לדלת הסתרים שמתחת לכדור הפלדה, אבל יש לה בריח. קשרו גלגלת חבל לבריח ותלו דלי במקום שבו הגולה נופלת: כשהוא כבד מ־3 גולות, הדלי מושך את הבריח והדלת נפתחת.", es: "Nada está conectado a la trampilla bajo la bola de acero, pero tiene un pestillo. Ata una rueda de cuerda al pestillo y cuelga un cubo donde cae la canica: con más de 3 canicas, el cubo tira del pestillo y la trampilla se abre."},
     par: 2, inv: {wheel: 1, bucket: 1},
@@ -2669,6 +2709,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '2w9',
     name: {en: "Lift the door", he: "להרים את הדלת", es: "Levanta la puerta"},
     goal: {en: "The basket is off to the side, so lift the door by its ring and let the bowling ball roll off. The rope has to lift the door (3 marbles) and part of the ball: the further from the hinge it rests, the more of its 10 marbles count. Pull from above, with every ball the shelf drops in the bucket.", he: "הסל בצד, אז הרימו את הדלת בעזרת הטבעת ותנו לכדור הבאולינג להתגלגל ממנה. החבל צריך להרים את הדלת (3 גולות) וחלק מהכדור: ככל שהוא רחוק יותר מהציר, יותר מ־10 הגולות שלו נחשבות. משכו מלמעלה, עם כל הכדורים שהמדף מפיל לתוך הדלי.", es: "La cesta está a un lado, así que levanta la puerta por su argolla y deja que la bola de bolos ruede fuera. La cuerda tiene que levantar la puerta (3 canicas) y parte de la bola: cuanto más lejos de la bisagra está, más cuentan sus 10 canicas. Tira desde arriba, con todas las bolas que suelta la repisa dentro del cubo."},
     par: 3, inv: {wheel: 2, bucket: 1},
@@ -2685,6 +2726,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'sb8',
     name: {en: "Snap!", he: "קליק!", es: "¡Zas!"},
     goal: {en: "The marble hangs in a shaft nothing fits into. Bridge the gap for the steel ball and aim the big shears at the rope: a hit snaps them shut.", he: "הגולה תלויה בפיר ששום דבר לא נכנס אליו. גשרו על הפער בשביל כדור הפלדה וכוונו את המספריים הגדולים אל החבל: פגיעה סוגרת אותם.", es: "La canica cuelga en un hueco donde no cabe nada. Tiende un puente para la bola de acero y apunta las tijeras grandes a la cuerda: un golpe las cierra."},
     par: 2, inv: {shears: 1, plank: 1},
@@ -2704,6 +2746,7 @@ const LEVELS = [
     ],
   },
   {
+    id: '9r0',
     name: {en: "Twice as strong", he: "כוח כפול", es: "El doble de fuerza"},
     goal: {en: "A bucket with a steel ball and two marbles weighs 7 marbles, and the bowling ball weighs 10. Hang the ball from a rope wheel between two others, so the rope holds it on both sides: then each side carries only half.", he: "דלי עם כדור פלדה ושתי גולות שוקל 7 גולות, וכדור הבאולינג שוקל 10. תלו את הכדור על גלגלת חבל שבין שתיים אחרות, כך שהחבל יחזיק אותו משני הצדדים: אז כל צד נושא רק חצי.", es: "Un cubo con una bola de acero y dos canicas pesa 7 canicas, y la bola de bolos pesa 10. Cuelga la bola de una rueda de cuerda entre otras dos, para que la cuerda la sostenga por ambos lados: así cada lado lleva solo la mitad."},
     par: 3, inv: {wheel: 2, bucket: 1},
@@ -2721,6 +2764,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'dht',
     name: {en: "Open sesame", he: "סזאם היפתח", es: "Ábrete, sésamo"},
     goal: {en: "The gate holding the marble opens when the windmill turns. One fan can turn the windmill and blow the falling marble into the basket.", he: "השער שמחזיק את הגולה נפתח כשטחנת הרוח מסתובבת. מאוורר אחד יכול לסובב את טחנת הרוח ולנשוף את הגולה הנופלת לתוך הסל.", es: "La puerta que retiene la canica se abre cuando gira el molino. Un ventilador puede girar el molino y soplar la canica que cae hacia la cesta."},
     par: 1, inv: {fan: 1},
@@ -2735,6 +2779,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'bp8',
     name: {en: "Heavy load", he: "משא כבד", es: "Carga pesada"},
     goal: {en: "Lift the door by its ring so the bowling ball rolls off into the basket. The door weighs 3 marbles at the ring and the ball adds its share: open ⚖ and put just enough in the bucket.", he: "הרימו את הדלת בעזרת הטבעת כדי שכדור הבאולינג יתגלגל לסל. הדלת שוקלת 3 גולות בטבעת והכדור מוסיף את חלקו: פתחו את ⚖ ושימו בדלי בדיוק מספיק.", es: "Levanta la puerta por su argolla para que la bola de bolos ruede a la cesta. La puerta pesa 3 canicas en la argolla y la bola añade su parte: abre ⚖ y pon en el cubo justo lo necesario."},
     par: 6, inv: {wheel: 2, bucket: 1, steel: 2, marble: 1},
@@ -2747,6 +2792,7 @@ const LEVELS = [
     ],
   },
   {
+    id: 'au2',
     name: {en: "Wind and weight", he: "רוח ומשקל", es: "Viento y peso"},
     goal: {en: "Turn the windmill to open the gate, catch the steel balls in a bucket on a rope wheel, and let their weight pull the trapdoor’s latch.", he: "סובבו את טחנת הרוח כדי לפתוח את השער, תפסו את כדורי הפלדה בדלי שעל גלגלת חבל, ותנו למשקל שלהם למשוך את הבריח של דלת הסתרים.", es: "Gira el molino para abrir la puerta, atrapa las bolas de acero en un cubo de una rueda de cuerda y deja que su peso tire del pestillo de la trampilla."},
     par: 3, inv: {fan: 1, wheel: 1, bucket: 1},
@@ -3251,7 +3297,12 @@ const WORLD_INFO = [
 ];
 const SAVE_KEY = 'chainreaction-save';
 // bumped whenever the level list is rebuilt, so stars and layouts saved for old levels are dropped
-const LEVEL_SET = 2;
+const LEVEL_SET = 3;
+const levelAt = id => LEVELS.findIndex(l => l.id === id);
+// stars, hints and layouts are kept by level number while playing and saved by level id; negative keys (the
+// workshop, a challenge and the like) are kept as they are
+const toIds = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [+k < 0 ? k : LEVELS[k] && LEVELS[k].id, v]).filter(([k]) => k));
+const fromIds = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [/^-\d+$/.test(k) ? +k : levelAt(k), v]).filter(([k]) => k < 0 || LEVELS[k]));
 
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['barrier', 'plank', 'longplank', 'curve', 'brick', 'pin'] },
@@ -4399,7 +4450,8 @@ const app = createApp({
     function persist() {
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value, stars: stars.value, hinted: hinted.value, layouts, sound: soundOn.value,
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value < 0 ? levelIdx.value : LEVELS[levelIdx.value].id,
+          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value,
           challenge: challenge.value ? challenge.value.code + nameTail(challenge.value.name, challenge.value.title) : null,
           name: shareName.value }));
       } catch (e) {}
@@ -4409,9 +4461,10 @@ const app = createApp({
         const s = JSON.parse(localStorage.getItem(SAVE_KEY));
         if (!s) return;
         const sameSet = s.set === LEVEL_SET;
-        stars.value = sameSet ? s.stars || {} : {};
-        layouts = sameSet ? s.layouts || {} : {};
-        hinted.value = sameSet ? s.hinted || {} : {};
+        stars.value = sameSet ? fromIds(s.stars) : {};
+        layouts = sameSet ? fromIds(s.layouts) : {};
+        hinted.value = sameSet ? fromIds(s.hinted) : {};
+        if (typeof s.level === 'string') s.level = sameSet ? levelAt(s.level) : 0;
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
         shareName.value = s.name || '';
         soundOn.value = s.sound !== false;
@@ -5078,7 +5131,7 @@ const app = createApp({
       shareOpen.value = true;
     }
     function shareSolution() {
-      const lvl = level.value.challenge ? level.value.code : 'L' + levelIdx.value.toString(36);
+      const lvl = level.value.challenge ? level.value.code : 'I' + LEVELS[levelIdx.value].id;
       shareKind.value = 'solution';
       // belts from placed parts to the level's own machines follow as pairs: part index, item index
       const items = level.value.items || [];
@@ -5103,8 +5156,8 @@ const app = createApp({
       const parts = decodeChunks(chunk);
       if (!parts || !parts.length) return false;
       let idx;
-      if (/^L[0-9a-z]+$/.test(lvl)) {
-        idx = parseInt(lvl.slice(1), 36);
+      if (/^I[0-9a-z]+$/.test(lvl)) {
+        idx = levelAt(lvl.slice(1));
         if (!LEVELS[idx]) return false;
       } else {
         const lv = decodeChallenge(lvl);

@@ -41,7 +41,7 @@ meaning of every link already sent. `PART` (the physics/drawing table) can be in
 ## Solution link: `#s=`
 
 ```
-#s=L0~00k0k10~Noa
+#s=I44y~00k0k10~Noa
    │  │       └─ name typed in the share dialog (URL-encoded, optional)
    │  └───────── the parts that solved it, 7 characters each
    └──────────── the level
@@ -49,7 +49,8 @@ meaning of every link already sent. `PART` (the physics/drawing table) can be in
 
 The level is either:
 
-- `L` + the level index in base 36, counting from 0 (`L0` = level 1, `Lm` = level 23), or
+- `I` + the level's id (`I44y` = level 1): three letters and digits it keeps for good, so levels can be added,
+  moved or renamed without a link landing on another level (each level's `id` is in `LEVELS`), or
 - a whole challenge code (`v1.…`, see below) when the solved level was a challenge.
 
 Opening it loads that level, places the parts and plays them automatically under a
