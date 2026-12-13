@@ -481,7 +481,10 @@ h1 {
       <span class="slot" :class="{set: tieInfo().a}">{{ T('tieLeft') }}: {{ tieInfo().a || '—' }}</span>
       <span class="slot" :class="{set: tieInfo().b}">{{ T('tieRight') }}: {{ tieInfo().b || '—' }}</span>
     </template>
-    <span v-else class="slot" :class="{set: tieInfo().a}">{{ tieInfo().a ? T('tiedTo') + ' ' + tieInfo().a : T('notTied') }}</span>
+    <template v-else>
+      <span class="slot" :class="{set: tieInfo().over}">{{ T('tieOver') }}: {{ tieInfo().over || '—' }}</span>
+      <span class="slot" :class="{set: tieInfo().a}">{{ tieInfo().a ? T('tiedTo') + ' ' + tieInfo().a : T('notTied') }}</span>
+    </template>
     <button class="btn" @click="tying = null">{{ T('done') }}</button>
   </div>
   <p v-if="selPart && !running && !belting && selPart.type === 'motor'" class="connect-hint">{{ T('motorHint') }}</p>
@@ -776,7 +779,7 @@ function buildWorld(level, placed) {
         break;
       }
       case 'rope':
-        it.rope = { id: it.id, x, y, ex: x + Math.cos(a) * ROPE_L, ey: y + Math.sin(a) * ROPE_L, L: ROPE_L, ball: null, cut: false, tie: it.tie, placed: !!it.part };
+        it.rope = { id: it.id, x, y, ex: x + Math.cos(a) * ROPE_L, ey: y + Math.sin(a) * ROPE_L, L: ROPE_L, ball: null, cut: false, tie: it.tie, over: it.over, wheel: null, placed: !!it.part };
         w.ropes.push(it.rope);
         break;
       case 'rocket':
@@ -911,6 +914,13 @@ function buildWorld(level, placed) {
     }
     if (best) { r.ball = best; r.L = Math.max(20, Math.hypot(best.x - r.x, best.y - r.y)); }
   }
+  // a rope tied to a rope wheel runs over it: from its fixed end up to the wheel, then down to what it holds
+  for (const r of w.ropes) {
+    r.wheel = (r.over && w.wheels.find(h => h.id === r.over)) || null;
+    if (!r.wheel) continue;
+    r.wheel.ropeOver = true;
+    if (r.ball) r.L = Math.max(20, Math.hypot(r.ball.x - r.wheel.x, r.ball.y - r.wheel.y));
+  }
   // a wheel tied to another wheel continues the same rope over it: tieB to a wheel on its right, tieA to one on its left
   const wheelOf = id => id && w.wheels.find(o => o.id === id);
   for (const h of w.wheels) {
@@ -969,7 +979,7 @@ function trigger(w, id) {
   for (const sc of w.scissors) if (sc.id === id && sc.electric) {
     sc.snipT = w.t; w.events.push({ t: 'eshears' });
     const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L * 2, sc.y + sc.dy * SNIP_L * 2) < SNIP_R * 2;
-    for (const r of w.ropes) if (!r.cut && r.ball && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
+    for (const r of w.ropes) if (!r.cut && r.ball && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
     for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) cutRun(w, h.run, 'snip');
   }
 }
@@ -1007,13 +1017,10 @@ function burn(w, live) {
   }
   for (const r of w.ropes) {
     if (r.cut) continue;
-    const [ex, ey] = r.ball && r.ball.alive ? [r.ball.x, r.ball.y] : [r.ex, r.ey];
-    const abx = ex - r.x, aby = ey - r.y, l2 = abx * abx + aby * aby || 1;
-    const hit = fires.some(([fx, fy]) => {
-      const u = Math.max(0, Math.min(1, ((fx - r.x) * abx + (fy - r.y) * aby) / l2));
-      const px = r.x + abx * u, py = r.y + aby * u;
-      return Math.hypot(px - fx, py - fy) < FIRE_R && py - fy < FIRE_DOWN;
-    });
+    const hit = ropeSegs(r).some(([ax, ay, bx, by]) => fires.some(([fx, fy]) => {
+      const q = segDist(fx, fy, { ax, ay, bx, by });
+      return q.d < FIRE_R && q.py - fy < FIRE_DOWN;
+    }));
     if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
   }
   for (const h of w.wheels) {
@@ -1121,13 +1128,10 @@ function candleWaits(w, c) {
   if (w.dynamites.some(d => d.litT < 0 && !d.boomed && below(d.fx, d.fy))) return true;
   if (w.rockets.some(k => !k.v && !k.done && below(k.x - k.dx * 16, k.y - k.dy * 16))) return true;
   if (w.candles.some(o => o !== c && !o.lit && !o.spent && below(o.fx, o.fy))) return true;
-  return w.ropes.some(r => {
-    if (r.cut) return false;
-    const [ex, ey] = r.ball && r.ball.alive ? [r.ball.x, r.ball.y] : [r.ex, r.ey];
-    const abx = ex - r.x, aby = ey - r.y, l2 = abx * abx + aby * aby || 1;
-    const u = Math.max(0, Math.min(1, ((c.fx - r.x) * abx + (c.fy + FIRE_DOWN - r.y) * aby) / l2));
-    return below(r.x + abx * u, r.y + aby * u);
-  });
+  return w.ropes.some(r => !r.cut && ropeSegs(r).some(([ax, ay, bx, by]) => {
+    const q = segDist(c.fx, c.fy + FIRE_DOWN, { ax, ay, bx, by });
+    return below(q.px, q.py);
+  }));
 }
 const WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
 // a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears;
@@ -1152,8 +1156,17 @@ function snapShears(w, sh) {
   sh.snapT = w.t; w.events.push({ t: 'shears' });
   const ex = sh.x + Math.cos(sh.ang) * SHEARS_L, ey = sh.y + Math.sin(sh.ang) * SHEARS_L;
   const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sh.x, sh.y, ex, ey) < 10;
-  for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
+  for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
   for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2, holds]) => holds !== sh && near(x1, y1, x2, y2))) cutRun(w, h.run, 'shears');
+}
+// every straight stretch of a rope: from its fixed end (over its wheel, if it runs over one) to what it holds
+function ropeSegs(r) {
+  const end = r.ball && r.ball.alive ? [r.ball.x, r.ball.y, r.ball] : r.wheel ? null : [r.ex, r.ey, null];
+  const segs = [];
+  let px = r.x, py = r.y;
+  if (r.wheel) { segs.push([r.x, r.y, r.wheel.x, r.wheel.y, null]); px = r.wheel.x; py = r.wheel.y; }
+  if (end) segs.push([px, py, ...end]);
+  return segs;
 }
 function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = true; w.events.push({ t: why }); }
 // a run's two ends hold their objects, like one rope: their lengths add up to at most L, and the tighter
@@ -1480,12 +1493,14 @@ function step(w) {
   for (const r of w.ropes) {
     const b = r.ball;
     if (r.cut || !b || !b.alive) continue;
-    const by = cutsRope(w, r.x, r.y, b.x, b.y, b);
+    let by = '';
+    for (const [x1, y1, x2, y2, holds] of ropeSegs(r)) if ((by = cutsRope(w, x1, y1, x2, y2, holds))) break;
     if (by) { r.cut = true; w.events.push({ t: by }); continue; }
-    const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy);
+    const px = r.wheel ? r.wheel.x : r.x, py = r.wheel ? r.wheel.y : r.y;
+    const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
     if (d > r.L) {
       const nx = dx / d, ny = dy / d;
-      b.x = r.x + nx * r.L; b.y = r.y + ny * r.L;
+      b.x = px + nx * r.L; b.y = py + ny * r.L;
       const vr = b.vx * nx + b.vy * ny;
       if (vr > 0) { b.vx -= vr * nx; b.vy -= vr * ny; }
     }
@@ -2618,10 +2633,11 @@ const STRINGS = {
   p_motor:     { en: 'Motor', he: 'מנוע', es: 'Motor' },
   tieRope:     { en: 'Tying the rope', he: 'קושרים את החבל', es: 'Atando la cuerda' },
   tieWheel:    { en: 'Tying the rope wheel', he: 'קושרים את גלגלת החבל', es: 'Atando la rueda de cuerda' },
-  tieRopeHow:  { en: 'tap a ball, a bucket, a balloon or the big shears (it hangs at the length it is now; a ball goes in a little net)', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי; כדור נכנס לרשת קטנה)', es: 'toca una bola, un cubo, un globo o las tijeras grandes (colgará a la distancia actual; una bola va en una redecilla)' },
+  tieRopeHow:  { en: 'tap a ball, a bucket, a balloon or the big shears (it hangs at the length it is now; a ball goes in a little net). Tap a rope wheel first to run the rope over it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי; כדור נכנס לרשת קטנה). הקישו קודם על גלגלת חבל כדי להעביר את החבל מעליה', es: 'toca una bola, un cubo, un globo o las tijeras grandes (colgará a la distancia actual; una bola va en una redecilla). Toca antes una rueda de cuerda para pasar la cuerda por encima' },
   tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos' },
   tieLeft:     { en: 'Left', he: 'שמאל', es: 'Izquierda' },
   tieRight:    { en: 'Right', he: 'ימין', es: 'Derecha' },
+  tieOver:     { en: 'Over', he: 'מעל', es: 'Por encima de' },
   tiedTo:      { en: 'Tied to', he: 'קשור ל', es: 'Atada a' },
   notTied:     { en: 'Not tied yet', he: 'עדיין לא קשור', es: 'Aún sin atar' },
   done:        { en: 'Done', he: 'סיום', es: 'Listo' },
@@ -2819,7 +2835,7 @@ function decodeChunks(f) {
 function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
   const pair = (k, to) => to && idx.has(to) ? b36(k, 2) + b36(idx.get(to), 2) : '';
-  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB)).join('');
+  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB) + pair(k, p.over)).join('');
   const f = fixed.map(partChunk).join('');
   return 'v1.' + f + '.' + inv.map(typeChar).join('') + '.' + l + '.' + par.toString(36);
 }
@@ -2835,7 +2851,8 @@ function decodeChallenge(code) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
       // a rope or rope wheel paired with a ball is tied to it (a wheel by the side the ball is on)
-      if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
+      if (from.type === 'rope' && to.type === 'wheel') from.over = to.id;
+      else if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
       else if (from.type === 'wheel' && (TIEABLE[to.type] || to.type === 'wheel')) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
       else if (BELT_TARGETS[from.type] && BELT_SOURCES[to.type]) from.drive = to.id;
       else from.link = to.id;
@@ -3498,7 +3515,7 @@ const PartShape = {
       <g :transform="'rotate(' + wheelTurn + ')'"><path d="M-8 0H8M0 -8V8" stroke="#cbd5e1" stroke-width="1.6"/></g>
       <circle r="2.5" fill="#e2e8f0"/>
       <rect x="-2" y="-24" width="4" height="13" rx="1.5" fill="#475569"/>
-      <g v-if="it.part && it.wheel && (!it.wheel.a && !it.wheel.prev || !it.wheel.b && !it.wheel.next)"><circle cx="15" cy="-14" r="7" fill="#7f1d1d" stroke="#f87171"/><text x="15" y="-10" text-anchor="middle" font-size="10" font-weight="800" fill="#fecaca">?</text></g>
+      <g v-if="it.part && it.wheel && !it.wheel.ropeOver && (!it.wheel.a && !it.wheel.prev || !it.wheel.b && !it.wheel.next)"><circle cx="15" cy="-14" r="7" fill="#7f1d1d" stroke="#f87171"/><text x="15" y="-10" text-anchor="middle" font-size="10" font-weight="800" fill="#fecaca">?</text></g>
       <circle class="hit" r="18"/>
     </g>
     <g v-else-if="ty === 'knife'" :transform="rot">
@@ -3892,7 +3909,12 @@ const app = createApp({
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
     const ropeLines = () => world ? [
-      ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y + tieDy(r.ball) })),
+      ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).flatMap((r, i) => ropeSegs(r).map(([x1, y1, x2, y2, o], k) => {
+        // over a wheel the rope leaves the rim on the side it heads to
+        const rim = (hx, tx) => hx + Math.sign(tx - hx) * 9;
+        if (!r.wheel) return { key: 'r' + i, x1, y1, x2, y2: y2 + tieDy(o) };
+        return k ? { key: 'r' + i + 'b', x1: rim(x1, x2), y1, x2, y2: y2 + tieDy(o) } : { key: 'r' + i + 'a', x1, y1, x2: rim(x2, x1), y2 };
+      })),
       // a wheel's rope leaves its rim on each side
       // the rope from one wheel over to the next in a chain
       ...world.wheels.filter(h => !h.cut && h.next).map((h, i) => ({ key: 'hl' + i, x1: h.x + 9, y1: h.y, x2: h.next.x - 9, y2: h.next.y })),
@@ -3991,9 +4013,10 @@ const app = createApp({
         const m = placed.value.find(p => p.uid === tying.value);
         if (!m || it.part === m) { tying.value = null; return; }
         const tt = it.part ? it.part.type : it.type;
-        if (!TIEABLE[tt] && !(tt === 'wheel' && m.type === 'wheel')) return;
+        if (!TIEABLE[tt] && tt !== 'wheel') return;
         const id = it.part ? 'u' + it.part.uid : it.id;
-        if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
+        if (m.type === 'rope' && tt === 'wheel') { if (m.over === id) delete m.over; else m.over = id; }
+        else if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
         else { const side = it.x < m.x ? 'tieA' : 'tieB'; if (m[side] === id) delete m[side]; else m[side] = id; const s = wheelSides(m); if (s.a && s.b) tying.value = null; }
         placed.value = [...placed.value];
         rebuild();
@@ -4078,7 +4101,7 @@ const app = createApp({
     }
     function tieInfo() {
       const m = placed.value.find(p => p.uid === tying.value); if (!m) return null;
-      if (m.type !== 'wheel') return { wheel: false, a: tieName(m.tie) };
+      if (m.type !== 'wheel') return { wheel: false, a: tieName(m.tie), over: tieName(m.over) };
       const s = wheelSides(m);
       return { wheel: true, a: s.a, b: s.b };
     }
@@ -4415,13 +4438,20 @@ const app = createApp({
       const items = level.value.items || [];
       const ref = (k, id) => id && items.findIndex(i => i.id === id) >= 0 ? b36(k, 2) + b36(items.findIndex(i => i.id === id), 2) : '';
       const belts = placed.value.map((p, k) => ref(k, p.belt) + ref(k, p.tie) + ref(k, p.tieA) + ref(k, p.tieB)).join('');
-      shareCode.value = lvl + '~' + placed.value.map(partChunk).join('') + (belts ? '.' + belts : '');
+      const kinds = { tie: 't', tieA: 'a', tieB: 'b', over: 'o' };
+      const ties = placed.value.map((p, k) => Object.entries(kinds).map(([f, c]) => {
+        const pi = p[f] ? placed.value.findIndex(q => 'u' + q.uid === p[f]) : -1;
+        if (pi >= 0) return c + b36(k, 2) + b36(pi, 2);
+        const ii = f === 'over' && p[f] ? items.findIndex(i => i.id === p[f]) : -1;
+        return ii >= 0 ? c.toUpperCase() + b36(k, 2) + b36(ii, 2) : '';
+      }).join('')).join('');
+      shareCode.value = lvl + '~' + placed.value.map(partChunk).join('') + (belts || ties ? '.' + belts : '') + (ties ? '.' + ties : '');
       copied.value = false;
       shareOpen.value = true;
     }
     function openSolution(code) {
       const [lvl, chunkAll, name] = code.split('~');
-      const [chunk, beltCode = ''] = (chunkAll || '').split('.');
+      const [chunk, beltCode = '', tieCode = ''] = (chunkAll || '').split('.');
       const parts = decodeChunks(chunk);
       if (!parts || !parts.length) return false;
       let idx;
@@ -4447,7 +4477,14 @@ const app = createApp({
         else if (p.type === 'wheel' && (TIEABLE[it.type] || it.type === 'wheel')) p[it.x < p.x ? 'tieA' : 'tieB'] = it.id;
         else p.belt = it.id;
       }
-      placed.value = parts.map(p => ({ ...p, uid: uidSeq++ }));
+      const mine = parts.map(p => ({ ...p, uid: uidSeq++ }));
+      const field = { t: 'tie', a: 'tieA', b: 'tieB', o: 'over' };
+      for (let k = 0; k + 4 < tieCode.length; k += 5) {
+        const c = tieCode[k], f = field[c.toLowerCase()], p = mine[parseInt(tieCode.substr(k + 1, 2), 36)], j = parseInt(tieCode.substr(k + 3, 2), 36);
+        const to = c === c.toLowerCase() ? mine[j] && 'u' + mine[j].uid : items[j] && items[j].id;
+        if (f && p && to) p[f] = to;
+      }
+      placed.value = mine;
       selUid.value = null;
       rebuild();
       setTimeout(() => { if (watching.value && !running.value) start(); }, 700);
