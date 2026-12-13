@@ -4410,7 +4410,7 @@ const DEMOS = {
   barrier:   [...F, { type: 'barrier', x: 200, y: 240, rot: 30 }, { type: 'marble', x: 160, y: 160 }],
   plank:     [...F, { type: 'plank', x: 200, y: 230, rot: 15 }, { type: 'marble', x: 160, y: 170 }],
   longplank: [...F, { type: 'longplank', x: 200, y: 240, rot: 15 }, { type: 'marble', x: 130, y: 180 }],
-  curve:     [...F, { type: 'curve', x: 240, y: 266, rot: 0 }, { type: 'marble', x: 266, y: 150 }],
+  curve:     [...F, { type: 'curve', x: 240, y: 266, rot: 0 }, { type: 'marble', x: 254, y: 205 }, { type: 'wall', ax: 100, ay: 230, bx: 100, by: 300 }],
   brick:     [...F, { type: 'plank', x: 150, y: 220, rot: 30 }, { type: 'marble', x: 118, y: 170 }, { type: 'brick', x: 240, y: 278 }],
   pin:       [...F, { type: 'pin', x: 150, y: 220, rot: 300 }, { type: 'marble', x: 146, y: 150 }, { type: 'pin', x: 260, y: 170, rot: 90 }, { type: 'balloon', x: 262, y: 285 }],
   spring:    [...F, { type: 'spring', x: 200, y: 280, rot: 0 }, { type: 'rubber', x: 200, y: 160 }],
@@ -4433,8 +4433,8 @@ const DEMOS = {
   wheel:     [...F, { type: 'wheel', id: 'w1', x: 120, y: 150, tieA: 'm', tieB: 'w2' }, { type: 'wheel', id: 'w2', x: 200, y: 165, tieA: 'w1', tieB: 'w3', hang: 'bk' }, { type: 'wheel', id: 'w3', x: 280, y: 150, tieA: 'w2', tieB: 's' }, { type: 'bucket', id: 'bk', x: 200, y: 200 }, { type: 'marble', id: 'm', x: 120, y: 225 }, { type: 'marble', id: 's', x: 280, y: 225 }],
   bucket:    [...F, { type: 'bucket', id: 'bk', x: 200, y: 285 }, { type: 'steel', x: 200, y: 160 }, { type: 'marble', x: 200, y: 120 }],
   scissors:  [...F, { type: 'rope', id: 'r', x: 150, y: 160, rot: 0 }, { type: 'marble', x: 250, y: 160 }, { type: 'scissors', x: 180, y: 210, rot: 0 }],
-  eshears:   [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'es' }, { type: 'marble', x: 150, y: 160 }, { type: 'rope', id: 'r', x: 270, y: 160, rot: 90 }, { type: 'steel', x: 270, y: 260 }, { type: 'eshears', id: 'es', x: 285, y: 210, rot: 180 }],
-  shears:    [...F, { type: 'wall', ax: 150, ay: 255, bx: 200, by: 255 }, { type: 'shears', x: 178, y: 242, rot: 0 }, { type: 'rope', id: 'r', x: 200, y: 170, rot: 90 }, { type: 'steel', x: 200, y: 280 }, { type: 'marble', x: 172, y: 130 }],
+  eshears:   [...F, { type: 'button', id: 'b', x: 140, y: 297, link: 'es' }, { type: 'marble', x: 140, y: 160 }, { type: 'rope', id: 'r', x: 250, y: 140, rot: 90 }, { type: 'steel', x: 250, y: 225 }, { type: 'eshears', id: 'es', x: 268, y: 185, rot: 180 }],
+  shears:    [...F, { type: 'rope', id: 'r', x: 210, y: 140, rot: 90 }, { type: 'steel', x: 210, y: 225 }, { type: 'wall', ax: 140, ay: 200, bx: 192, by: 200 }, { type: 'shears', x: 190, y: 188, rot: 0 }, { type: 'marble', x: 182, y: 140 }],
   knife:     [...F, { type: 'knife', x: 200, y: 190, rot: 0 }, { type: 'balloon', x: 210, y: 280 }],
   lamp:      [...F, { type: 'lamp', x: 110, y: 240, rot: 0 }, { type: 'lens', x: 170, y: 240 }, { type: 'target', id: 't', x: 240, y: 240 }],
   lens:      [...F, { type: 'lamp', x: 110, y: 240, rot: 0 }, { type: 'lens', x: 170, y: 240 }, { type: 'candle', x: 240, y: 262 }],
@@ -4683,7 +4683,8 @@ const app = createApp({
     function limp(r, key, px, py, len, dx, dy) {
       const n = Math.max(3, Math.min(12, Math.round(len / 8) + 1));
       let c = r[key];
-      if (!c) { c = r[key] = { t: now(), pts: Array.from({ length: n }, (_, i) => { const x = px + dx * len * i / (n - 1), y = py + dy * len * i / (n - 1); return { x, y, ox: x, oy: y }; }) }; }
+      // a slight bow, so a piece left standing straight up topples instead of balancing there
+      if (!c) { c = r[key] = { t: now(), pts: Array.from({ length: n }, (_, i) => { const x = px + dx * len * i / (n - 1) - dy * i * 0.6, y = py + dy * len * i / (n - 1) + dx * i * 0.6; return { x, y, ox: x, oy: y }; }) }; }
       const dt = Math.min(1 / 30, Math.max(0, now() - c.t)); c.t = now();
       const pts = c.pts, seg = Math.max(0.5, len / (pts.length - 1));
       if (dt > 0) for (const p of pts) { const vx = (p.x - p.ox) * 0.985, vy = (p.y - p.oy) * 0.985; p.ox = p.x; p.oy = p.y; p.x += vx; p.y = Math.min(H - 2, p.y + vy + G * dt * dt); }
