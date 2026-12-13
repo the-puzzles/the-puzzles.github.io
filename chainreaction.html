@@ -206,6 +206,11 @@ h1 {
 .guide .g-title { margin: 10px 0 2px; color: #fbbf24; font-size: .9rem; }
 .guide .w-row { grid-template-columns: 44px 1fr; }
 .guide .w-eq { grid-column: 2; color: #c9d1d9; font-size: .8rem; line-height: 1.35; }
+.guide .w-row { cursor: pointer; }
+.guide .w-row.open { background: #1f2a3a; }
+.guide .w-play { font-style: normal; font-size: .7rem; color: #8b949e; margin-inline-start: 8px; }
+/* the demo has a row of its own under the text (it is an svg too, so it needs more than the icon's rule) */
+.guide .w-row > svg.w-demo { grid-column: 1 / 3; grid-row: 3; width: 100%; height: auto; aspect-ratio: 230 / 175; background: #0d1117; border: 1px solid #30363d; border-radius: 10px; margin-top: 6px; }
 .weights h3, .weights .small { text-align: center; }
 .w-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 2px 12px; padding: 6px 10px; border-radius: 10px; text-align: start; }
 .w-row > svg { width: 44px; height: 32px; grid-row: 1 / 3; }
@@ -600,10 +605,11 @@ h1 {
       <p class="small">{{ T('guideIntro') }}</p>
       <template v-for="g in TRAY_GROUPS" :key="g.id">
         <h4 class="g-title">{{ T(g.id) }}</h4>
-        <div v-for="t in g.types" :key="t" class="w-row">
+        <div v-for="t in g.types" :key="t" class="w-row" :class="{ open: demo === t }" @click="demo = demo === t ? null : t">
           <part-icon :type="t"></part-icon>
-          <span class="w-name">{{ T('p_' + t) }}</span>
+          <span class="w-name">{{ T('p_' + t) }}<i v-if="DEMOS[t]" class="w-play">{{ demo === t ? '⏹' : '▶' }}</i></span>
           <span class="w-eq">{{ guideText(t) }}</span>
+          <part-demo v-if="demo === t && DEMOS[t]" :type="t" :draw="drawItems"></part-demo>
         </div>
       </template>
       <div class="modal-row"><button class="btn ghost" @click="guideOpen = false">{{ T('close') }}</button></div>
@@ -3297,7 +3303,7 @@ const STRINGS = {
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
-  guideIntro:  { en: 'What each part does, grouped like the tray.', he: 'מה כל חלק עושה, מסודר כמו המגש.', es: 'Qué hace cada pieza, agrupadas como en la bandeja.' },
+  guideIntro:  { en: 'What each part does, grouped like the tray. Tap a part to see it work.', he: 'מה כל חלק עושה, מסודר כמו המגש. הקישו על חלק כדי לראות אותו פועל.', es: 'Qué hace cada pieza, agrupadas como en la bandeja. Toca una pieza para verla en acción.' },
   guide_barrier: { en: '🧱 A solid wall. In the workshop, − / + change its length.', he: '🧱 קיר מוצק. בסדנה, − / + משנים את האורך שלו.', es: '🧱 Un muro sólido. En el taller, − / + cambian su largo.' },
   guide_plank: { en: '📏 A ramp: turn it to set its slope, and balls roll along it. In the workshop, − / + change its length.', he: '📏 רמפה: סובבו אותה כדי לקבוע שיפוע, וכדורים מתגלגלים עליה. בסדנה, − / + משנים את האורך שלה.', es: '📏 Una rampa: gírala para darle pendiente y las bolas ruedan por ella. En el taller, − / + cambian su largo.' },
   guide_longplank: { en: '📏 A longer ramp, to bridge wider gaps.', he: '📏 רמפה ארוכה יותר, לגשר על פערים רחבים.', es: '📏 Una rampa más larga, para salvar huecos más anchos.' },
@@ -4393,6 +4399,54 @@ function launchFireworks() {
   requestAnimationFrame(frame);
 }
 
+// the parts guide's demos: a small scene for each part, on a floor at y 300
+const F = [{ type: 'wall', ax: 0, ay: 300, bx: 400, by: 300 }];
+const DEMOS = {
+  barrier:   [...F, { type: 'barrier', x: 200, y: 240, rot: 30 }, { type: 'marble', x: 160, y: 160 }],
+  plank:     [...F, { type: 'plank', x: 200, y: 230, rot: 15 }, { type: 'marble', x: 160, y: 170 }],
+  longplank: [...F, { type: 'longplank', x: 200, y: 240, rot: 15 }, { type: 'marble', x: 130, y: 180 }],
+  curve:     [...F, { type: 'curve', x: 200, y: 240, rot: 0 }, { type: 'marble', x: 165, y: 160 }],
+  brick:     [...F, { type: 'plank', x: 150, y: 220, rot: 30 }, { type: 'marble', x: 118, y: 170 }, { type: 'brick', x: 240, y: 278 }],
+  pin:       [...F, { type: 'pin', x: 200, y: 230, rot: 0 }, { type: 'marble', x: 196, y: 150 }],
+  spring:    [...F, { type: 'spring', x: 200, y: 280, rot: 0 }, { type: 'rubber', x: 200, y: 160 }],
+  bumper:    [...F, { type: 'bumper', x: 200, y: 250 }, { type: 'marble', x: 192, y: 150 }],
+  seesaw:    [...F, { type: 'seesaw', x: 200, y: 285, rot: 0 }, { type: 'marble', x: 138, y: 268 }, { type: 'bowling', x: 262, y: 150 }],
+  punch:     [...F, { type: 'punch', id: 'pu', x: 160, y: 286 }, { type: 'marble', x: 150, y: 200 }, { type: 'rubber', x: 205, y: 288 }],
+  rocket:    [...F, { type: 'rocket', x: 170, y: 285, rot: 300 }, { type: 'marble', x: 150, y: 170 }],
+  button:    [...F, { type: 'button', id: 'b', x: 200, y: 297, link: 'lp' }, { type: 'marble', x: 200, y: 160 }, { type: 'lamp', id: 'lp', x: 120, y: 230, rot: 0 }],
+  windmill:  [...F, { type: 'fan', x: 110, y: 240, rot: 0 }, { type: 'windmill', id: 'wm', x: 230, y: 240, link: 'gt' }, { type: 'marble', x: 280, y: 188 }, { type: 'gate', id: 'gt', ax: 255, ay: 200, bx: 305, by: 200 }],
+  motor:     [...F, { type: 'motor', id: 'mo', x: 120, y: 220 }, { type: 'conveyor', id: 'cv', x: 210, y: 270, drive: 'mo' }, { type: 'marble', x: 170, y: 255 }],
+  gear:      [...F, { type: 'motor', id: 'mo', x: 110, y: 190 }, { type: 'gear', id: 'g1', x: 130, y: 230, drive: 'mo' }, { type: 'gear', id: 'g2', x: 170, y: 230 }, { type: 'conveyor', id: 'cv', x: 240, y: 275, drive: 'g2', flip: true }, { type: 'marble', x: 210, y: 260 }],
+  pulley:    [...F, { type: 'motor', id: 'mo', x: 110, y: 200 }, { type: 'pulley', id: 'p', x: 180, y: 180, drive: 'mo' }, { type: 'marble', x: 222, y: 285 }],
+  conveyor:  [...F, { type: 'conveyor', x: 200, y: 260 }, { type: 'marble', x: 160, y: 245 }],
+  fan:       [...F, { type: 'fan', x: 110, y: 280, rot: 0 }, { type: 'balloon', x: 160, y: 270 }, { type: 'marble', x: 190, y: 290 }],
+  magnet:    [...F, { type: 'magnet', x: 270, y: 285 }, { type: 'steel', x: 160, y: 290 }],
+  portal:    [...F, { type: 'portal', x: 130, y: 230 }, { type: 'portal', x: 260, y: 180 }, { type: 'marble', x: 130, y: 160 }],
+  gate:      [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'gt' }, { type: 'marble', x: 150, y: 160 }, { type: 'gate', id: 'gt', ax: 230, ay: 230, bx: 290, by: 230 }, { type: 'steel', x: 262, y: 218 }],
+  trapdoor:  [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'td' }, { type: 'marble', x: 150, y: 160 }, { type: 'trapdoor', id: 'td', x: 260, y: 220, rot: 0 }, { type: 'steel', x: 270, y: 206 }],
+  rope:      [...F, { type: 'rope', id: 'r', x: 200, y: 160, rot: 0 }, { type: 'marble', x: 300, y: 160 }],
+  wheel:     [...F, { type: 'wheel', id: 'w', x: 200, y: 160, tieA: 'bk', tieB: 'm' }, { type: 'bucket', id: 'bk', x: 160, y: 250 }, { type: 'marble', id: 'm', x: 240, y: 280 }, { type: 'steel', x: 160, y: 170 }],
+  bucket:    [...F, { type: 'bucket', id: 'bk', x: 200, y: 285 }, { type: 'steel', x: 200, y: 160 }, { type: 'marble', x: 200, y: 120 }],
+  scissors:  [...F, { type: 'rope', id: 'r', x: 150, y: 160, rot: 0 }, { type: 'marble', x: 250, y: 160 }, { type: 'scissors', x: 180, y: 210, rot: 0 }],
+  eshears:   [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'es' }, { type: 'marble', x: 150, y: 160 }, { type: 'rope', id: 'r', x: 270, y: 160, rot: 90 }, { type: 'steel', x: 270, y: 260 }, { type: 'eshears', id: 'es', x: 285, y: 210, rot: 180 }],
+  shears:    [...F, { type: 'wall', ax: 150, ay: 255, bx: 200, by: 255 }, { type: 'shears', x: 178, y: 242, rot: 0 }, { type: 'rope', id: 'r', x: 200, y: 170, rot: 90 }, { type: 'steel', x: 200, y: 280 }, { type: 'marble', x: 172, y: 130 }],
+  knife:     [...F, { type: 'knife', x: 200, y: 190, rot: 0 }, { type: 'balloon', x: 210, y: 280 }],
+  lamp:      [...F, { type: 'lamp', x: 110, y: 240, rot: 0 }, { type: 'lens', x: 170, y: 240 }, { type: 'target', id: 't', x: 240, y: 240 }],
+  lens:      [...F, { type: 'lamp', x: 110, y: 240, rot: 0 }, { type: 'lens', x: 170, y: 240 }, { type: 'candle', x: 240, y: 262 }],
+  candle:    [...F, { type: 'candle', x: 200, y: 290, flip: true }, { type: 'rope', x: 205, y: 170, rot: 90 }, { type: 'steel', x: 205, y: 280 }],
+  cannon:    [...F, { type: 'candle', x: 150, y: 290, flip: true }, { type: 'cannon', x: 174, y: 271, rot: 330 }, { type: 'target', id: 't', x: 290, y: 200 }],
+  dynamite:  [...F, { type: 'candle', x: 165, y: 295, flip: true }, { type: 'dynamite', x: 180, y: 287 }, { type: 'brick', x: 215, y: 278 }, { type: 'brick', x: 215, y: 234 }],
+  balloon:   [...F, { type: 'balloon', x: 200, y: 280 }],
+  rubber:    [...F, { type: 'rubber', x: 200, y: 160 }],
+  marble:    [...F, { type: 'plank', x: 180, y: 230, rot: 20 }, { type: 'marble', x: 140, y: 190 }],
+  steel:     [...F, { type: 'magnet', x: 270, y: 285 }, { type: 'steel', x: 170, y: 290 }, { type: 'marble', x: 140, y: 290 }],
+  bowling:   [...F, { type: 'plank', x: 150, y: 230, rot: 25 }, { type: 'bowling', x: 112, y: 192 }, { type: 'marble', x: 240, y: 290 }, { type: 'marble', x: 262, y: 290 }],
+  basket:    [...F, { type: 'basket', id: 'k', x: 210, y: 300, w: 60, h: 40 }, { type: 'marble', x: 205, y: 160 }],
+  bell:      [...F, { type: 'bell', id: 'bl', x: 200, y: 240 }, { type: 'marble', x: 196, y: 150 }],
+  star:      [...F, { type: 'star', id: 's', x: 200, y: 240 }, { type: 'marble', x: 200, y: 150 }],
+  target:    [...F, { type: 'target', id: 't', x: 200, y: 240 }, { type: 'marble', x: 200, y: 150 }],
+  danger:    [...F, { type: 'danger', x: 200, y: 290 }, { type: 'marble', x: 200, y: 160 }],
+};
 const { createApp, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick } = Vue;
 
 const app = createApp({
@@ -4583,21 +4637,21 @@ const app = createApp({
     }
     const now = () => world ? world.t : 0;
 
-    function drawItems() {
-      if (!world) return [];
+    function drawItems(w = world) {
+      if (!w) return [];
       const wires = [];
-      for (const it of world.items) {
+      for (const it of w.items) {
         if (!['button', 'windmill'].includes(it.type) || !it.link) continue;
-        const g = world.items.find(o => o.id === it.link);
+        const g = w.items.find(o => o.id === it.link);
         if (!g) continue;
         // a gate's housing sits at the end nearest its button, so the cable reaches it without crossing the doorway
         if (g.type === 'gate') g.home = Math.hypot(g.ax - it.x, g.ay - it.y) <= Math.hypot(g.bx - it.x, g.by - it.y) ? 'a' : 'b';
         const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay]) : [g.x, g.y];
         wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by, src: it, dst: g });
       }
-      for (const it of world.items) {
+      for (const it of w.items) {
         if (!BELT_TARGETS[it.type] || !it.drive) continue;
-        const m = world.items.find(o => o.id === it.drive);
+        const m = w.items.find(o => o.id === it.drive);
         if (!m) continue;
         const a = (it.rot || 0) * Math.PI / 180, wheel = it.type === 'conveyor' ? 57 : 0;
         const cx = Math.cos(a) * wheel, cy = Math.sin(a) * wheel;
@@ -4608,14 +4662,14 @@ const app = createApp({
       }
       // a green dot where two gears' teeth meet, so it's clear before Start that the chain is linked
       const meshes = [];
-      for (const g of world.gears) for (const o of g.mesh) if (g.x < o.x || (g.x === o.x && g.y < o.y))
+      for (const g of w.gears) for (const o of g.mesh) if (g.x < o.x || (g.x === o.x && g.y < o.y))
         meshes.push({ type: 'meshdot', key: 'm' + g.x + '_' + g.y + '_' + o.x + '_' + o.y, x: (g.x + o.x) / 2, y: (g.y + o.y) / 2 });
       // the wind is drawn along the path it really takes: bent by surfaces, stopped by walls
       const winds = [];
-      for (const f of world.fans) if (f.on) f.legs.forEach((g, i) => winds.push({ type: 'windleg', key: 'wl' + f.id + '_' + i, g }));
-      for (const it of world.items) { const l = it.gate && it.gate.latch; if (l && l.pullT !== undefined) winds.push({ type: 'latchpin', key: 'lp' + it.key, l }); }
-      for (const f of world.fans) if (f.on && f.hits) f.hits.forEach((h, i) => winds.push({ type: 'windhit', key: 'wh' + f.id + '_' + i, h }));
-      return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
+      for (const f of w.fans) if (f.on) f.legs.forEach((g, i) => winds.push({ type: 'windleg', key: 'wl' + f.id + '_' + i, g }));
+      for (const it of w.items) { const l = it.gate && it.gate.latch; if (l && l.pullT !== undefined) winds.push({ type: 'latchpin', key: 'lp' + it.key, l }); }
+      for (const f of w.fans) if (f.on && f.hits) f.hits.forEach((h, i) => winds.push({ type: 'windhit', key: 'wh' + f.id + '_' + i, h }));
+      return [...winds, ...wires, ...w.items.filter(it => !isBall(it.type)), ...meshes];
     }
     const BURN_S = 1.2;
     // one piece: links laid out along the rope as it was when cut, then moved each frame (gravity, a little air drag,
@@ -4975,7 +5029,7 @@ const app = createApp({
     // the weights card: every ball from light to heavy; opened on its own or with one ball picked out
     const weightsOpen = ref(null);
     // the parts guide: a part's own help line where it has one, otherwise its guide line
-    const guideOpen = ref(false);
+    const guideOpen = ref(false), demo = ref(null);
     const guideText = t => T(STRINGS[t + 'Hint'] ? t + 'Hint' : 'guide_' + t);
     const WEIGHT_ROWS = Object.keys(BALL).sort((a, b) => (BALL[a].lift ? -1 : BALL[a].m) - (BALL[b].lift ? -1 : BALL[b].m)).map(type => ({ type }));
     let weightsAt = 0;
@@ -5417,7 +5471,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, guideOpen, guideText, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, guideOpen, guideText, demo, DEMOS, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
@@ -5426,6 +5480,41 @@ const app = createApp({
   },
 });
 app.component('part-shape', PartShape);
+// a part's demo in the guide: its scene run by the real engine, starting over every few seconds
+app.component('part-demo', {
+  props: ['type', 'draw'],
+  template: `<svg class="w-demo" viewBox="85 130 230 175">
+    <g v-for="it in items()" :key="it.key" :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"><g is="vue:part-shape" :it="it" :time="now()"></g></g>
+    <line v-for="(r, k) in ropes()" :key="'r' + k" :x1="r[0]" :y1="r[1]" :x2="r[2]" :y2="r[3]" stroke="#d6a26a" stroke-width="2.2" stroke-linecap="round"></line>
+    <g v-for="b in balls()" :key="b.item.key" :transform="'translate(' + b.x + ' ' + b.y + ')'"><g is="vue:part-shape" :it="b" :time="now()"></g></g>
+  </svg>`,
+  setup(props) {
+    const tick = ref(0);
+    let world = null, raf = 0, last = null, overAt = null;
+    const make = () => { world = buildWorld({ items: DEMOS[props.type], balls: [], goals: [], inv: {} }, []); overAt = null; };
+    make();
+    const loop = ts => {
+      const dt = Math.min(0.05, last === null ? 0 : (ts - last) / 1000); last = ts;
+      for (let n = Math.round(dt / DT); n > 0; n--) step(world);
+      world.events.length = 0;
+      // start over once the scene has settled and every flame has burnt down (a swinging rope never settles)
+      if (world.over && overAt === null) overAt = world.t;
+      if ((overAt !== null && world.t - overAt > 0.8 && !world.candles.some(k => k.lit)) || world.t > 12) make();
+      tick.value++;
+      raf = requestAnimationFrame(loop);
+    };
+    onMounted(() => { raf = requestAnimationFrame(loop); });
+    onBeforeUnmount(() => cancelAnimationFrame(raf));
+    const items = () => { tick.value; return props.draw(world); };
+    const balls = () => { tick.value; return world.balls.filter(b => b.alive); };
+    const ropes = () => { tick.value; return [
+      ...world.ropes.filter(r => !r.cut && r.ball && r.ball.alive).flatMap(r => ropeSegs(r).map(s => s.slice(0, 4))),
+      ...world.wheels.filter(h => h.run && h.run.ws[0] === h && !h.run.cut && h.run.a && h.run.b).flatMap(h => runSegs(h.run).map(s => s.slice(0, 4))),
+    ]; };
+    const now = () => { tick.value; return world.t; };
+    return { items, balls, ropes, now };
+  },
+});
 // a template string keeps viewBox camel-cased; in-DOM templates lowercase it and SVG then ignores it
 app.component('part-icon', {
   props: ['type'],
