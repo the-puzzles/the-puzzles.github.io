@@ -342,6 +342,10 @@ h1 {
             <circle :class="'tie-ring ' + ringMark(it)" r="10"></circle>
             <text v-if="ringMark(it) === 'tied'" y="-13" text-anchor="middle" font-size="12" font-weight="800" fill="#4ade80">✓</text>
           </g>
+          <g v-if="tying && latchMark(it)" pointer-events="none" :transform="'translate(' + (it.gate.latch.x - it.x) + ' ' + (it.gate.latch.y - it.y) + ')'">
+            <circle :class="'tie-ring ' + latchMark(it)" r="10"></circle>
+            <text v-if="latchMark(it) === 'tied'" y="-13" text-anchor="middle" font-size="12" font-weight="800" fill="#4ade80">✓</text>
+          </g>
           <circle v-if="isSel(it)" class="sel-ring" :r="selR(it)"></circle>
         </g>
         <line v-for="r in ropeLines()" :key="r.key" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2"
@@ -784,6 +788,10 @@ function buildWorld(level, placed) {
         it.gate.theta = 0;
         placeRing(it.gate, 0);
         w.trapRings = w.trapRings || {}; w.trapRings[it.id] = it.gate.ring;
+        // a latch on the frame just past the free end holds the door shut; its pull ring stands up from it
+        const lc = Math.cos(a), ls = Math.sin(a);
+        it.gate.latch = { latch: true, alive: true, id: it.id, gate: it.gate, x: x + 54 * lc + 15 * ls, y: y + 54 * ls - 15 * lc };
+        w.trapRings[it.id + ':latch'] = it.gate.latch;
         break;
       }
       case 'basket': {
@@ -1234,8 +1242,9 @@ function ropeSegs(r) {
   return segs;
 }
 // a run's rope in order: its first end, every wheel, its last end; the ends and free wheels (by their weight) move
-// the door weighs TRAP_M marbles at its ring, so a heavier pull lifts it; it rises at most TRAP_UP
-const TRAP_M = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
+// the door weighs TRAP_M marbles at its ring, so a heavier pull lifts it (it rises at most TRAP_UP); its latch gives
+// way to a pull of more than LATCH_PULL marbles
+const TRAP_M = 1, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
 // the door turned by theta (radians, negative is up) about its hinge: its floor and its ring move with it
@@ -1258,13 +1267,16 @@ function projectRing(g) {
 }
 const runLength = run => runPoints(run).reduce((s, p, k, pts) => k ? s + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0, 0);
 function runPoints(run) {
-  const end = o => o.ring && o.gate.open ? null : o;
+  const end = o => o.latch || (o.ring && o.gate.open) ? null : o;
   return [{ x: run.a.x, y: run.a.y, o: end(run.a) }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: end(run.b) }];
 }
 const TIE_FIELDS = ['tie', 'tieA', 'tieB', 'over', 'hang'];
 function hintRefs(p, placed) {
   const o = {};
-  for (const f of ['link', ...TIE_FIELDS]) if (typeof p[f] === 'string' && p[f][0] === '#' && placed[+p[f].slice(1)]) o[f] = 'u' + placed[+p[f].slice(1)].uid;
+  for (const f of ['link', ...TIE_FIELDS]) {
+    const v = p[f], k = typeof v === 'string' && v[0] === '#' ? parseInt(v.slice(1)) : -1;
+    if (placed[k]) o[f] = 'u' + placed[k].uid + (v.endsWith(':latch') ? ':latch' : '');
+  }
   return o;
 }
 function hangShears(w) {
@@ -1288,10 +1300,13 @@ function holdWheel(w, h) {
   if (!a || !b || !a.alive || !b.alive) return;
   // a free wheel is light and hangs its weight on a rope, and a trapdoor's ring turns on a circle: a few passes settle
   // the rope with them
+  // a taut rope pulling a trapdoor's latch with more than the door's weight on its far end releases it: the door drops open
+  const latch = a.latch ? a : b.latch ? b : null, far = latch === a ? b : a;
+  if (latch && !latch.gate.open && !far.latch && !far.ring && far.m > LATCH_PULL && runLength(run) >= run.L - 1) { trigger(w, latch.id); latch.gate.unlatchT = w.t; }
   const loose = run.ws.filter(o => o.free), rings = [a, b].filter(o => o.ring && !o.gate.open);
   for (let k = 0; k < (loose.length || rings.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); for (const r of rings) projectRing(r.gate); }
-  const e = a.ring ? b : a, h0 = a.ring ? run.ws[run.ws.length - 1] : run.ws[0], d0 = Math.hypot(e.x - h0.x, e.y - h0.y) || 1;
-  const turn = (a.ring ? -1 : 1) * (e.vx * (e.x - h0.x) + e.vy * (e.y - h0.y)) / d0 * DT / WHEEL_R;
+  const fixedA = a.ring || a.latch, e = fixedA ? b : a, h0 = fixedA ? run.ws[run.ws.length - 1] : run.ws[0], d0 = Math.hypot(e.x - h0.x, e.y - h0.y) || 1;
+  const turn = (fixedA ? -1 : 1) * (e.vx * (e.x - h0.x) + e.vy * (e.y - h0.y)) / d0 * DT / WHEEL_R;
   for (const o of run.ws) o.turn += turn;
   run.creak = (run.creak || 0) + Math.abs(turn);
   if (run.creak > 2.5) { run.creak = 0; w.events.push({ t: 'creak' }); }
@@ -1658,6 +1673,7 @@ function step(w) {
   }
   // a trapdoor a button opened swings down on its own; otherwise its door falls shut under its weight unless pulled
   if (w.trapRings) for (const r of Object.values(w.trapRings)) {
+    if (r.latch) continue;
     if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
     r.vy += G * DT; r.x += r.vx * DT; r.y += r.vy * DT;
     projectRing(r.gate);
@@ -2877,7 +2893,7 @@ const STRINGS = {
   tieRope:     { en: 'Tying the rope', he: 'קושרים את החבל', es: 'Atando la cuerda' },
   tieWheel:    { en: 'Tying the rope wheel', he: 'קושרים את גלגלת החבל', es: 'Atando la rueda de cuerda' },
   tieRopeHow:  { en: 'tap a ball, a bucket, a balloon or the big shears (it hangs at the length it is now; a ball goes in a little net). Tap a rope wheel first to run the rope over it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי; כדור נכנס לרשת קטנה). הקישו קודם על גלגלת חבל כדי להעביר את החבל מעליה', es: 'toca una bola, un cubo, un globo o las tijeras grandes (colgará a la distancia actual; una bola va en una redecilla). Toca antes una rueda de cuerda para pasar la cuerda por encima' },
-  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both, or a trapdoor’s ring to lift it open. A wheel between two others rides free once you hang a bucket, a ball or a rope from it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן, או על הטבעת של דלת סתרים כדי להרים ולפתוח אותה. גלגלת שבין שתיים אחרות נעה בחופשיות כשתולים עליה דלי, כדור או חבל', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos, o la argolla de una trampilla para levantarla. Una rueda entre otras dos se mueve libre cuando le cuelgas un cubo, una bola o una cuerda' },
+  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both, a trapdoor’s ring to lift it, or its latch to drop it open. A wheel between two others rides free once you hang a bucket, a ball or a rope from it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן, על הטבעת של דלת סתרים כדי להרים אותה, או על הבריח שלה כדי לפתוח אותה כלפי מטה. גלגלת שבין שתיים אחרות נעה בחופשיות כשתולים עליה דלי, כדור או חבל', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos, la argolla de una trampilla para levantarla, o su pestillo para abrirla hacia abajo. Una rueda entre otras dos se mueve libre cuando le cuelgas un cubo, una bola o una cuerda' },
   tieLeft:     { en: 'Left', he: 'שמאל', es: 'Izquierda' },
   tieRight:    { en: 'Right', he: 'ימין', es: 'Derecha' },
   tieWeight:   { en: 'Weight', he: 'משקולת', es: 'Peso' },
@@ -2919,7 +2935,7 @@ const STRINGS = {
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
   p_trapdoor:  { en: 'Trapdoor', he: 'דלת סתרים', es: 'Trampilla' },
   connect:     { en: 'Connect to…', he: 'חברו אל…', es: 'Conectar a…' },
-  trapdoorHint: { en: '🚪 It opens when a button or windmill wired to it (🔌) fires, or when a rope wheel tied to its ring (🪢) lifts it on its hinge: the door weighs 3 marbles at the ring.', he: '🚪 היא נפתחת כשכפתור או טחנת רוח שמחוברים אליה (🔌) מופעלים, או כשגלגלת חבל שקשורה לטבעת שלה (🪢) מרימה אותה על הציר: הדלת שוקלת 3 גולות בטבעת.', es: '🚪 Se abre cuando se activa un botón o molino conectado a ella (🔌), o cuando una rueda de cuerda atada a su argolla (🪢) la levanta sobre la bisagra: la puerta pesa 3 canicas en la argolla.' },
+  trapdoorHint: { en: '🚪 It opens when a button or windmill wired to it (🔌) fires, or when a rope wheel pulls its latch (🪢) with more than 3 marbles. A rope wheel tied to its ring lifts it on its hinge instead: the door is light, anything heavier than a marble lifts it.', he: '🚪 היא נפתחת כשכפתור או טחנת רוח שמחוברים אליה (🔌) מופעלים, או כשגלגלת חבל מושכת את הבריח שלה (🪢) ביותר מ־3 גולות. גלגלת חבל שקשורה לטבעת שלה מרימה אותה על הציר: הדלת קלה, וכל דבר כבד מגולה מרים אותה.', es: '🚪 Se abre cuando se activa un botón o molino conectado a ella (🔌), o cuando una rueda de cuerda tira de su pestillo (🪢) con más de 3 canicas. Una rueda de cuerda atada a su argolla la levanta sobre la bisagra: la puerta es ligera, cualquier cosa que pese más que una canica la levanta.' },
   connectBackHint: { en: 'Tap the button or windmill that should switch it on. Tap it again to unplug it.', he: 'הקישו על הכפתור או טחנת הרוח שאמורים להפעיל אותו. הקישו עליהם שוב כדי לנתק.', es: 'Toca el botón o el molino que debe activarlo. Tócalo otra vez para desconectarlo.' },
   connectHint: { en: 'Tap the part it should switch on: electric shears, a fan, conveyor, magnet, trapdoor, lamp, motor, rocket, cannon, dynamite, punch or rope. It waits until a ball presses the button (or the wind turns the windmill). Tap it again to unplug it.',
                  he: 'הקישו על החלק שהוא אמור להפעיל: מספריים חשמליים, מאוורר, מסוע, מגנט, דלת סתרים, מנורה, מנוע, טיל, תותח, דינמיט, אגרוף או חבל. הוא ימתין עד שכדור ילחץ על הכפתור (או שהרוח תסובב את טחנת הרוח). הקישו עליו שוב כדי לנתק.',
@@ -3003,6 +3019,7 @@ const STRINGS = {
   p_brick:     { en: 'Brick', he: 'לבנה', es: 'Ladrillo' },
   p_magnet:    { en: 'Magnet', he: 'מגנט', es: 'Imán' },
   p_marble:    { en: 'Marble', he: 'גולה', es: 'Canica' },
+  p_latch:     { en: 'Trapdoor latch', he: 'בריח של דלת סתרים', es: 'Pestillo de trampilla' },
   p_cannonball: { en: 'Cannonball', he: 'כדור תותח', es: 'Bala de cañón' },
   p_bowling:   { en: 'Bowling ball', he: 'כדור באולינג', es: 'Bola de bolos' },
   p_rubber:    { en: 'Rubber ball', he: 'כדור גומי', es: 'Pelota de goma' },
@@ -3098,7 +3115,9 @@ function decodeChunks(f) {
 function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
   const pair = (k, to) => to && idx.has(to) ? b36(k, 2) + b36(idx.get(to), 2) : '';
-  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB) + pair(k, p.over) + (p.hang && idx.has(p.hang) ? b36(idx.get(p.hang), 2) + b36(k, 2) : '')).join('');
+  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB) + pair(k, p.over) + (p.hang && idx.has(p.hang) ? b36(idx.get(p.hang), 2) + b36(k, 2) : '') +
+    // a tie to a trapdoor's latch is a pair from the trapdoor to the wheel
+    [p.tieA, p.tieB].filter(t => t && t.endsWith(':latch') && idx.has(t.slice(0, -6))).map(t => b36(idx.get(t.slice(0, -6)), 2) + b36(k, 2)).join('')).join('');
   const f = fixed.map(partChunk).join('');
   return 'v1.' + f + '.' + inv.map(typeChar).join('') + '.' + l + '.' + par.toString(36);
 }
@@ -3114,7 +3133,8 @@ function decodeChallenge(code) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
       // a rope or rope wheel paired with a ball is tied to it (a wheel by the side the ball is on)
-      if (to.type === 'wheel' && TIEABLE[from.type]) to.hang = from.id;
+      if (to.type === 'wheel' && from.type === 'trapdoor') to[from.x < to.x ? 'tieA' : 'tieB'] = from.id + ':latch';
+      else if (to.type === 'wheel' && TIEABLE[from.type]) to.hang = from.id;
       else if (from.type === 'rope' && to.type === 'wheel') from.over = to.id;
       else if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
       else if (from.type === 'wheel' && (TIEABLE[to.type] || to.type === 'wheel' || to.type === 'trapdoor')) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
@@ -3399,6 +3419,7 @@ const PartShape = {
     },
     starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
     // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
+    latchAng() { this.time; const g = this.it.gate; return g && g.unlatchT !== undefined ? Math.min(1, (this.time - g.unlatchT) / 0.15) * 70 : 0; },
     trapAng() { this.time; const g = this.it.gate; return !g ? 0 : g.open ? trapSwing(this.time - g.openT) : (g.theta || 0) * 180 / Math.PI; },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
     gateHome() { const it = this.it; return it.home === 'b' ? [it.bx, it.by, it.ax, it.ay] : [it.ax, it.ay, it.bx, it.by]; },
@@ -3713,6 +3734,15 @@ const PartShape = {
         <circle class="hit" cx="36" cy="-8" r="10"/>
       </g>
       <circle cx="-45" r="3.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+      <g class="latch">
+        <rect x="47" y="-5" width="14" height="10" rx="2" fill="#64748b" stroke="#1e293b" stroke-width="1"/>
+        <g :transform="'rotate(' + latchAng + ' 54 -3)'">
+          <path d="M54 -3V-11" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="54" cy="-14.5" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1.7"/>
+          <path d="M47 -1H41" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" :opacity="latchAng ? 0 : 1"/>
+        </g>
+        <circle class="hit" data-latch="1" cx="54" cy="-10" r="10"/>
+      </g>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
     </g>
     <g v-else-if="ty === 'basket'">
@@ -4207,8 +4237,8 @@ const app = createApp({
       }).filter(Boolean)),
     ] : [];
     // where a rope meets what it holds: a bucket's handle, a balloon's string end, the loop on a ball's net
-    const tieDy = o => o.ring ? 0 : o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? -Math.sin(o.ang) * 14 : -o.r - 4;
-    const tieDx = o => !o.ring && o.kind === 'shears' ? -Math.cos(o.ang) * 14 : 0;
+    const tieDy = o => o.ring || o.latch ? 0 : o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? -Math.sin(o.ang) * 14 : -o.r - 4;
+    const tieDx = o => !o.ring && !o.latch && o.kind === 'shears' ? -Math.cos(o.ang) * 14 : 0;
     // a ball a level's own rope holds sits in a little net, so it is clear how it hangs
     const netted = b => world && !HOOKED[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b) || h.free && h.body === b));
     const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
@@ -4297,7 +4327,8 @@ const app = createApp({
         if (!m || it.part === m) { tying.value = null; return; }
         const tt = it.part ? it.part.type : it.type;
         if (!TIEABLE[tt] && tt !== 'wheel' && !(tt === 'rope' && m.type === 'wheel') && !(tt === 'trapdoor' && m.type === 'wheel')) return;
-        const id = it.part ? 'u' + it.part.uid : it.id;
+        const onLatch = tt === 'trapdoor' && e.target && e.target.closest && e.target.closest('[data-latch]');
+        const id = (it.part ? 'u' + it.part.uid : it.id) + (onLatch ? ':latch' : '');
         if (m.type === 'rope' && tt === 'wheel') { if (m.over === id) delete m.over; else m.over = id; }
         else if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
         else if (tt === 'rope' && it.part) { if (it.part.over === 'u' + m.uid) delete it.part.over; else it.part.over = 'u' + m.uid; tying.value = null; }
@@ -4385,8 +4416,8 @@ const app = createApp({
     // the part a tie id points to, by its name in the tray (a level's own ball or one the player placed)
     const tieName = id => {
       if (!id) return '';
-      const p = id[0] === 'u' ? placed.value.find(q => 'u' + q.uid === id) : (level.value.items || []).find(i => i.id === id);
-      return p ? T('p_' + p.type) : '';
+      const base = id.replace(/:latch$/, ''), p = base[0] === 'u' ? placed.value.find(q => 'u' + q.uid === base) : (level.value.items || []).find(i => i.id === base);
+      return !p ? '' : id !== base ? T('p_latch') : T('p_' + p.type);
     };
     // which sides of a wheel continue the rope to another wheel
     function wheelLinks(m) {
@@ -4416,6 +4447,7 @@ const app = createApp({
       const id = it.part ? 'u' + it.part.uid : it.id;
       return [m.tieA, m.tieB].includes(id) ? 'tied' : 'can';
     }
+    function latchMark(it) { const r = ringMark(it); return r && ([placed.value.find(p => p.uid === tying.value).tieA, placed.value.find(p => p.uid === tying.value).tieB].includes((it.part ? 'u' + it.part.uid : it.id) + ':latch') ? 'tied' : 'can'); }
     function startTie() { if (selPart.value && (selPart.value.type === 'rope' || selPart.value.type === 'wheel')) tying.value = tying.value ? null : selPart.value.uid; }
     function startBelt() { if (selPart.value && BELT_SOURCES[selPart.value.type]) belting.value = selPart.value.uid; }
     function startConnect() { if (selPart.value && (POWERS[selPart.value.type] || WIRABLE[selPart.value.type])) connecting.value = connecting.value ? null : selPart.value.uid; }
@@ -4753,11 +4785,13 @@ const app = createApp({
       const ref = (k, id) => id && items.findIndex(i => i.id === id) >= 0 ? b36(k, 2) + b36(items.findIndex(i => i.id === id), 2) : '';
       const belts = placed.value.map((p, k) => ref(k, p.belt) + ref(k, p.tie) + ref(k, p.tieA) + ref(k, p.tieB)).join('');
       const kinds = { tie: 't', tieA: 'a', tieB: 'b', over: 'o', hang: 'h' };
+      // a latch tie uses its own letter (c on the left, d on the right) and names the trapdoor
       const ties = placed.value.map((p, k) => Object.entries(kinds).map(([f, c]) => {
-        const pi = p[f] ? placed.value.findIndex(q => 'u' + q.uid === p[f]) : -1;
-        if (pi >= 0) return c + b36(k, 2) + b36(pi, 2);
-        const ii = (f === 'over' || f === 'hang') && p[f] ? items.findIndex(i => i.id === p[f]) : -1;
-        return ii >= 0 ? c.toUpperCase() + b36(k, 2) + b36(ii, 2) : '';
+        const latch = typeof p[f] === 'string' && p[f].endsWith(':latch'), to = latch ? p[f].slice(0, -6) : p[f], ch = latch ? (f === 'tieA' ? 'c' : 'd') : c;
+        const pi = to ? placed.value.findIndex(q => 'u' + q.uid === to) : -1;
+        if (pi >= 0) return ch + b36(k, 2) + b36(pi, 2);
+        const ii = (latch || f === 'over' || f === 'hang') && to ? items.findIndex(i => i.id === to) : -1;
+        return ii >= 0 ? ch.toUpperCase() + b36(k, 2) + b36(ii, 2) : '';
       }).join('')).join('');
       shareCode.value = lvl + '~' + placed.value.map(partChunk).join('') + (belts || ties ? '.' + belts : '') + (ties ? '.' + ties : '');
       copied.value = false;
@@ -4792,11 +4826,11 @@ const app = createApp({
         else p.belt = it.id;
       }
       const mine = parts.map(p => ({ ...p, uid: uidSeq++ }));
-      const field = { t: 'tie', a: 'tieA', b: 'tieB', o: 'over', h: 'hang' };
+      const field = { t: 'tie', a: 'tieA', b: 'tieB', o: 'over', h: 'hang', c: 'tieA', d: 'tieB' };
       for (let k = 0; k + 4 < tieCode.length; k += 5) {
         const c = tieCode[k], f = field[c.toLowerCase()], p = mine[parseInt(tieCode.substr(k + 1, 2), 36)], j = parseInt(tieCode.substr(k + 3, 2), 36);
         const to = c === c.toLowerCase() ? mine[j] && 'u' + mine[j].uid : items[j] && items[j].id;
-        if (f && p && to) p[f] = to;
+        if (f && p && to) p[f] = to + ('cd'.includes(c.toLowerCase()) ? ':latch' : '');
       }
       placed.value = mine;
       selUid.value = null;
@@ -4925,7 +4959,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,

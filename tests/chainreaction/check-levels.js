@@ -54,7 +54,10 @@ function without(hint, drop) {
   const keep = hint.map((_, k) => k).filter(k => !drop.includes(k));
   return keep.map(k => {
     const p = { ...hint[k] };
-    for (const f of TIES) if (typeof p[f] === 'string' && p[f][0] === '#') { const at = keep.indexOf(+p[f].slice(1)); if (at < 0) delete p[f]; else p[f] = '#' + at; }
+    for (const f of TIES) if (typeof p[f] === 'string' && p[f][0] === '#') {
+      const at = keep.indexOf(parseInt(p[f].slice(1))), tail = p[f].endsWith(':latch') ? ':latch' : '';
+      if (at < 0) delete p[f]; else p[f] = '#' + at + tail;
+    }
     return p;
   });
 }
