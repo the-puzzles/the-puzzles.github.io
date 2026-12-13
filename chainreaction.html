@@ -480,6 +480,7 @@ h1 {
     <template v-if="tieInfo().wheel">
       <span class="slot" :class="{set: tieInfo().a}">{{ T('tieLeft') }}: {{ tieInfo().a || '—' }}</span>
       <span class="slot" :class="{set: tieInfo().b}">{{ T('tieRight') }}: {{ tieInfo().b || '—' }}</span>
+      <span v-if="tieInfo().mid" class="slot" :class="{set: tieInfo().hang}">{{ T('tieWeight') }}: {{ tieInfo().hang || '—' }}</span>
     </template>
     <template v-else>
       <span class="slot" :class="{set: tieInfo().over}">{{ T('tieOver') }}: {{ tieInfo().over || '—' }}</span>
@@ -765,8 +766,8 @@ function buildWorld(level, placed) {
         break;
       }
       case 'wheel':
-        it.wheel = { id: it.id, x, y, a: null, b: null, L: 0, cut: false, turn: 0, tieA: it.tieA, tieB: it.tieB, placed: !!it.part };
-        seg(x, y, x, y, WHEEL_R);
+        it.wheel = { id: it.id, x, y, a: null, b: null, L: 0, cut: false, turn: 0, tieA: it.tieA, tieB: it.tieB, hang: it.hang, item: it, placed: !!it.part };
+        it.wheel.seg = seg(x, y, x, y, WHEEL_R);
         w.wheels.push(it.wheel);
         break;
       case 'knife': {
@@ -928,9 +929,21 @@ function buildWorld(level, placed) {
     if (r && r !== h && !h.next && !r.prev) { h.next = r; r.prev = h; }
     if (l && l !== h && !h.prev && !l.next) { l.next = h; h.prev = l; }
   }
+  // a wheel between two others rides free in the rope's loop once a weight hangs from it: a bucket or ball tied
+  // straight to it, or a rope with a ball on it; with no weight it stays put like any other wheel
+  for (const h of w.wheels) {
+    if (!h.prev || !h.next) continue;
+    const r = w.ropes.find(o => o.wheel === h && o.ball && !o.cut);
+    const b = r ? r.ball : h.hang && w.balls.find(o => o.id === h.hang && !w.ropes.some(q => q.ball === o));
+    if (!b) continue;
+    h.hangL = r ? r.L : Math.max(b.r + 16, Math.hypot(b.x - h.x, b.y - h.y));
+    h.vx = 0; h.vy = 0; h.m = WHEEL_M;
+    h.free = true; h.body = b; h.hanger = r || null; h.seg.open = true;
+    if (r) r.hanger = true;
+  }
   // a wheel's rope ties the nearest free object on each side of it, and keeps the length it was placed with
   for (const h of w.wheels) {
-    const free = b => !w.ropes.some(r => r.ball === b) && !w.wheels.some(o => o.a === b || o.b === b);
+    const free = b => !w.ropes.some(r => r.ball === b) && !w.wheels.some(o => o.a === b || o.b === b || o.body === b);
     let la = null, lb = null, da = WHEEL_REACH, db = WHEEL_REACH;
     const chosen = id => id && w.balls.find(b => b.id === id && free(b));
     if (chosen(h.tieA)) { la = chosen(h.tieA); da = Math.hypot(la.x - h.x, la.y - h.y); }
@@ -951,7 +964,7 @@ function buildWorld(level, placed) {
     const ws = [h];
     for (let c = h.next; c && !ws.includes(c); c = c.next) ws.push(c);
     const run = { ws, a: h.a, b: ws[ws.length - 1].b, L: 0, cut: false };
-    if (run.a && run.b) run.L = Math.hypot(run.a.x - h.x, run.a.y - h.y) + Math.hypot(run.b.x - ws[ws.length - 1].x, run.b.y - ws[ws.length - 1].y);
+    if (run.a && run.b) run.L = runPoints(run).reduce((s, p, k, pts) => k ? s + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0, 0);
     for (const o of ws) o.run = run;
   }
   // light stops at the first wall in front of the lamp
@@ -1133,7 +1146,7 @@ function candleWaits(w, c) {
     return below(q.px, q.py);
   }));
 }
-const WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
+const WHEEL_M = 0.5, WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
 // a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears;
 // the answer names what cut it ('snip', 'knife' or 'shears'), for its sound, or is '' when nothing did
 function cutsRope(w, x1, y1, x2, y2, holds) {
@@ -1164,9 +1177,13 @@ function ropeSegs(r) {
   const end = r.ball && r.ball.alive ? [r.ball.x, r.ball.y, r.ball] : r.wheel ? null : [r.ex, r.ey, null];
   const segs = [];
   let px = r.x, py = r.y;
-  if (r.wheel) { segs.push([r.x, r.y, r.wheel.x, r.wheel.y, null]); px = r.wheel.x; py = r.wheel.y; }
+  if (r.wheel) { if (!r.hanger) segs.push([r.x, r.y, r.wheel.x, r.wheel.y, null]); px = r.wheel.x; py = r.wheel.y; }
   if (end) segs.push([px, py, ...end]);
   return segs;
+}
+// a run's rope in order: its first end, every wheel, its last end; the ends and free wheels (by their weight) move
+function runPoints(run) {
+  return [{ x: run.a.x, y: run.a.y, o: run.a }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: run.b }];
 }
 function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = true; w.events.push({ t: why }); }
 // a run's two ends hold their objects, like one rope: their lengths add up to at most L, and the tighter
@@ -1175,20 +1192,52 @@ function holdWheel(w, h) {
   const run = h.run;
   if (!run || run.ws[0] !== h || run.cut) return;
   for (const [x1, y1, x2, y2, holds] of runSegs(run)) { const by = cutsRope(w, x1, y1, x2, y2, holds); if (by) { cutRun(w, run, by); return; } }
-  const a = run.a, b = run.b, t = run.ws[run.ws.length - 1];
+  const a = run.a, b = run.b;
   if (!a || !b || !a.alive || !b.alive) return;
-  const ax = a.x - h.x, ay = a.y - h.y, bx = b.x - t.x, by = b.y - t.y, da = Math.hypot(ax, ay) || 1, db = Math.hypot(bx, by) || 1;
-  const over = da + db - run.L;
-  if (over <= 0) return;
-  const ua = [ax / da, ay / da], ub = [bx / db, by / db], ia = 1 / a.m, ib = 1 / b.m, s = ia + ib;
-  a.x -= ua[0] * over * ia / s; a.y -= ua[1] * over * ia / s;
-  b.x -= ub[0] * over * ib / s; b.y -= ub[1] * over * ib / s;
-  const vr = a.vx * ua[0] + a.vy * ua[1] + b.vx * ub[0] + b.vy * ub[1];
-  if (vr > 0) { a.vx -= ua[0] * vr * ia / s; a.vy -= ua[1] * vr * ia / s; b.vx -= ub[0] * vr * ib / s; b.vy -= ub[1] * vr * ib / s; }
-  const turn = (a.vx * ua[0] + a.vy * ua[1]) * DT / WHEEL_R;
+  // a free wheel is light and hangs its weight on a rope: a few passes settle the rope and the hanger together
+  const loose = run.ws.filter(o => o.free);
+  for (let k = 0; k < (loose.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); }
+  const h0 = run.ws[0], d0 = Math.hypot(a.x - h0.x, a.y - h0.y) || 1;
+  const turn = (a.vx * (a.x - h0.x) + a.vy * (a.y - h0.y)) / d0 * DT / WHEEL_R;
   for (const o of run.ws) o.turn += turn;
   run.creak = (run.creak || 0) + Math.abs(turn);
   if (run.creak > 2.5) { run.creak = 0; w.events.push({ t: 'creak' }); }
+}
+// the rope's length is shared by every stretch: each moving point (an end or a free wheel) is pulled back along
+// the way that shortens the rope fastest, in proportion to how light it is
+function solveRun(run) {
+  const pts = runPoints(run), u = [];
+  let len = 0;
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const dx = pts[k + 1].x - pts[k].x, dy = pts[k + 1].y - pts[k].y, d = Math.hypot(dx, dy) || 1;
+    len += d; u.push([dx / d, dy / d]);
+  }
+  const over = len - run.L;
+  if (over <= 0) return;
+  // g: the way a point moves to lengthen the rope fastest (away from both its neighbours)
+  let s = 0, vr = 0;
+  const g = pts.map((p, k) => {
+    const v = [(k ? u[k - 1][0] : 0) - (k < u.length ? u[k][0] : 0), (k ? u[k - 1][1] : 0) - (k < u.length ? u[k][1] : 0)];
+    if (p.o) { s += (v[0] * v[0] + v[1] * v[1]) / p.o.m; vr += p.o.vx * v[0] + p.o.vy * v[1]; }
+    return v;
+  });
+  if (!s) return;
+  pts.forEach((p, k) => {
+    if (!p.o) return;
+    const f = 1 / p.o.m / s;
+    p.o.x -= g[k][0] * over * f; p.o.y -= g[k][1] * over * f;
+    if (vr > 0) { p.o.vx -= g[k][0] * vr * f; p.o.vy -= g[k][1] * vr * f; }
+  });
+}
+// a free wheel's weight hangs on a rope: it can swing and go slack, but not stretch past its length
+function holdHanger(h) {
+  if (!h.free) return;
+  const b = h.body, dx = b.x - h.x, dy = b.y - h.y, d = Math.hypot(dx, dy) || 1;
+  if (d <= h.hangL) return;
+  const nx = dx / d, ny = dy / d, ib = 1 / b.m, ih = 1 / h.m, s = ib + ih, over = d - h.hangL;
+  b.x -= nx * over * ib / s; b.y -= ny * over * ib / s; h.x += nx * over * ih / s; h.y += ny * over * ih / s;
+  const vr = (b.vx - h.vx) * nx + (b.vy - h.vy) * ny;
+  if (vr > 0) { b.vx -= nx * vr * ib / s; b.vy -= ny * vr * ib / s; h.vx += nx * vr * ih / s; h.vy += ny * vr * ih / s; }
 }
 function launch(w, k) {
   if (k.v || k.done) return;
@@ -1496,6 +1545,7 @@ function step(w) {
     let by = '';
     for (const [x1, y1, x2, y2, holds] of ropeSegs(r)) if ((by = cutsRope(w, x1, y1, x2, y2, holds))) break;
     if (by) { r.cut = true; w.events.push({ t: by }); continue; }
+    if (r.hanger) continue;
     const px = r.wheel ? r.wheel.x : r.x, py = r.wheel ? r.wheel.y : r.y;
     const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
     if (d > r.L) {
@@ -1505,7 +1555,15 @@ function step(w) {
       if (vr > 0) { b.vx -= vr * nx; b.vy -= vr * ny; }
     }
   }
+  for (const h of w.wheels) {
+    if (!h.free) continue;
+    // its weight fell away (or its hanger was cut): the wheel stays where it is
+    if (!h.hanger && h.body.alive) { const by = cutsRope(w, h.x, h.y, h.body.x, h.body.y, h.body); if (by) { h.cutHang = true; w.events.push({ t: by }); } }
+    if (!h.body.alive || h.cutHang || (h.hanger && h.hanger.cut)) { h.free = false; continue; }
+    h.vy += G * DT; h.x += h.vx * DT; h.y += h.vy * DT;
+  }
   for (const h of w.wheels) holdWheel(w, h);
+  for (const h of w.wheels) if (h.free) { h.item.x = h.x; h.item.y = h.y; }
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
       if (live[i].alive && live[j].alive && !live[i].held && !live[j].held) collideBalls(w, live[i], live[j]);
@@ -2634,9 +2692,10 @@ const STRINGS = {
   tieRope:     { en: 'Tying the rope', he: 'קושרים את החבל', es: 'Atando la cuerda' },
   tieWheel:    { en: 'Tying the rope wheel', he: 'קושרים את גלגלת החבל', es: 'Atando la rueda de cuerda' },
   tieRopeHow:  { en: 'tap a ball, a bucket, a balloon or the big shears (it hangs at the length it is now; a ball goes in a little net). Tap a rope wheel first to run the rope over it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי; כדור נכנס לרשת קטנה). הקישו קודם על גלגלת חבל כדי להעביר את החבל מעליה', es: 'toca una bola, un cubo, un globo o las tijeras grandes (colgará a la distancia actual; una bola va en una redecilla). Toca antes una rueda de cuerda para pasar la cuerda por encima' },
-  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos' },
+  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both. A wheel between two others rides free once you hang a bucket, a ball or a rope from it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. גלגלת שבין שתיים אחרות נעה בחופשיות כשתולים עליה דלי, כדור או חבל', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos. Una rueda entre otras dos se mueve libre cuando le cuelgas un cubo, una bola o una cuerda' },
   tieLeft:     { en: 'Left', he: 'שמאל', es: 'Izquierda' },
   tieRight:    { en: 'Right', he: 'ימין', es: 'Derecha' },
+  tieWeight:   { en: 'Weight', he: 'משקולת', es: 'Peso' },
   tieOver:     { en: 'Over', he: 'מעל', es: 'Por encima de' },
   tiedTo:      { en: 'Tied to', he: 'קשור ל', es: 'Atada a' },
   notTied:     { en: 'Not tied yet', he: 'עדיין לא קשור', es: 'Aún sin atar' },
@@ -2835,7 +2894,7 @@ function decodeChunks(f) {
 function encodeChallenge(fixed, inv, par) {
   const idx = new Map(fixed.map((p, k) => ['u' + p.uid, k]));
   const pair = (k, to) => to && idx.has(to) ? b36(k, 2) + b36(idx.get(to), 2) : '';
-  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB) + pair(k, p.over)).join('');
+  const l = fixed.map((p, k) => pair(k, p.link) + pair(k, p.drive) + pair(k, p.tie) + pair(k, p.tieA) + pair(k, p.tieB) + pair(k, p.over) + (p.hang && idx.has(p.hang) ? b36(idx.get(p.hang), 2) + b36(k, 2) : '')).join('');
   const f = fixed.map(partChunk).join('');
   return 'v1.' + f + '.' + inv.map(typeChar).join('') + '.' + l + '.' + par.toString(36);
 }
@@ -2851,7 +2910,8 @@ function decodeChallenge(code) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
       // a rope or rope wheel paired with a ball is tied to it (a wheel by the side the ball is on)
-      if (from.type === 'rope' && to.type === 'wheel') from.over = to.id;
+      if (to.type === 'wheel' && TIEABLE[from.type]) to.hang = from.id;
+      else if (from.type === 'rope' && to.type === 'wheel') from.over = to.id;
       else if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
       else if (from.type === 'wheel' && (TIEABLE[to.type] || to.type === 'wheel')) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
       else if (BELT_TARGETS[from.type] && BELT_SOURCES[to.type]) from.drive = to.id;
@@ -3514,7 +3574,8 @@ const PartShape = {
       <circle r="11" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
       <g :transform="'rotate(' + wheelTurn + ')'"><path d="M-8 0H8M0 -8V8" stroke="#cbd5e1" stroke-width="1.6"/></g>
       <circle r="2.5" fill="#e2e8f0"/>
-      <rect x="-2" y="-24" width="4" height="13" rx="1.5" fill="#475569"/>
+      <rect v-if="!(it.wheel && it.wheel.free)" x="-2" y="-24" width="4" height="13" rx="1.5" fill="#475569"/>
+      <path v-else d="M0 11V17" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>
       <g v-if="it.part && it.wheel && !it.wheel.ropeOver && (!it.wheel.a && !it.wheel.prev || !it.wheel.b && !it.wheel.next)"><circle cx="15" cy="-14" r="7" fill="#7f1d1d" stroke="#f87171"/><text x="15" y="-10" text-anchor="middle" font-size="10" font-weight="800" fill="#fecaca">?</text></g>
       <circle class="hit" r="18"/>
     </g>
@@ -3912,10 +3973,11 @@ const app = createApp({
       ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).flatMap((r, i) => ropeSegs(r).map(([x1, y1, x2, y2, o], k) => {
         // over a wheel the rope leaves the rim on the side it heads to
         const rim = (hx, tx) => hx + Math.sign(tx - hx) * 9;
-        if (!r.wheel) return { key: 'r' + i, x1, y1, x2, y2: y2 + tieDy(o) };
+        if (!r.wheel || r.hanger) return { key: 'r' + i, x1, y1: r.hanger ? y1 + 11 : y1, x2, y2: y2 + tieDy(o) };
         return k ? { key: 'r' + i + 'b', x1: rim(x1, x2), y1, x2, y2: y2 + tieDy(o) } : { key: 'r' + i + 'a', x1, y1, x2: rim(x2, x1), y2 };
       })),
       // a wheel's rope leaves its rim on each side
+      ...world.wheels.filter(h => h.free && !h.hanger && h.body.alive).map((h, i) => ({ key: 'hg' + i, x1: h.x, y1: h.y + 11, x2: h.body.x, y2: h.body.y + tieDy(h.body) })),
       // the rope from one wheel over to the next in a chain
       ...world.wheels.filter(h => !h.cut && h.next).map((h, i) => ({ key: 'hl' + i, x1: h.x + 9, y1: h.y, x2: h.next.x - 9, y2: h.next.y })),
       ...world.wheels.filter(h => !h.cut).flatMap((h, i) => [h.a, h.b].map((o, k) => {
@@ -3927,7 +3989,7 @@ const app = createApp({
     // where a rope meets what it holds: a bucket's handle, a balloon's string end, the loop on a ball's net
     const tieDy = o => o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? 0 : -o.r - 4;
     // a ball a level's own rope holds sits in a little net, so it is clear how it hangs
-    const netted = b => world && !HOOKED[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b)));
+    const netted = b => world && !HOOKED[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b) || h.free && h.body === b));
     const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
     const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
       .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
@@ -4013,10 +4075,12 @@ const app = createApp({
         const m = placed.value.find(p => p.uid === tying.value);
         if (!m || it.part === m) { tying.value = null; return; }
         const tt = it.part ? it.part.type : it.type;
-        if (!TIEABLE[tt] && tt !== 'wheel') return;
+        if (!TIEABLE[tt] && tt !== 'wheel' && !(tt === 'rope' && m.type === 'wheel')) return;
         const id = it.part ? 'u' + it.part.uid : it.id;
         if (m.type === 'rope' && tt === 'wheel') { if (m.over === id) delete m.over; else m.over = id; }
         else if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
+        else if (tt === 'rope' && it.part) { if (it.part.over === 'u' + m.uid) delete it.part.over; else it.part.over = 'u' + m.uid; tying.value = null; }
+        else if (tt !== 'wheel' && wheelLinks(m).l && wheelLinks(m).r) { if (m.hang === id) delete m.hang; else m.hang = id; tying.value = null; }
         else { const side = it.x < m.x ? 'tieA' : 'tieB'; if (m[side] === id) delete m[side]; else m[side] = id; const s = wheelSides(m); if (s.a && s.b) tying.value = null; }
         placed.value = [...placed.value];
         rebuild();
@@ -4095,6 +4159,12 @@ const app = createApp({
       const p = id[0] === 'u' ? placed.value.find(q => 'u' + q.uid === id) : (level.value.items || []).find(i => i.id === id);
       return p ? T('p_' + p.type) : '';
     };
+    // which sides of a wheel continue the rope to another wheel
+    function wheelLinks(m) {
+      const id = 'u' + m.uid, isWheel = t => t && (t[0] === 'u' ? placed.value.find(q => 'u' + q.uid === t) : (level.value.items || []).find(i => i.id === t));
+      const w = t => { const p = isWheel(t); return !!p && p.type === 'wheel'; };
+      return { l: w(m.tieA) || placed.value.some(p => p.type === 'wheel' && p.tieB === id), r: w(m.tieB) || placed.value.some(p => p.type === 'wheel' && p.tieA === id) };
+    }
     function wheelSides(m) {
       const id = 'u' + m.uid, from = side => placed.value.find(p => p.type === 'wheel' && p[side] === id);
       return { a: tieName(m.tieA) || (from('tieB') ? T('p_wheel') : ''), b: tieName(m.tieB) || (from('tieA') ? T('p_wheel') : '') };
@@ -4102,14 +4172,14 @@ const app = createApp({
     function tieInfo() {
       const m = placed.value.find(p => p.uid === tying.value); if (!m) return null;
       if (m.type !== 'wheel') return { wheel: false, a: tieName(m.tie), over: tieName(m.over) };
-      const s = wheelSides(m);
-      return { wheel: true, a: s.a, b: s.b };
+      const s = wheelSides(m), k = wheelLinks(m), rope = placed.value.some(p => p.type === 'rope' && p.over === 'u' + m.uid);
+      return { wheel: true, a: s.a, b: s.b, mid: k.l && k.r, hang: tieName(m.hang) || (rope ? T('p_rope') : '') };
     }
     // a ball the rope being tied already holds is 'tied'; any other ball, bucket or balloon is 'can'
     function tieMark(b) {
       const m = placed.value.find(p => p.uid === tying.value); if (!m || !TIEABLE[b.kind]) return '';
       const id = b.item.part ? 'u' + b.item.part.uid : b.item.id;
-      return [m.tie, m.tieA, m.tieB].includes(id) ? 'tied' : 'can';
+      return [m.tie, m.tieA, m.tieB, m.hang].includes(id) ? 'tied' : 'can';
     }
     function startTie() { if (selPart.value && (selPart.value.type === 'rope' || selPart.value.type === 'wheel')) tying.value = tying.value ? null : selPart.value.uid; }
     function startBelt() { if (selPart.value && BELT_SOURCES[selPart.value.type]) belting.value = selPart.value.uid; }
@@ -4438,11 +4508,11 @@ const app = createApp({
       const items = level.value.items || [];
       const ref = (k, id) => id && items.findIndex(i => i.id === id) >= 0 ? b36(k, 2) + b36(items.findIndex(i => i.id === id), 2) : '';
       const belts = placed.value.map((p, k) => ref(k, p.belt) + ref(k, p.tie) + ref(k, p.tieA) + ref(k, p.tieB)).join('');
-      const kinds = { tie: 't', tieA: 'a', tieB: 'b', over: 'o' };
+      const kinds = { tie: 't', tieA: 'a', tieB: 'b', over: 'o', hang: 'h' };
       const ties = placed.value.map((p, k) => Object.entries(kinds).map(([f, c]) => {
         const pi = p[f] ? placed.value.findIndex(q => 'u' + q.uid === p[f]) : -1;
         if (pi >= 0) return c + b36(k, 2) + b36(pi, 2);
-        const ii = f === 'over' && p[f] ? items.findIndex(i => i.id === p[f]) : -1;
+        const ii = (f === 'over' || f === 'hang') && p[f] ? items.findIndex(i => i.id === p[f]) : -1;
         return ii >= 0 ? c.toUpperCase() + b36(k, 2) + b36(ii, 2) : '';
       }).join('')).join('');
       shareCode.value = lvl + '~' + placed.value.map(partChunk).join('') + (belts || ties ? '.' + belts : '') + (ties ? '.' + ties : '');
@@ -4478,7 +4548,7 @@ const app = createApp({
         else p.belt = it.id;
       }
       const mine = parts.map(p => ({ ...p, uid: uidSeq++ }));
-      const field = { t: 'tie', a: 'tieA', b: 'tieB', o: 'over' };
+      const field = { t: 'tie', a: 'tieA', b: 'tieB', o: 'over', h: 'hang' };
       for (let k = 0; k + 4 < tieCode.length; k += 5) {
         const c = tieCode[k], f = field[c.toLowerCase()], p = mine[parseInt(tieCode.substr(k + 1, 2), 36)], j = parseInt(tieCode.substr(k + 3, 2), 36);
         const to = c === c.toLowerCase() ? mine[j] && 'u' + mine[j].uid : items[j] && items[j].id;
