@@ -47,7 +47,7 @@ test('electric shears stay open until their button is pressed, then cut a rope i
 test('a bucket keeps a small ball dropped into it and gets heavier', () => {
   const w = run([{ type: 'bucket', id: 'bk', x: 200, y: 480 }, { type: 'steel', id: 's', x: 200, y: 200 }], 2);
   assert.ok(ball(w, 's').held, 'the steel ball is in the bucket');
-  assert.strictEqual(ball(w, 'bk').m, 3 + 2.5);
+  assert.strictEqual(ball(w, 'bk').m, 3 + 2);
 });
 
 test('a bucket does not take a bowling ball, or a ball that hits its side', () => {

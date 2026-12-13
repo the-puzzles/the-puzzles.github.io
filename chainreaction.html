@@ -202,6 +202,16 @@ h1 {
   position: absolute; top: -7px; inset-inline-end: -6px; background: #a3e635; color: #0d1117;
   font-size: .68rem; font-weight: 800; border-radius: 9px; min-width: 18px; padding: 1px 5px; text-align: center;
 }
+.modal-box.weights { width: min(420px, 100%); align-items: stretch; }
+.weights h3, .weights .small { text-align: center; }
+.w-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 2px 12px; padding: 6px 10px; border-radius: 10px; text-align: start; }
+.w-row > svg { width: 44px; height: 32px; grid-row: 1 / 3; }
+.w-row.hl { background: #1f2a3a; outline: 2px solid #fbbf24; }
+.w-name { color: #e6edf3; font-weight: 700; font-size: .95rem; }
+.w-num { font-size: 1.6rem; font-weight: 900; color: #fbbf24; text-align: end; min-width: 2.2ch; }
+.w-eq { grid-column: 2 / 4; color: #8b949e; font-size: .8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.w-dot { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #bae6fd, #0284c7); display: inline-block; }
+.w-dot.half { width: 5px; border-radius: 9px 0 0 9px; }
 .tray-item.empty { opacity: .35; cursor: default; }
 .tray-item.empty .count { background: #30363d; color: #8b949e; }
 
@@ -435,6 +445,7 @@ h1 {
     <button v-if="!running" class="btn go" title="Enter" @click="start">▶ {{ T('start') }}</button>
     <button v-else class="btn go stop" title="Esc" @click="stop">↺ {{ T('reset') }}</button>
     <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
+    <button v-if="!running" class="btn ghost" :title="T('weightsTitle')" @click="weightsOpen = 'all'">⚖</button>
     <button v-if="hintAvailable() && !running" class="btn hint" :disabled="!canHint()"
             @pointerdown="holdStart($event)" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd" @contextmenu.prevent>
       <span class="hold-fill" :style="{ width: hintHold * 100 + '%' }"></span>
@@ -526,6 +537,7 @@ h1 {
       </template>
       <button v-if="SLEEPY[selPart.type]" class="icon-btn" :class="{on: selPart.sleep}" :title="T('sleepTip')" @click="toggleSleep">💤</button>
       <button v-if="(selPart.type === 'windmill' || selPart.type === 'gear') && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
+      <button v-if="BALL[selPart.type]" class="icon-btn" :title="T('weightsTitle')" @click="weightsOpen = selPart.type">⚖</button>
       <button v-if="selPart.type === 'rope' || selPart.type === 'wheel'" class="icon-btn" :class="{on: tying}" :title="T('tieTo')" @click="startTie">🪢</button>
       <button v-if="selPart.type === 'motor' && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
       <button v-if="selPart.type === 'windmill' && level.sandbox && wsStep === 'build'" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
@@ -560,6 +572,22 @@ h1 {
         <button class="btn" @click="checkSum">{{ T('ok') }}</button>
         <button class="btn ghost" @click="sum = null">{{ T('cancel') }}</button>
       </div>
+    </div>
+  </div>
+  <div v-if="weightsOpen" class="modal" @click.self="closeWeights">
+    <div class="modal-box weights">
+      <h3>⚖ {{ T('weightsTitle') }}</h3>
+      <p class="small">{{ T('weightsUnit') }}</p>
+      <div v-for="r in WEIGHT_ROWS" :key="r.type" class="w-row" :class="{hl: weightsOpen === r.type}">
+        <part-icon :type="r.type"></part-icon>
+        <span class="w-name">{{ T('p_' + r.type) }}</span>
+        <span class="w-num">{{ weightOf(r.type) }}</span>
+        <span class="w-eq">
+          <template v-if="!BALL[r.type].lift"><i v-for="k in Math.floor(BALL[r.type].m)" :key="k" class="w-dot"></i><i v-if="BALL[r.type].m % 1" class="w-dot half"></i></template>
+          <span>{{ T('wEq_' + r.type) }}</span>
+        </span>
+      </div>
+      <div class="modal-row"><button class="btn ghost" @click="weightsOpen = null">{{ T('close') }}</button></div>
     </div>
   </div>
   <div v-if="shareOpen" class="modal" @click.self="shareOpen = false">
@@ -599,16 +627,18 @@ const PUNCH_L = 50, PUNCH_V = 650, WIND_T = 0.3;
 const LAMP_L = 260, LAMP_HW = 22, FOCAL = 70, BURN_T = 0.4, FIRE_R = 22, CATCH_T = 0.3;
 const BELT = 170, KICK = 700, BUMP = 520, MAG_R = 170, MAG_F = 3500;
 
+// m is the weight in marbles, in steps a player can count: a steel ball is 2 marbles, a bowling ball 5 steel balls,
+// a cannonball 2 bowling balls (the game shows these weights)
 const BALL = {
   marble:  { r: 10, m: 1,   e: 0.45 },
-  bowling: { r: 16, m: 6,   e: 0.15 },
-  rubber:  { r: 12, m: 0.8, e: 0.9 },
-  steel:   { r: 9,  m: 2.5, e: 0.3 },
+  bowling: { r: 16, m: 10,  e: 0.15 },
+  rubber:  { r: 12, m: 0.5, e: 0.9 },
+  steel:   { r: 9,  m: 2,   e: 0.3 },
   balloon: { r: 17, m: 0.3, e: 0.4, lift: 1.4 },
-  cannonball: { r: 11, m: 8, e: 0.1 },
+  cannonball: { r: 11, m: 20, e: 0.1 },
   bucket:  { r: 14, m: 3, e: 0.1 },
-  // big loose shears: they fall, roll and get pushed like a ball, and cut any rope they touch
-  shears:  { r: 13, m: 1.2, e: 0.3 },
+  // big loose shears: they fall, slide and get pushed like a ball
+  shears:  { r: 13, m: 1, e: 0.3 },
 };
 const PART = {
   plank:     { len: 110, step: 15 },
@@ -1729,13 +1759,13 @@ const LEVELS = [
     goal: {en: "Roll the bowling ball into the marble and knock it into the basket.", he: "גלגלו את כדור הבאולינג אל הגולה והפילו אותה לסל.", es: "Haz rodar la bola de bolos contra la canica y tírala a la cesta."},
     par: 1, inv: {plank: 1, curve: 1},
     goals: [{type: "basket", id: "k", kind: "marble"}],
-    hint: [{type: "plank", x: 80, y: 120, rot: 0}],
+    hint: [{type: "plank", x: 100, y: 130, rot: 0}],
     items: [
       {type: "wall", ax: 20, ay: 100, bx: 150, by: 150},
       {type: "bowling", id: "bb", x: 40, y: 84},
       {type: "wall", ax: 210, ay: 300, bx: 290, by: 300},
       {type: "marble", id: "m", x: 280, y: 285},
-      {type: "basket", id: "k", x: 345, y: 500, w: 80, h: 45, kind: "marble"},
+      {type: "basket", id: "k", x: 320, y: 500, w: 80, h: 45, kind: "marble"},
     ],
   },
   {
@@ -2646,8 +2676,8 @@ const SHOWCASES = [
       { type: 'bowling', id: 'bw', x: 360, y: 281 },
       { type: 'wall', ax: 340, ay: 297, bx: 395, by: 297 },
       { type: 'wall', ax: 340, ay: 297, bx: 336, by: 270 },
-      { type: 'bell', id: 'bl', x: 210, y: 440 },
-      { type: 'wall', ax: 210, ay: 426, bx: 210, by: 400, t: 2 },
+      { type: 'bell', id: 'bl', x: 225, y: 440 },
+      { type: 'wall', ax: 225, ay: 426, bx: 225, by: 400, t: 2 },
       { type: 'rope', id: 'r3', x: 30, y: 400, rot: 0 },
       { type: 'balloon', id: 'bn', x: 140, y: 400 },
       { type: 'knife', x: 60, y: 330, rot: 0 },
@@ -2800,6 +2830,16 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
+  weightsTitle: { en: 'Weights', he: 'משקלים', es: 'Pesos' },
+  weightsUnit: { en: 'Counted in marbles: each blue dot is one marble.', he: 'נמדד בגולות: כל נקודה כחולה היא גולה אחת.', es: 'Contado en canicas: cada punto azul es una canica.' },
+  wEq_balloon: { en: 'lighter than air: it floats up', he: 'קל מהאוויר: הוא צף למעלה', es: 'más ligero que el aire: flota hacia arriba' },
+  wEq_rubber:  { en: 'half a marble', he: 'חצי גולה', es: 'media canica' },
+  wEq_marble:  { en: '1 marble', he: 'גולה אחת', es: '1 canica' },
+  wEq_shears:  { en: '1 marble', he: 'גולה אחת', es: '1 canica' },
+  wEq_steel:   { en: '2 marbles', he: '2 גולות', es: '2 canicas' },
+  wEq_bucket:  { en: '3 marbles, plus whatever is in it', he: '3 גולות, ועוד מה שבתוכו', es: '3 canicas, más lo que lleve dentro' },
+  wEq_bowling: { en: '10 marbles = 5 steel balls', he: '10 גולות = 5 כדורי פלדה', es: '10 canicas = 5 bolas de acero' },
+  wEq_cannonball: { en: '20 marbles = 2 bowling balls', he: '20 גולות = 2 כדורי באולינג', es: '20 canicas = 2 bolas de bolos' },
   tooClose:    { en: 'That spot is inside a ball or a wall. Try a little further away.', he: 'המקום הזה בתוך כדור או קיר. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola o una pared. Prueba un poco más lejos.' },
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר/ה ({n})', es: '➕ Piezas extra para tu amigo/a ({n})' },
   extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר/ה למצוא דרך משלו/ה. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo/a encuentre su propio camino. Toca para añadir, − para quitar.' },
@@ -2841,6 +2881,7 @@ const STRINGS = {
   p_brick:     { en: 'Brick', he: 'לבנה', es: 'Ladrillo' },
   p_magnet:    { en: 'Magnet', he: 'מגנט', es: 'Imán' },
   p_marble:    { en: 'Marble', he: 'גולה', es: 'Canica' },
+  p_cannonball: { en: 'Cannonball', he: 'כדור תותח', es: 'Bala de cañón' },
   p_bowling:   { en: 'Bowling ball', he: 'כדור באולינג', es: 'Bola de bolos' },
   p_rubber:    { en: 'Rubber ball', he: 'כדור גומי', es: 'Pelota de goma' },
   p_steel:     { en: 'Steel ball', he: 'כדור פלדה', es: 'Bola de acero' },
@@ -2989,7 +3030,7 @@ const TRAY_BOX = {
   barrier: '-56 -20 112 40', plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', eshears: '-26 -12 46 24', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  cannonball: '-17 -12 34 24', basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', eshears: '-26 -12 46 24', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -4143,6 +4184,7 @@ const app = createApp({
         persist();
         return;
       }
+      if (!running.value && !watching.value && !it.part && BALL[it.type]) { showWeight(it.type); return; }
       if (running.value || !it.part || watching.value) return;
       if (picking.value) {
         e.stopPropagation();
@@ -4296,6 +4338,14 @@ const app = createApp({
     // a drop that lands inside a ball slides to the nearest free grid spot (below first, so a part
     // dropped into a low room ends up under the ball); only when none is close is it refused
     const ballNote = ref(false);
+    // a ball's weight, counted in marbles (a balloon floats instead)
+    const weightOf = type => !BALL[type] ? '' : BALL[type].lift ? '↑' : String(BALL[type].m).replace('0.5', '½');
+    // the weights card: every ball from light to heavy; opened on its own or with one ball picked out
+    const weightsOpen = ref(null);
+    const WEIGHT_ROWS = Object.keys(BALL).sort((a, b) => (BALL[a].lift ? -1 : BALL[a].m) - (BALL[b].lift ? -1 : BALL[b].m)).map(type => ({ type }));
+    let weightsAt = 0;
+    function showWeight(type) { weightsOpen.value = type; weightsAt = Date.now(); }
+    function closeWeights() { if (Date.now() - weightsAt > 400) weightsOpen.value = null; }
     let ballNoteTimer = 0;
     const farNote = ref(false);
     let farTimer = 0;
@@ -4726,7 +4776,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
