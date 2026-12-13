@@ -101,6 +101,15 @@ Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `
 
 New games: use `<gamename>-save`.
 
+## Tests
+
+Plain Node, no dependencies (`node --test`, no package.json):
+
+- `node --test 'tests/*.test.js'` — every page's scripts parse; every Chain Reaction level's hint solves it (on the 10 px grid parts snap to) and every WOW runs to its end; links decode to what was encoded. About 2 s. The deploy workflow runs these first and doesn't deploy if they fail.
+- `node tests/chainreaction/check-levels.js 21 25` (or `all`, or `--since <git ref>`) — shortcut and forgiveness checks: a level fails if it can be won without a hint part, by one part alone, or with one part standing in for two, or if its hint forgives under 20% of small nudges. Minutes per level. The `levels.yml` workflow runs it on pushes for what the change could affect (every level if the engine changed, only edited or new levels otherwise) and on demand.
+
+`tests/chainreaction/game.js` runs the engine straight from `chainreaction.html` (everything in its script before the Vue app starts), so engine, levels and WOWs must stay above `const { createApp`.
+
 ## What NOT to do
 
 - Don't add a build system or package.json.
