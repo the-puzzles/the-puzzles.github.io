@@ -3219,8 +3219,8 @@ const PartShape = {
     </g>
     <g v-else-if="ty === 'rope'">
       <line v-if="!it.rope || !it.rope.ball" x1="0" y1="0" :x2="ropeEnd[0]" :y2="ropeEnd[1]" stroke="#d6a26a" stroke-width="2" stroke-dasharray="4 4" opacity=".7"/>
-      <circle v-if="!it.rope || !it.rope.ball" :cx="ropeEnd[0]" :cy="ropeEnd[1]" r="9" fill="none" stroke="#f87171" stroke-width="1.6" stroke-dasharray="2 3"/>
-      <text v-if="!it.rope || !it.rope.ball" :x="ropeEnd[0]" :y="ropeEnd[1] + 4" text-anchor="middle" font-size="11" font-weight="800" fill="#f87171">?</text>
+      <circle v-if="!it.rope || !it.rope.ball" :cx="ropeEnd[0]" :cy="ropeEnd[1]" r="9" fill="none" :stroke="it.rope ? '#f87171' : '#d6a26a'" stroke-width="1.6" stroke-dasharray="2 3"/>
+      <text v-if="it.rope && !it.rope.ball" :x="ropeEnd[0]" :y="ropeEnd[1] + 4" text-anchor="middle" font-size="11" font-weight="800" fill="#f87171">?</text>
       <rect x="-9" y="-6" width="18" height="8" rx="2" fill="url(#cr-steel)" stroke="#1e293b"/>
       <circle r="3" fill="#e2e8f0"/>
       <circle class="hit" r="16"/>
