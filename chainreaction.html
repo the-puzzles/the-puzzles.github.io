@@ -349,7 +349,16 @@ h1 {
           <circle v-if="isSel(it)" class="sel-ring" :r="selR(it)"></circle>
         </g>
         <line v-for="r in ropeLines()" :key="r.key" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2"
-              stroke="#d6a26a" stroke-width="2.2" stroke-linecap="round" pointer-events="none"></line>
+              :stroke="r.burnt ? '#4a3424' : '#d6a26a'" stroke-width="2.2" stroke-linecap="round" pointer-events="none"></line>
+        <polyline v-for="c in ropeChains()" :key="c.key" :points="c.points" fill="none" :stroke="c.burnt ? '#4a3424' : '#d6a26a'"
+                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"></polyline>
+        <g v-for="f in ropeFx()" :key="f.key" pointer-events="none" :transform="'translate(' + f.x + ' ' + f.y + ')'">
+          <circle v-for="(p, j) in f.puffs" :key="j" :cx="p.x" :cy="p.y" :r="p.r" fill="#9ca3af" :opacity="p.o"></circle>
+          <g v-if="f.flame" :transform="'scale(' + f.flame + ')'">
+            <path d="M0 -11C5 -6 6 -1 0 3C-6 -1 -5 -6 0 -11Z" fill="#f97316" opacity=".9"></path>
+            <path d="M0 -6C2.5 -3 3 0 0 2C-3 0 -2.5 -3 0 -6Z" fill="#fde047"></path>
+          </g>
+        </g>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
            :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item), passthru: belting}"
            :transform="'translate(' + b.x + ' ' + b.y + ')'"
@@ -1042,12 +1051,12 @@ function trigger(w, id) {
   for (const d of w.dynamites) if (d.id === id && d.litT < 0) d.litT = w.t;
   for (const p of w.punches) if (p.id === id) firePunch(w, p);
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
-  for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
+  for (const r of w.ropes) if (r.id === id && !r.cut) { snapRope(w, r, 'snip', (r.x + (r.ball ? r.ball.x : r.ex)) / 2, (r.y + (r.ball ? r.ball.y : r.ey)) / 2); w.events.push({ t: 'snip' }); }
   for (const sc of w.scissors) if (sc.id === id && sc.electric) {
     sc.snipT = w.t; w.events.push({ t: 'eshears' });
     const tx = sc.x + sc.dx * SNIP_L, ty = sc.y + sc.dy * SNIP_L;
     const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, tx, ty) < JAW_W && reachable(w, sc.x, sc.y, tx, ty, x1, y1, x2, y2);
-    for (const r of w.ropes) if (!r.cut && r.ball && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
+    for (const r of w.ropes) if (!r.cut && r.ball && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) snapRope(w, r, 'eshears', sc.x + sc.dx * SNIP_L / 2, sc.y + sc.dy * SNIP_L / 2);
     for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) cutRun(w, h.run, 'snip');
   }
 }
@@ -1085,11 +1094,13 @@ function burn(w, live) {
   }
   for (const r of w.ropes) {
     if (r.cut) continue;
-    const hit = ropeSegs(r).some(([ax, ay, bx, by]) => fires.some(([fx, fy]) => {
+    let at = null;
+    ropeSegs(r).some(([ax, ay, bx, by]) => fires.some(([fx, fy]) => {
       const q = segDist(fx, fy, { ax, ay, bx, by });
-      return q.d < FIRE_R && q.py - fy < FIRE_DOWN;
+      if (q.d < FIRE_R && q.py - fy < FIRE_DOWN) { at = [q.px, q.py]; return true; }
+      return false;
     }));
-    if (hit) { r.cut = true; w.events.push({ t: 'burn' }); }
+    if (at) { snapRope(w, r, 'burn', at[0], at[1]); w.events.push({ t: 'burn' }); }
   }
   for (const h of w.wheels) {
     if (!h.run || h.run.ws[0] !== h || h.run.cut) continue;
@@ -1205,8 +1216,8 @@ const WHEEL_M = 0.5, WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
 // a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears;
 // the answer names what cut it ('snip', 'knife' or 'shears'), for its sound, or is '' when nothing did
 function cutsRope(w, x1, y1, x2, y2, holds) {
-  for (const sc of w.scissors) if (!sc.electric && segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return 'snip'; }
-  for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return 'knife';
+  for (const sc of w.scissors) if (!sc.electric && segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; cutAtX = sc.x + sc.dx * SNIP_L / 2; cutAtY = sc.y + sc.dy * SNIP_L / 2; return 'snip'; }
+  for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) { cutAtX = (k.x + k.tx) / 2; cutAtY = (k.y + k.ty) / 2; return 'knife'; }
   return '';
 }
 // every straight stretch of a run's rope: its first end, the links between wheels, its last end
@@ -1233,7 +1244,7 @@ function snapShears(w, sh) {
   sh.snapT = w.t; w.events.push({ t: 'shears' });
   const ex = sh.x + Math.cos(sh.ang) * JAW_L, ey = sh.y + Math.sin(sh.ang) * JAW_L;
   const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sh.x, sh.y, ex, ey) < JAW_W && reachable(w, sh.x, sh.y, ex, ey, x1, y1, x2, y2);
-  for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
+  for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) snapRope(w, r, 'shears', sh.x + Math.cos(sh.ang) * JAW_L / 2, sh.y + Math.sin(sh.ang) * JAW_L / 2);
   for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2, holds]) => holds !== sh && near(x1, y1, x2, y2))) cutRun(w, h.run, 'shears');
 }
 // every straight stretch of a rope: from its fixed end (over its wheel, if it runs over one) to what it holds
@@ -1302,7 +1313,20 @@ function hangShears(w) {
     aim(h.run.a, h.x, h.y); aim(h.run.b, t.x, t.y);
   }
 }
-function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = true; w.events.push({ t: why }); }
+// cut a rope at about (cx, cy): one piece stays tied where the rope hung from, the other on what it held
+function snapRope(w, r, why, cx, cy) {
+  const piv = r.wheel || r, b = r.ball && r.ball.alive ? r.ball : { x: r.ex, y: r.ey };
+  const q = segDist(cx, cy, { ax: piv.x, ay: piv.y, bx: b.x, by: b.y }), len = Math.hypot(b.x - piv.x, b.y - piv.y) || 1;
+  r.cut = true; r.cutT = w.t; r.cutBy = why;
+  r.stub1 = q.u * len; r.stub2 = (1 - q.u) * len; r.dir1 = { x: (b.x - piv.x) / len, y: (b.y - piv.y) / len };
+}
+let cutAtX = 0, cutAtY = 0;
+function cutRun(w, run, why) {
+  run.cut = true; run.cutT = w.t; run.cutBy = why === 'ignite' ? 'burn' : why;
+  run.ends = runSegs(run).map(([x1, y1, x2, y2]) => [x1, y1, x2, y2]);
+  for (const o of run.ws) o.cut = true;
+  w.events.push({ t: why });
+}
 // a run's two ends hold their objects, like one rope: their lengths add up to at most L, and the tighter
 // pull wins, so a sinking weight lifts the other side and a rising balloon lifts a weight
 function holdWheel(w, h) {
@@ -1691,7 +1715,7 @@ function step(w) {
     if (r.cut || !b || !b.alive) continue;
     let by = '';
     for (const [x1, y1, x2, y2, holds] of ropeSegs(r)) if ((by = cutsRope(w, x1, y1, x2, y2, holds))) break;
-    if (by) { r.cut = true; w.events.push({ t: by }); continue; }
+    if (by) { snapRope(w, r, by, cutAtX, cutAtY); w.events.push({ t: by }); continue; }
     if (r.hanger) continue;
     const px = r.wheel ? r.wheel.x : r.x, py = r.wheel ? r.wheel.y : r.y;
     const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
@@ -4395,7 +4419,60 @@ const app = createApp({
       for (const f of world.fans) if (f.on && f.hits) f.hits.forEach((h, i) => winds.push({ type: 'windhit', key: 'wh' + f.id + '_' + i, h }));
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
+    const BURN_S = 1.2;
+    // one piece: links laid out along the rope as it was when cut, then moved each frame (gravity, a little air drag,
+    // links keeping their length, the first link pinned)
+    function limp(r, key, px, py, len, dx, dy) {
+      const n = Math.max(3, Math.min(12, Math.round(len / 8) + 1));
+      let c = r[key];
+      if (!c) { c = r[key] = { t: now(), pts: Array.from({ length: n }, (_, i) => { const x = px + dx * len * i / (n - 1), y = py + dy * len * i / (n - 1); return { x, y, ox: x, oy: y }; }) }; }
+      const dt = Math.min(1 / 30, Math.max(0, now() - c.t)); c.t = now();
+      const pts = c.pts, seg = Math.max(0.5, len / (pts.length - 1));
+      if (dt > 0) for (const p of pts) { const vx = (p.x - p.ox) * 0.985, vy = (p.y - p.oy) * 0.985; p.ox = p.x; p.oy = p.y; p.x += vx; p.y = Math.min(H - 2, p.y + vy + G * dt * dt); }
+      pts[0].x = px; pts[0].y = py;
+      for (let k = 0; k < 8; k++) for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], ddx = b.x - a.x, ddy = b.y - a.y, d = Math.hypot(ddx, ddy) || 1, f = (d - seg) / d;
+        if (i === 1) { b.x -= ddx * f; b.y -= ddy * f; } else { a.x += ddx * f / 2; a.y += ddy * f / 2; b.x -= ddx * f / 2; b.y -= ddy * f / 2; }
+      }
+      return pts;
+    }
+    function ropePieces(r) {
+      const t = now() - r.cutT, burnt = r.cutBy === 'burn', shrink = burnt ? Math.min(1, t / BURN_S) * 12 : 0;
+      const piv = r.wheel || r, out = [];
+      out.push({ pts: limp(r, 'limp1', piv.x, piv.y, Math.max(0, r.stub1 - shrink), r.dir1.x, r.dir1.y), burnt });
+      const b = r.ball;
+      if (b && b.alive) out.push({ pts: limp(r, 'limp2', b.x + tieDx(b), b.y + tieDy(b), Math.max(0, Math.min(r.stub2, 40) - shrink), -r.dir1.x, -r.dir1.y), burnt });
+      return out;
+    }
+    function runPieces(run) {
+      const t = now() - run.cutT, burnt = run.cutBy === 'burn', shrink = burnt ? Math.min(1, t / BURN_S) * 12 : 0, out = [];
+      run.ends.forEach(([x1, y1, x2, y2], k) => {
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1, dx = (x2 - x1) / len, dy = (y2 - y1) / len, piece = Math.max(0, Math.min(len / 2, 45) - shrink);
+        // from the first end's wheel (or the load it held), and from the far end's
+        const a = k === 0 && run.a && run.a.alive && !run.a.ring && !run.a.latch ? run.a : null, b = k === run.ends.length - 1 && run.b && run.b.alive && !run.b.ring && !run.b.latch ? run.b : null;
+        const s0 = k === 0 && run.a ? [run.ws[0].x, run.ws[0].y, dx, dy] : [x1, y1, dx, dy];
+        out.push({ pts: limp(run, 'limpA' + k, s0[0], s0[1], piece, s0[2], s0[3]), burnt });
+        const e = k === 0 && a ? [a.x + tieDx(a), a.y + tieDy(a)] : b ? [b.x + tieDx(b), b.y + tieDy(b)] : [x2, y2];
+        out.push({ pts: limp(run, 'limpB' + k, e[0], e[1], piece, -dx, -dy), burnt });
+      });
+      return out;
+    }
+    const ropeChains = () => !world ? [] : [
+      ...world.ropes.filter(r => r.cut && r.stub1 !== undefined).flatMap((r, i) => ropePieces(r).map((p, k) => ({ key: 'rc' + i + k, points: p.pts.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' '), burnt: p.burnt }))),
+      ...world.wheels.filter(h => h.run && h.run.ws[0] === h && h.run.cut && h.run.ends).flatMap((h, i) => runPieces(h.run).map((p, k) => ({ key: 'hc' + i + k, points: p.pts.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' '), burnt: p.burnt }))),
+    ];
+    // flames on burnt ends while they burn, then smoke rising and fading
+    const ropeFx = () => !world ? [] : world.ropes.filter(r => r.cut && r.cutBy === 'burn' && r.stub1 !== undefined).flatMap((r, i) => {
+      const t = now() - r.cutT; if (t > 3.6) return [];
+      const fade = t < 2.8 ? 1 : Math.max(0, (3.6 - t) / 0.8);
+      return ropePieces(r).map((p, k) => ({
+        key: 'rf' + i + k, x: p.pts[p.pts.length - 1].x, y: p.pts[p.pts.length - 1].y,
+        flame: t < BURN_S ? (1 - t / BURN_S * 0.5) * (1 + Math.sin(t * 40 + k) * 0.15) : 0,
+        puffs: t < 0.3 ? [] : [0, 1, 2].map(j => { const ph = ((t - 0.3) * 0.7 + j / 3) % 1; return { x: Math.sin(ph * 6 + j + k) * 4, y: -ph * 45, r: 3 + ph * 7, o: (1 - ph) * 0.4 * fade }; }),
+      }));
+    });
     const ropeLines = () => world ? [
+      ...world.ropes.filter(r => r.cut && r.stub1 !== undefined && r.wheel && !r.hanger).map((r, i) => ({ key: 'rw' + i, x1: r.x, y1: r.y, x2: r.wheel.x, y2: r.wheel.y })),
       ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).flatMap((r, i) => ropeSegs(r).map(([x1, y1, x2, y2, o], k) => {
         // over a wheel the rope leaves the rim on the side it heads to
         const rim = (hx, tx) => hx + Math.sign(tx - hx) * 9;
@@ -5139,7 +5216,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
