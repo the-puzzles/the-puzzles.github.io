@@ -3661,10 +3661,14 @@ const PartShape = {
     </g>
     <g v-else-if="ty === 'trapdoor'" :transform="rot">
       <g :transform="'rotate(' + trapAng + ' -45 0)'">
-        <rect x="-45" y="-5" width="90" height="10" rx="2" fill="#facc15" stroke="#713f12" stroke-width="1.2"/>
-        <path d="M-38 -5l8 10M-24 -5l8 10M-10 -5l8 10M4 -5l8 10M18 -5l8 10M32 -5l8 10" stroke="#1e293b" stroke-width="3"/>
+        <rect x="-45" y="-5" width="90" height="10" rx="2" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
+        <path d="M-15 -5V5M15 -5V5" stroke="#5b3a1a" stroke-width="1" opacity=".8"/>
+        <rect x="-44" y="-6.5" width="26" height="3.5" rx="1" fill="#64748b" stroke="#1e293b" stroke-width=".6"/>
+        <rect x="-44" y="3" width="26" height="3.5" rx="1" fill="#64748b" stroke="#1e293b" stroke-width=".6"/>
+        <circle cx="-24" cy="-4.8" r=".9" fill="#1e293b"/><circle cx="-24" cy="4.8" r=".9" fill="#1e293b"/>
+        <circle cx="36" cy="-8" r="3.6" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
       </g>
-      <circle cx="-45" r="3" fill="#475569"/>
+      <circle cx="-45" r="3.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
     </g>
     <g v-else-if="ty === 'basket'">
