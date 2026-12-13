@@ -373,7 +373,7 @@ h1 {
       <button v-if="!watching && !level.sandbox && !level.showcase" class="btn share" @click="shareSolution">🔗 {{ T('shareSol') }}</button>
       <template v-if="level.showcase">
         <button class="btn" @click="watchAgain">🎬 {{ T('watchAgain') }}</button>
-        <button class="btn share" @click="shareWow">🔗 {{ T('shareWow') }}</button>
+        <button v-if="!level.challenge" class="btn share" @click="shareWow">🔗 {{ T('shareWow') }}</button>
         <button class="btn" @click="goWow">🤩 {{ T('anotherWow') }}</button>
         <button class="btn ghost" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
       </template>
@@ -398,7 +398,7 @@ h1 {
   </div>
   <div class="goal-card">
     <template v-if="level.sandbox"><b>{{ T('sandbox') }}</b>{{ T('sandboxGoal') }}</template>
-    <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }} · {{ L(level.name) }}</b> {{ T('wowGoal') }}</template>
+    <template v-else-if="level.showcase"><b>🤩 {{ T('wow') }} · {{ level.wowName || L(level.name) || T('challenge') }}</b> {{ T('wowGoal') }}</template>
     <template v-else-if="level.challenge">
       <b>🔗 {{ level.title || T('challenge') }}<template v-if="level.name"> · {{ T('from').replace('{n}', level.name) }}</template></b>{{ T('challengeGoal') }}
       <span class="par">{{ T('par').replace('{n}', level.par) }}</span>
@@ -446,7 +446,7 @@ h1 {
         </div>
       </div>
     </template>
-    <button class="btn" :disabled="!placed.some(pickable)" @click="makeLink">{{ T('makeLink') }}</button>
+    <button class="btn" @click="makeLink">{{ T(placed.some(pickable) ? 'makeLink' : 'makeWatchLink') }}</button>
     <button class="btn ghost" @click="picking = false">{{ T('cancel') }}</button>
   </div>
 
@@ -2474,7 +2474,7 @@ const STRINGS = {
   wsBuildHint: { en: 'Place the balls, goals and everything that stays put. This is what your friend will see.', he: 'הציבו את הכדורים, המטרות וכל מה שנשאר במקום. זה מה שהחבר יראה.', es: 'Coloca las bolas, las metas y todo lo que se queda fijo. Es lo que verá tu amigo.' },
   wsSolveHint: { en: 'Now add the parts that make it work. They go in your friend\'s tray.', he: 'עכשיו הוסיפו את החלקים שגורמים לזה לעבוד. הם יגיעו למגש של החבר.', es: 'Ahora añade las piezas que lo hacen funcionar. Irán a la bandeja de tu amigo.' },
   shareGets:   { en: 'Tap the parts your friend has to place. They leave the board and go to your friend\'s tray:', he: 'הקישו על החלקים שהחבר צריך להציב. הם יוסרו מהלוח ויגיעו למגש של החבר:', es: 'Toca las piezas que tu amigo tiene que colocar. Salen del tablero y van a su bandeja:' },
-  pickNone:    { en: 'none yet', he: 'עדיין לא נבחרו', es: 'ninguna aún' },
+  pickNone:    { en: 'none yet: your friend will just watch it run', he: 'עדיין לא נבחרו: החבר רק יצפה בה פועלת', es: 'ninguna aún: tu amigo solo la verá funcionar' },
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו התחל. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר צריך להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
@@ -2482,6 +2482,7 @@ const STRINGS = {
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר ({n})', es: '➕ Piezas extra para tu amigo ({n})' },
   extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר למצוא דרך משלו. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo encuentre su propio camino. Toca para añadir, − para quitar.' },
   makeLink:    { en: 'Create link', he: 'צור קישור', es: 'Crear enlace' },
+  makeWatchLink: { en: 'Create a link to watch it', he: 'צרו קישור לצפייה', es: 'Crear un enlace para verla' },
   cancel:      { en: 'Cancel', he: 'ביטול', es: 'Cancelar' },
   shareTitle:  { en: 'Send this challenge', he: 'שלחו את האתגר', es: 'Envía este reto' },
   yourName:    { en: 'Your name', he: 'השם שלכם', es: 'Tu nombre' },
@@ -2609,7 +2610,7 @@ function decodeChallenge(code) {
   // v1.<fixed parts>.<friend's parts>.<wires>.<creator's part count>[.<name>]
   const parts = (code || '').split('.');
   const [v, f, i, l = '', p] = parts, par = parseInt(p, 36), rest = parts.slice(5);
-  if (v !== 'v1' || !i || l.length % 4 || !(par > 0)) return null;
+  if (v !== 'v1' || l.length % 4 || !(par >= 0) || !i !== (par === 0)) return null;
   const items = decodeChunks(f);
   if (!items) return null;
   items.forEach((it, k) => { it.id = 'c' + k; });
@@ -2631,7 +2632,9 @@ function decodeChallenge(code) {
   try { name = decodeURIComponent(rest[0] || '').slice(0, 20); title = decodeURIComponent(rest.slice(1).join('.')).slice(0, 30); } catch (e) {}
   const goals = items.map(it => GOAL_TYPES[it.type] && goalOf(it.type, it.id)).filter(Boolean);
   if (!goals.length) return null;
-  return { challenge: true, code: parts.slice(0, 5).join('.'), name, title, items, inv, goals, par };
+  // with no parts to place it is a machine to watch, shown like a WOW
+  const watch = !i ? { showcase: true, wowName: title || name } : {};
+  return { challenge: true, code: parts.slice(0, 5).join('.'), name, title, items, inv, goals, par, ...watch };
 }
 const QR_SRC = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 let qrLoading = null;
@@ -3964,8 +3967,8 @@ const app = createApp({
     function makeLink() {
       const parts = placed.value;
       const inv = parts.filter(p => p.solve).map(p => p.type);
-      if (!inv.length) return;
-      const spare = Object.entries(extras.value).flatMap(([t, n]) => Array(n).fill(t));
+      // spare parts only make sense with something to place; a machine to watch gets none
+      const spare = inv.length ? Object.entries(extras.value).flatMap(([t, n]) => Array(n).fill(t)) : [];
       shareKind.value = 'challenge';
       shareCode.value = encodeChallenge(parts.filter(p => !p.solve), [...inv, ...spare], inv.length);
       picking.value = false;
