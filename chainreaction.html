@@ -660,6 +660,7 @@ const PART = {
   brick:     { step: 45 },
   magnet:    {},
   trapdoor:  { len: 90, step: 15 },
+  gate:      { len: 80, step: 15 },
   rope:      { step: 15 },
   scissors:  { step: 45 },
   // electric shears stay open until the button or windmill wired to them fires, then snap and cut what is near
@@ -925,6 +926,8 @@ function buildWorld(level, placed) {
         w.stars.push(it.star);
         break;
       case 'gate':
+        // a level's gate names its ends; a placed one has a place and a turn like any part
+        if (it.ax === undefined) [it.ax, it.ay, it.bx, it.by] = ends(x, y, PART.gate.len, rot);
         it.gate = seg(it.ax, it.ay, it.bx, it.by, 4, { open: false, openT: -9 });
         w.gates[it.id] = it.gate;
         break;
@@ -3066,6 +3069,7 @@ const STRINGS = {
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
+  p_gate:      { en: 'Gate', he: 'שער', es: 'Puerta' },
   p_trapdoor:  { en: 'Trapdoor', he: 'דלת סתרים', es: 'Trampilla' },
   connect:     { en: 'Connect to…', he: 'חברו אל…', es: 'Conectar a…' },
   trapdoorHint: { en: '🚪 It opens when a button or windmill wired to it (🔌) fires, or when a rope wheel pulls its latch (🪢) with more than 3 marbles. A rope wheel tied to its ring lifts it on its hinge instead, if it pulls upward with more than the door’s 3 marbles.', he: '🚪 היא נפתחת כשכפתור או טחנת רוח שמחוברים אליה (🔌) מופעלים, או כשגלגלת חבל מושכת את הבריח שלה (🪢) ביותר מ־3 גולות. גלגלת חבל שקשורה לטבעת שלה מרימה אותה על הציר, אם היא מושכת כלפי מעלה ביותר מ־3 הגולות של הדלת.', es: '🚪 Se abre cuando se activa un botón o molino conectado a ella (🔌), o cuando una rueda de cuerda tira de su pestillo (🪢) con más de 3 canicas. Una rueda de cuerda atada a su argolla la levanta sobre la bisagra, si tira hacia arriba con más de las 3 canicas de la puerta.' },
@@ -3181,7 +3185,7 @@ const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['barrier', 'plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'button'] },
-  { id: 'g_mech', types: ['gear', 'pulley', 'windmill', 'trapdoor'] },
+  { id: 'g_mech', types: ['gear', 'pulley', 'windmill', 'trapdoor', 'gate'] },
   { id: 'g_ropes', types: ['rope', 'wheel', 'scissors', 'eshears', 'shears', 'knife'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
   { id: 'g_boom', types: ['cannon', 'dynamite', 'punch', 'rocket'] },
@@ -3195,7 +3199,7 @@ const HOOKED = { bucket: true, balloon: true, shears: true };
 const TIEABLE = { ...HOOKED, marble: true, bowling: true, rubber: true, steel: true };
 // what powers a part when a ball presses it or the wind turns it
 const POWERS = { button: true, windmill: true };
-const WIRABLE = { eshears: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
+const WIRABLE = { gate: true, eshears: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const BELT_SOURCES = { motor: true, windmill: true, gear: true };
 const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
@@ -3216,7 +3220,7 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
-  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier', 'wheel', 'knife', 'bucket', 'shears', 'eshears'];
+  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier', 'wheel', 'knife', 'bucket', 'shears', 'eshears', 'gate'];
 // One character per part type: base 36 for the first 36 types (so older links keep their meaning),
 // then capital letters, which leaves room for 62 types.
 // the pieces a brick breaks into, along its mortar lines: centre x, y, width, height
@@ -3303,12 +3307,12 @@ function loadQr() {
 const workshopGoals = parts => parts.map(p => GOAL_TYPES[p.type] && goalOf(p.type, 'u' + p.uid)).filter(Boolean);
 const PORTAL_COLORS = [['#38bdf8', '#f97316'], ['#a78bfa', '#4ade80'], ['#f472b6', '#facc15']];
 const ROT_OFF = { spring: -90, curve: 45 };
-const SEL_R = { plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, gear: 26, pulley: 70, cannon: 26, dynamite: 20, windmill: 34, punch: 40, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
+const SEL_R = { gate: 50, plank: 62, longplank: 96, spring: 36, conveyor: 72, fan: 28, seesaw: 84, pin: 18, basket: 48, bell: 22, star: 20, button: 22, trapdoor: 50, rope: 20, scissors: 18, portal: 24, rocket: 24, lamp: 22, lens: 20, candle: 22, motor: 24, gear: 26, pulley: 70, cannon: 26, dynamite: 20, windmill: 34, punch: 40, target: 24, danger: 44, timer: 22, bumper: 22, curve: 46, brick: 32, magnet: 22 };
 const TRAY_BOX = {
   barrier: '-56 -20 112 40', plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  cannonball: '-17 -12 34 24', basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', eshears: '-26 -12 46 24', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  gate: '-46 -12 92 24', cannonball: '-17 -12 34 24', basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', eshears: '-26 -12 46 24', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -3556,7 +3560,11 @@ const PartShape = {
     latchAng() { this.time; const g = this.it.gate; return g && g.unlatchT !== undefined ? latchSwing(this.time - g.unlatchT) : 0; },
     trapAng() { this.time; const g = this.it.gate; return !g ? 0 : g.open ? trapSwing(this.time - g.openT) : (g.theta || 0) * 180 / Math.PI; },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
-    gateHome() { const it = this.it; return it.home === 'b' ? [it.bx, it.by, it.ax, it.ay] : [it.ax, it.ay, it.bx, it.by]; },
+    gateHome() {
+      const it = this.it, ox = it.x || 0, oy = it.y || 0;
+      const [ax, ay, bx, by] = it.ax === undefined ? ends(0, 0, PART.gate.len, it.rot || 0) : [it.ax - ox, it.ay - oy, it.bx - ox, it.by - oy];
+      return it.home === 'b' ? [bx, by, ax, ay] : [ax, ay, bx, by];
+    },
     gateEnd() { const [hx, hy, ox, oy] = this.gateHome, k = 1 - this.gateOpen; return [hx + (ox - hx) * k, hy + (oy - hy) * k]; },
     gateOp() { this.time; const g = this.it.gate; if (!g || !g.open) return 1; return Math.max(0, 1 - (this.time - g.openT) * 4); },
   },
