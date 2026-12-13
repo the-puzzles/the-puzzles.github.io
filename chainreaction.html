@@ -771,10 +771,15 @@ function buildWorld(level, placed) {
         it.magnet = { x, y, id: it.id, on: !linked.has(it.id) };
         w.magnets.push(it.magnet);
         break;
-      case 'trapdoor':
+      case 'trapdoor': {
         it.gate = seg(...ends(x, y, PART.trapdoor.len, rot), 5, { open: false, openT: -9 });
         w.gates[it.id] = it.gate;
+        // the iron ring near its free end, which a rope wheel can be tied to
+        const c = Math.cos(a), s = Math.sin(a);
+        it.gate.ring = { ring: true, alive: true, id: it.id, gate: it.gate, x: x + 36 * c + 8 * s, y: y + 36 * s - 8 * c };
+        w.trapRings = w.trapRings || {}; w.trapRings[it.id] = it.gate.ring;
         break;
+      }
       case 'basket': {
         const hw = (it.w || 70) / 2, h = it.h || 50;
         seg(x - hw, y - h, x - hw, y, 3); seg(x - hw, y, x + hw, y, 3); seg(x + hw, y - h, x + hw, y, 3);
@@ -974,7 +979,7 @@ function buildWorld(level, placed) {
   for (const h of w.wheels) {
     const free = b => !w.ropes.some(r => r.ball === b) && !w.wheels.some(o => o.a === b || o.b === b || o.body === b);
     let la = null, lb = null, da = WHEEL_REACH, db = WHEEL_REACH;
-    const chosen = id => id && w.balls.find(b => b.id === id && free(b));
+    const chosen = id => id && (w.balls.find(b => b.id === id && free(b)) || (w.trapRings && w.trapRings[id]));
     if (chosen(h.tieA)) { la = chosen(h.tieA); da = Math.hypot(la.x - h.x, la.y - h.y); }
     if (chosen(h.tieB)) { lb = chosen(h.tieB); db = Math.hypot(lb.x - h.x, lb.y - h.y); }
     for (const b of w.balls) {
@@ -1223,8 +1228,10 @@ function ropeSegs(r) {
   return segs;
 }
 // a run's rope in order: its first end, every wheel, its last end; the ends and free wheels (by their weight) move
+const TRAP_PULL = 3;
+const runLength = run => runPoints(run).reduce((s, p, k, pts) => k ? s + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0, 0);
 function runPoints(run) {
-  return [{ x: run.a.x, y: run.a.y, o: run.a }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: run.b }];
+  return [{ x: run.a.x, y: run.a.y, o: run.a.ring ? null : run.a }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: run.b.ring ? null : run.b }];
 }
 const TIE_FIELDS = ['tie', 'tieA', 'tieB', 'over', 'hang'];
 function hintRefs(p, placed) {
@@ -1251,11 +1258,17 @@ function holdWheel(w, h) {
   for (const [x1, y1, x2, y2, holds] of runSegs(run)) { const by = cutsRope(w, x1, y1, x2, y2, holds); if (by) { cutRun(w, run, by); return; } }
   const a = run.a, b = run.b;
   if (!a || !b || !a.alive || !b.alive) return;
+  // tied to a trapdoor's ring: a taut rope with more than an empty bucket's weight on its far end yanks it open, and lets go
+  const ring = a.ring ? a : b.ring ? b : null;
+  if (ring) {
+    const far = ring === a ? b : a;
+    if (!far.ring && far.m > TRAP_PULL && runLength(run) >= run.L - 1) { trigger(w, ring.id); ring.alive = false; return; }
+  }
   // a free wheel is light and hangs its weight on a rope: a few passes settle the rope and the hanger together
   const loose = run.ws.filter(o => o.free);
   for (let k = 0; k < (loose.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); }
-  const h0 = run.ws[0], d0 = Math.hypot(a.x - h0.x, a.y - h0.y) || 1;
-  const turn = (a.vx * (a.x - h0.x) + a.vy * (a.y - h0.y)) / d0 * DT / WHEEL_R;
+  const e = a.ring ? b : a, h0 = a.ring ? run.ws[run.ws.length - 1] : run.ws[0], d0 = Math.hypot(e.x - h0.x, e.y - h0.y) || 1;
+  const turn = (a.ring ? -1 : 1) * (e.vx * (e.x - h0.x) + e.vy * (e.y - h0.y)) / d0 * DT / WHEEL_R;
   for (const o of run.ws) o.turn += turn;
   run.creak = (run.creak || 0) + Math.abs(turn);
   if (run.creak > 2.5) { run.creak = 0; w.events.push({ t: 'creak' }); }
@@ -2865,7 +2878,7 @@ const STRINGS = {
   p_eshears:   { en: 'Electric shears', he: 'מספריים חשמליים', es: 'Tijeras eléctricas' },
   p_shears:    { en: 'Big shears', he: 'מספריים גדולים', es: 'Tijeras grandes' },
   p_bucket:    { en: 'Bucket', he: 'דלי', es: 'Cubo' },
-  wheelHint:   { en: '🛞 A rope runs over it: tie a ball, bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו כדור, דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata una bola, un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos. Tijeras, un cuchillo o el fuego la cortan.' },
+  wheelHint:   { en: '🛞 A rope runs over it: tie a ball, bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both, or to a trapdoor’s ring: more than 3 marbles’ pull on the other side yanks it open. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו כדור, דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן, או לטבעת של דלת סתרים: משקל של יותר מ־3 גולות בצד השני פותח אותה בבת אחת. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata una bola, un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos, o a la argolla de una trampilla: más de 3 canicas de tirón al otro lado la abren de golpe. Tijeras, un cuchillo o el fuego la cortan.' },
   bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
   shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed. Like all shears they cut by closing: a ball hitting them, or a hard landing, snaps them shut on a rope that runs between their open blades. Turn them to aim the blades.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים. כמו כל מספריים הם חותכים כשהם נסגרים: כדור שפוגע בהם, או נחיתה חזקה, סוגרים אותם על חבל שעובר בין הלהבים הפתוחים. סובבו אותם כדי לכוון את הלהבים.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan. Como todas las tijeras, cortan al cerrarse: una bola que las golpea, o un aterrizaje fuerte, las cierra sobre una cuerda que pasa entre sus hojas abiertas. Gíralas para apuntar las hojas.' },
@@ -3074,7 +3087,7 @@ function decodeChallenge(code) {
       if (to.type === 'wheel' && TIEABLE[from.type]) to.hang = from.id;
       else if (from.type === 'rope' && to.type === 'wheel') from.over = to.id;
       else if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
-      else if (from.type === 'wheel' && (TIEABLE[to.type] || to.type === 'wheel')) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
+      else if (from.type === 'wheel' && (TIEABLE[to.type] || to.type === 'wheel' || to.type === 'trapdoor')) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
       else if (BELT_TARGETS[from.type] && BELT_SOURCES[to.type]) from.drive = to.id;
       else from.link = to.id;
     }
@@ -4163,8 +4176,8 @@ const app = createApp({
       }).filter(Boolean)),
     ] : [];
     // where a rope meets what it holds: a bucket's handle, a balloon's string end, the loop on a ball's net
-    const tieDy = o => o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? -Math.sin(o.ang) * 14 : -o.r - 4;
-    const tieDx = o => o.kind === 'shears' ? -Math.cos(o.ang) * 14 : 0;
+    const tieDy = o => o.ring ? 0 : o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? -Math.sin(o.ang) * 14 : -o.r - 4;
+    const tieDx = o => !o.ring && o.kind === 'shears' ? -Math.cos(o.ang) * 14 : 0;
     // a ball a level's own rope holds sits in a little net, so it is clear how it hangs
     const netted = b => world && !HOOKED[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b) || h.free && h.body === b));
     const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
@@ -4252,12 +4265,12 @@ const app = createApp({
         const m = placed.value.find(p => p.uid === tying.value);
         if (!m || it.part === m) { tying.value = null; return; }
         const tt = it.part ? it.part.type : it.type;
-        if (!TIEABLE[tt] && tt !== 'wheel' && !(tt === 'rope' && m.type === 'wheel')) return;
+        if (!TIEABLE[tt] && tt !== 'wheel' && !(tt === 'rope' && m.type === 'wheel') && !(tt === 'trapdoor' && m.type === 'wheel')) return;
         const id = it.part ? 'u' + it.part.uid : it.id;
         if (m.type === 'rope' && tt === 'wheel') { if (m.over === id) delete m.over; else m.over = id; }
         else if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
         else if (tt === 'rope' && it.part) { if (it.part.over === 'u' + m.uid) delete it.part.over; else it.part.over = 'u' + m.uid; tying.value = null; }
-        else if (tt !== 'wheel' && wheelLinks(m).l && wheelLinks(m).r) { if (m.hang === id) delete m.hang; else m.hang = id; tying.value = null; }
+        else if (tt !== 'wheel' && tt !== 'trapdoor' && wheelLinks(m).l && wheelLinks(m).r) { if (m.hang === id) delete m.hang; else m.hang = id; tying.value = null; }
         else { const side = it.x < m.x ? 'tieA' : 'tieB'; if (m[side] === id) delete m[side]; else m[side] = id; const s = wheelSides(m); if (s.a && s.b) tying.value = null; }
         placed.value = [...placed.value];
         rebuild();
@@ -4738,7 +4751,7 @@ const app = createApp({
         const p = parts[parseInt(beltCode.substr(k, 2), 36)], it = items[parseInt(beltCode.substr(k + 2, 2), 36)];
         if (!p || !it || !it.id) continue;
         if (p.type === 'rope' && TIEABLE[it.type]) p.tie = it.id;
-        else if (p.type === 'wheel' && (TIEABLE[it.type] || it.type === 'wheel')) p[it.x < p.x ? 'tieA' : 'tieB'] = it.id;
+        else if (p.type === 'wheel' && (TIEABLE[it.type] || it.type === 'wheel' || it.type === 'trapdoor')) p[it.x < p.x ? 'tieA' : 'tieB'] = it.id;
         else p.belt = it.id;
       }
       const mine = parts.map(p => ({ ...p, uid: uidSeq++ }));
