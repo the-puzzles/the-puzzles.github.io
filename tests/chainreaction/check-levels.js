@@ -86,15 +86,26 @@ async function shortcutSearches(levels) {
   }
   tasks.forEach((t, k) => { t.id = k; t.rots = ROTS(t.type); t.flips = FL(t.type); });
   const found = {}; if (!tasks.length) return found;
+  console.log(`\nshortcut searches: ${tasks.length} on ${Math.min(os.cpus().length, tasks.length)} cores`);
+  const t0 = Date.now();
   await new Promise(done => {
-    let next = 0, finished = 0;
+    let next = 0, finished = 0, shown = Date.now();
     const n = Math.min(os.cpus().length, tasks.length);
     for (let k = 0; k < n; k++) {
       const w = fork(__filename, ['--worker']);
       const give = () => (next < tasks.length ? w.send(tasks[next++]) : w.kill());
       w.on('message', m => {
-        if (m.hit) (found[tasks[m.id].level] = found[tasks[m.id].level] || []).push(`${tasks[m.id].label} at ${m.hit}`);
-        if (++finished === tasks.length) done();
+        const task = tasks[m.id];
+        if (m.hit) {
+          (found[task.level] = found[task.level] || []).push(`${task.label} at ${m.hit}`);
+          console.log(`  shortcut! ${task.level + 1} ${A.LEVELS[task.level].name.en}: ${task.label} at ${m.hit}`);
+        }
+        // a line every few seconds, so a long run shows it is moving
+        if (++finished === tasks.length || Date.now() - shown > 5000) {
+          shown = Date.now();
+          console.log(`  ${finished}/${tasks.length} searched, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+        }
+        if (finished === tasks.length) done();
         give();
       });
       give();
@@ -107,6 +118,7 @@ async function shortcutSearches(levels) {
   const t0 = Date.now(), levels = levelsToCheck(process.argv.slice(2));
   if (!levels.length) { console.log('nothing to check'); return; }
   const rows = [], problems = [];
+  console.log(`checking ${levels.length} level(s): first how forgiving each hint is, then a search for shortcuts`);
   for (const i of levels) {
     const L = A.LEVELS[i], r = sim(L, L.hint, { maxT: 40 });
     const name = `${i + 1} ${L.name.en}`;
