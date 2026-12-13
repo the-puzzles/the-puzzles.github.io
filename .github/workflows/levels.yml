@@ -1,0 +1,37 @@
+name: Chain Reaction level checks
+
+# Shortcut and forgiveness checks take minutes per level, so they only run for what a change could
+# affect: every level when the engine (physics) changed, only the edited or new levels otherwise, and
+# nothing for UI-only changes. They run beside the deploy rather than blocking it.
+on:
+  push:
+    branches: [main]
+    paths: [chainreaction.html, tests/chainreaction/**]
+  workflow_dispatch:
+    inputs:
+      levels:
+        description: 'Level numbers to check, separated by spaces, or "all"'
+        default: all
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check the affected levels
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node tests/chainreaction/check-levels.js --since "$BEFORE"
+      - name: Check the chosen levels
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          LEVELS: ${{ inputs.levels }}
+        # the input reaches the shell only as a variable; the script ignores anything that isn't a level number
+        run: node tests/chainreaction/check-levels.js $LEVELS
