@@ -1379,7 +1379,7 @@ function windSolids(w) {
   return out;
 }
 function traceWind(w, f, all) {
-  const legs = [];
+  const legs = [], hits = [];
   // only surfaces the wind could reach at all
   const solids = all.filter(s => s !== f.body && segDist(f.x, f.y, s).d < FAN_L + s.t + 20);
   let x = f.x + f.dx * 12, y = f.y + f.dy * 12, dx = f.dx, dy = f.dy, k = 1, s0 = 0, len = 0, skip = null, bends = 0;
@@ -1406,12 +1406,15 @@ function traceWind(w, f, all) {
     let tx = -ny, ty = nx; if (tx * dx + ty * dy < 0) { tx = -tx; ty = -ty; }
     const along = tx * dx + ty * dy;
     // count every bend, not only legs: in a tight corner the wind can bounce between two surfaces without moving
-    if (along < WIND_STOP || ++bends > WIND_LEGS) break;
+    const stop = along < WIND_STOP || bends + 1 > WIND_LEGS;
+    hits.push({ x: cx + nx * hit.t, y: cy + ny * hit.t, nx, ny, k, stop });
+    if (stop) { bends++; break; }
+    ++bends;
     k *= 0.4 + 0.6 * along;
     x = cx + nx * (hit.t + 3); y = cy + ny * (hit.t + 3); dx = tx; dy = ty; skip = hit;
   }
   close();
-  f.legs = legs;
+  f.legs = legs; f.hits = hits;
 }
 function segDist(x, y, s) {
   const abx = s.bx - s.ax, aby = s.by - s.ay, l2 = abx * abx + aby * aby;
@@ -3702,6 +3705,18 @@ const PartShape = {
         <line x1="0" y1="-14" :x2="it.g.len" y2="-14"/><line x1="0" y1="0" :x2="it.g.len" y2="0"/><line x1="0" y1="14" :x2="it.g.len" y2="14"/>
       </g>
     </g>
+    <!-- the wind meeting a surface: a head-on wall throws it back and to the sides; a slanted one turns it with a swirl -->
+    <g v-else-if="ty === 'windhit'" pointer-events="none" :transform="'translate(' + it.h.x + ' ' + it.h.y + ') rotate(' + Math.atan2(it.h.ny, it.h.nx) * 180 / Math.PI + ') scale(1.5)'"
+       fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round" :opacity="(it.h.stop ? .55 : .35) * it.h.k">
+      <template v-if="it.h.stop">
+        <path d="M2 -4C12 -6 16 -14 12 -24" stroke-dasharray="8 7" :stroke-dashoffset="-time * 60"/>
+        <path d="M2 4C12 6 16 14 12 24" stroke-dasharray="8 7" :stroke-dashoffset="-time * 60"/>
+        <path d="M3 -12C10 -14 12 -22 6 -30" stroke-dasharray="6 8" :stroke-dashoffset="-time * 50" opacity=".7"/>
+        <path d="M3 12C10 14 12 22 6 30" stroke-dasharray="6 8" :stroke-dashoffset="-time * 50" opacity=".7"/>
+        <path d="M3 0H16" stroke-dasharray="5 6" :stroke-dashoffset="-time * 45" opacity=".6"/>
+      </template>
+      <path v-else d="M2 -8C10 -10 12 -2 6 2C2 5 4 10 10 9" stroke-dasharray="6 6" :stroke-dashoffset="-time * 50"/>
+    </g>
     <g v-else-if="ty === 'meshdot'" pointer-events="none">
       <circle r="7" fill="#4ade80" opacity=".3"/>
       <circle r="3.5" fill="#4ade80" stroke="#052e16" stroke-width="1"/>
@@ -4307,6 +4322,7 @@ const app = createApp({
       // the wind is drawn along the path it really takes: bent by surfaces, stopped by walls
       const winds = [];
       for (const f of world.fans) if (f.on) f.legs.forEach((g, i) => winds.push({ type: 'windleg', key: 'wl' + f.id + '_' + i, g }));
+      for (const f of world.fans) if (f.on && f.hits) f.hits.forEach((h, i) => winds.push({ type: 'windhit', key: 'wh' + f.id + '_' + i, h }));
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
     const ropeLines = () => world ? [
