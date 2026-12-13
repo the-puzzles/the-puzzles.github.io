@@ -207,6 +207,7 @@ h1 {
 .guide .w-row { grid-template-columns: 44px 1fr; }
 .guide .w-eq { grid-column: 2; color: #c9d1d9; font-size: .8rem; line-height: 1.35; }
 .guide .w-row { cursor: pointer; }
+.guide .g-all { align-self: center; font-size: .8rem; padding: 4px 12px; }
 .guide .w-row.open { background: #1f2a3a; }
 .guide .w-play { font-style: normal; font-size: .7rem; color: #8b949e; margin-inline-start: 8px; }
 /* the demo has a row of its own under the text (it is an svg too, so it needs more than the icon's rule) */
@@ -471,7 +472,7 @@ h1 {
     <button v-else class="btn go stop" title="Esc" @click="stop">↺ {{ T('reset') }}</button>
     <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
     <button v-if="!running" class="btn ghost" :title="T('weightsTitle')" @click="weightsOpen = 'all'">⚖</button>
-    <button v-if="!running" class="btn ghost" :title="T('guideTitle')" @click="guideOpen = true">📖</button>
+    <button v-if="!running" class="btn ghost" :title="T('guideTitle')" @click="openGuide">📖</button>
     <button v-if="hintAvailable() && !running" class="btn hint" :disabled="!canHint()"
             @pointerdown="holdStart($event)" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd" @contextmenu.prevent>
       <span class="hold-fill" :style="{ width: hintHold * 100 + '%' }"></span>
@@ -602,8 +603,9 @@ h1 {
   <div v-if="guideOpen" class="modal" @click.self="guideOpen = false">
     <div class="modal-box weights guide">
       <h3>📖 {{ T('guideTitle') }}</h3>
-      <p class="small">{{ T('guideIntro') }}</p>
-      <template v-for="g in TRAY_GROUPS" :key="g.id">
+      <p class="small">{{ T(guideTypes && !guideAll ? 'guideLevelIntro' : 'guideIntro') }}</p>
+      <button v-if="guideTypes" class="btn ghost g-all" @click="guideAll = !guideAll; demo = null">{{ T(guideAll ? 'guideLevelBtn' : 'guideAllBtn') }}</button>
+      <template v-for="g in guideGroups" :key="g.id">
         <h4 class="g-title">{{ T(g.id) }}</h4>
         <div v-for="t in g.types" :key="t" class="w-row" :class="{ open: demo === t }" @click="demo = demo === t ? null : t">
           <part-icon :type="t"></part-icon>
@@ -3303,6 +3305,9 @@ const STRINGS = {
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
+  guideLevelIntro: { en: 'The parts in this level. Tap a part to see it work.', he: 'החלקים בשלב הזה. הקישו על חלק כדי לראות אותו פועל.', es: 'Las piezas de este nivel. Toca una pieza para verla en acción.' },
+  guideAllBtn: { en: 'All parts', he: 'כל החלקים', es: 'Todas las piezas' },
+  guideLevelBtn: { en: 'This level’s parts', he: 'החלקים של השלב', es: 'Piezas de este nivel' },
   guideIntro:  { en: 'What each part does, grouped like the tray. Tap a part to see it work.', he: 'מה כל חלק עושה, מסודר כמו המגש. הקישו על חלק כדי לראות אותו פועל.', es: 'Qué hace cada pieza, agrupadas como en la bandeja. Toca una pieza para verla en acción.' },
   guide_barrier: { en: '🧱 A solid wall. In the workshop, − / + change its length.', he: '🧱 קיר מוצק. בסדנה, − / + משנים את האורך שלו.', es: '🧱 Un muro sólido. En el taller, − / + cambian su largo.' },
   guide_plank: { en: '📏 A ramp: turn it to set its slope, and balls roll along it. In the workshop, − / + change its length.', he: '📏 רמפה: סובבו אותה כדי לקבוע שיפוע, וכדורים מתגלגלים עליה. בסדנה, − / + משנים את האורך שלה.', es: '📏 Una rampa: gírala para darle pendiente y las bolas ruedan por ella. En el taller, − / + cambian su largo.' },
@@ -5029,7 +5034,15 @@ const app = createApp({
     // the weights card: every ball from light to heavy; opened on its own or with one ball picked out
     const weightsOpen = ref(null);
     // the parts guide: a part's own help line where it has one, otherwise its guide line
-    const guideOpen = ref(false), demo = ref(null);
+    const guideOpen = ref(false), demo = ref(null), guideAll = ref(false);
+    // in a level the guide opens on that level's own parts: on the board, in the tray and placed
+    const guideTypes = computed(() => {
+      const lv = level.value; if (!lv || lv.sandbox) return null;
+      return new Set([...lv.items.map(i => i.type === 'wall' ? 'barrier' : i.type),
+        ...Object.keys(lv.inv || {}).filter(k => lv.inv[k] > 0), ...placed.value.map(p => p.type)]);
+    });
+    const guideGroups = computed(() => TRAY_GROUPS.map(g => ({ ...g, types: g.types.filter(t => guideAll.value || !guideTypes.value || guideTypes.value.has(t)) })).filter(g => g.types.length));
+    function openGuide() { guideAll.value = false; demo.value = null; guideOpen.value = true; }
     const guideText = t => T(STRINGS[t + 'Hint'] ? t + 'Hint' : 'guide_' + t);
     const WEIGHT_ROWS = Object.keys(BALL).sort((a, b) => (BALL[a].lift ? -1 : BALL[a].m) - (BALL[b].lift ? -1 : BALL[b].m)).map(type => ({ type }));
     let weightsAt = 0;
@@ -5471,7 +5484,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, guideOpen, guideText, demo, DEMOS, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, guideOpen, guideText, demo, DEMOS, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
