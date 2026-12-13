@@ -203,6 +203,9 @@ h1 {
   font-size: .68rem; font-weight: 800; border-radius: 9px; min-width: 18px; padding: 1px 5px; text-align: center;
 }
 .modal-box.weights { width: min(420px, 100%); align-items: stretch; }
+.guide .g-title { margin: 10px 0 2px; color: #fbbf24; font-size: .9rem; }
+.guide .w-row { grid-template-columns: 44px 1fr; }
+.guide .w-eq { grid-column: 2; color: #c9d1d9; font-size: .8rem; line-height: 1.35; }
 .weights h3, .weights .small { text-align: center; }
 .w-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 2px 12px; padding: 6px 10px; border-radius: 10px; text-align: start; }
 .w-row > svg { width: 44px; height: 32px; grid-row: 1 / 3; }
@@ -463,6 +466,7 @@ h1 {
     <button v-else class="btn go stop" title="Esc" @click="stop">↺ {{ T('reset') }}</button>
     <button class="btn ghost" :disabled="running || !placed.length || picking" @click="clearParts">{{ T('clear') }}</button>
     <button v-if="!running" class="btn ghost" :title="T('weightsTitle')" @click="weightsOpen = 'all'">⚖</button>
+    <button v-if="!running" class="btn ghost" :title="T('guideTitle')" @click="guideOpen = true">📖</button>
     <button v-if="hintAvailable() && !running" class="btn hint" :disabled="!canHint()"
             @pointerdown="holdStart($event)" @pointerup="holdEnd" @pointerleave="holdEnd" @pointercancel="holdEnd" @contextmenu.prevent>
       <span class="hold-fill" :style="{ width: hintHold * 100 + '%' }"></span>
@@ -588,6 +592,21 @@ h1 {
         <button class="btn" @click="checkSum">{{ T('ok') }}</button>
         <button class="btn ghost" @click="sum = null">{{ T('cancel') }}</button>
       </div>
+    </div>
+  </div>
+  <div v-if="guideOpen" class="modal" @click.self="guideOpen = false">
+    <div class="modal-box weights guide">
+      <h3>📖 {{ T('guideTitle') }}</h3>
+      <p class="small">{{ T('guideIntro') }}</p>
+      <template v-for="g in TRAY_GROUPS" :key="g.id">
+        <h4 class="g-title">{{ T(g.id) }}</h4>
+        <div v-for="t in g.types" :key="t" class="w-row">
+          <part-icon :type="t"></part-icon>
+          <span class="w-name">{{ T('p_' + t) }}</span>
+          <span class="w-eq">{{ guideText(t) }}</span>
+        </div>
+      </template>
+      <div class="modal-row"><button class="btn ghost" @click="guideOpen = false">{{ T('close') }}</button></div>
     </div>
   </div>
   <div v-if="weightsOpen" class="modal" @click.self="closeWeights">
@@ -3277,6 +3296,35 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
+  guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
+  guideIntro:  { en: 'What each part does, grouped like the tray.', he: 'מה כל חלק עושה, מסודר כמו המגש.', es: 'Qué hace cada pieza, agrupadas como en la bandeja.' },
+  guide_barrier: { en: '🧱 A solid wall. In the workshop, − / + change its length.', he: '🧱 קיר מוצק. בסדנה, − / + משנים את האורך שלו.', es: '🧱 Un muro sólido. En el taller, − / + cambian su largo.' },
+  guide_plank: { en: '📏 A ramp: turn it to set its slope, and balls roll along it. In the workshop, − / + change its length.', he: '📏 רמפה: סובבו אותה כדי לקבוע שיפוע, וכדורים מתגלגלים עליה. בסדנה, − / + משנים את האורך שלה.', es: '📏 Una rampa: gírala para darle pendiente y las bolas ruedan por ella. En el taller, − / + cambian su largo.' },
+  guide_longplank: { en: '📏 A longer ramp, to bridge wider gaps.', he: '📏 רמפה ארוכה יותר, לגשר על פערים רחבים.', es: '📏 Una rampa más larga, para salvar huecos más anchos.' },
+  guide_curve: { en: '↪️ A curved ramp that bends a ball’s path along its arc.', he: '↪️ רמפה מעוקלת שמכופפת את המסלול של כדור לאורך הקשת.', es: '↪️ Una rampa curva que dobla el camino de una bola a lo largo de su arco.' },
+  guide_brick: { en: '🧱 A block that stops balls. Dynamite blows it apart.', he: '🧱 גוש שעוצר כדורים. דינמיט מפוצץ אותו.', es: '🧱 Un bloque que detiene las bolas. La dinamita lo hace volar.' },
+  guide_pin: { en: '📍 A small peg balls bounce off.', he: '📍 יתד קטנה שכדורים ניתזים ממנה.', es: '📍 Una clavija pequeña en la que rebotan las bolas.' },
+  guide_spring: { en: '🌀 Bounces whatever lands on it, the way it faces.', he: '🌀 מקפיץ את כל מה שנוחת עליו, לכיוון שאליו הוא פונה.', es: '🌀 Hace rebotar lo que cae en él, hacia donde mira.' },
+  guide_bumper: { en: '🔴 Kicks a ball away harder than it came.', he: '🔴 בועט בכדור חזק יותר ממה שהגיע.', es: '🔴 Lanza una bola más fuerte de lo que llegó.' },
+  guide_seesaw: { en: '⚖️ A ball landing on one end flings what sits on the other; a heavier ball flings harder.', he: '⚖️ כדור שנוחת על קצה אחד מעיף את מה שיושב על הקצה השני; כדור כבד יותר מעיף חזק יותר.', es: '⚖️ Una bola que cae en un extremo lanza lo que hay en el otro; una más pesada lanza más fuerte.' },
+  guide_button: { en: '🔘 A ball pressing it switches on what is wired to it (🔌): a fan, gate, lamp, motor, shears and more.', he: '🔘 כדור שלוחץ עליו מפעיל את מה שמחובר אליו (🔌): מאוורר, שער, מנורה, מנוע, מספריים ועוד.', es: '🔘 Una bola que lo pulsa activa lo que está conectado (🔌): un ventilador, una puerta, una lámpara, un motor, tijeras y más.' },
+  guide_conveyor: { en: '➡️ Carries balls along. It runs by itself, or waits for a motor, windmill or gear belted to it (🔗).', he: '➡️ מסיע כדורים. הוא פועל לבד, או מחכה למנוע, טחנת רוח או גלגל שיניים שמחוברים אליו ברצועה (🔗).', es: '➡️ Lleva las bolas. Funciona sola, o espera a un motor, molino o engranaje unido con una correa (🔗).' },
+  guide_fan: { en: '💨 Blows balls and balloons. The wind bends along slanted surfaces, stops at walls and turns windmills.', he: '💨 נושף על כדורים ובלונים. הרוח מתכופפת לאורך משטחים משופעים, נעצרת בקירות ומסובבת טחנות רוח.', es: '💨 Sopla bolas y globos. El viento se dobla en superficies inclinadas, se detiene en los muros y hace girar molinos.' },
+  guide_magnet: { en: '🧲 Pulls steel balls toward it.', he: '🧲 מושך אליו כדורי פלדה.', es: '🧲 Atrae las bolas de acero.' },
+  guide_portal: { en: '🌀 Comes in pairs: a ball entering one comes out of the other at the same speed and direction.', he: '🌀 בא בזוגות: כדור שנכנס לאחד יוצא מהשני באותה מהירות ובאותו כיוון.', es: '🌀 Van en pareja: una bola que entra en uno sale por el otro con la misma velocidad y dirección.' },
+  guide_gate: { en: '🚧 A door that stays shut until the button or windmill wired to it (🔌) fires, then slides open.', he: '🚧 דלת שנשארת סגורה עד שהכפתור או טחנת הרוח שמחוברים אליה (🔌) מופעלים, ואז נפתחת.', es: '🚧 Una puerta que sigue cerrada hasta que se activa el botón o molino conectado (🔌), y entonces se abre.' },
+  guide_rope: { en: '🪢 Holds a ball, bucket, balloon or big shears (🪢 to tie it). Cut or burn it to drop what it holds; tied over a rope wheel, it hangs it from the wheel.', he: '🪢 מחזיק כדור, דלי, בלון או מספריים גדולים (🪢 כדי לקשור). חתכו או שרפו אותו כדי להפיל את מה שהוא מחזיק; כשהוא עובר מעל גלגלת חבל, הוא תולה אותו מהגלגלת.', es: '🪢 Sostiene una bola, un cubo, un globo o las tijeras grandes (🪢 para atarlo). Córtala o quémala para soltar lo que sostiene; pasada por una rueda de cuerda, lo cuelga de la rueda.' },
+  guide_balloon: { en: '🎈 Floats up and can lift a light load. Pops on sharp edges, fire and blasts.', he: '🎈 צף למעלה ויכול להרים משא קל. מתפוצץ מלהבים, מאש ומפיצוצים.', es: '🎈 Flota hacia arriba y puede levantar algo ligero. Explota con filos, fuego y explosiones.' },
+  guide_rubber: { en: '🔴 Very bouncy, and light: half a marble.', he: '🔴 קופצני מאוד, וקל: חצי גולה.', es: '🔴 Muy rebotona, y ligera: media canica.' },
+  guide_marble: { en: '🔵 The everyday ball, and the unit of weight: 1 marble.', he: '🔵 הכדור הרגיל, ויחידת המשקל: גולה אחת.', es: '🔵 La bola de siempre, y la unidad de peso: 1 canica.' },
+  guide_steel: { en: '⚪ Small and heavy, 2 marbles. Magnets pull it.', he: '⚪ קטן וכבד, 2 גולות. מגנטים מושכים אותו.', es: '⚪ Pequeña y pesada, 2 canicas. Los imanes la atraen.' },
+  guide_bowling: { en: '🟣 Very heavy, 10 marbles. Hard to stop once it rolls.', he: '🟣 כבד מאוד, 10 גולות. קשה לעצור אותו כשהוא מתגלגל.', es: '🟣 Muy pesada, 10 canicas. Difícil de parar cuando rueda.' },
+  guide_basket: { en: '🧺 A goal: get the right ball into it (some baskets take only one kind).', he: '🧺 מטרה: הכניסו לתוכו את הכדור הנכון (יש סלים שמקבלים רק סוג אחד).', es: '🧺 Una meta: mete en ella la bola correcta (algunas cestas solo aceptan un tipo).' },
+  guide_bell: { en: '🔔 A goal: ring it by hitting it with a ball.', he: '🔔 מטרה: צלצלו בו בעזרת כדור שפוגע בו.', es: '🔔 Una meta: hazla sonar golpeándola con una bola.' },
+  guide_star: { en: '⭐ A goal: collect it by passing a ball through it.', he: '⭐ מטרה: אספו אותו בעזרת כדור שעובר דרכו.', es: '⭐ Una meta: recógela haciendo pasar una bola por ella.' },
+  guide_target: { en: '🎯 A goal: pop it with a ball, a blast or fire.', he: '🎯 מטרה: פוצצו אותו בעזרת כדור, פיצוץ או אש.', es: '🎯 Una meta: revientala con una bola, una explosión o fuego.' },
+  guide_danger: { en: '⚠️ A ball that touches it ends the run.', he: '⚠️ כדור שנוגע בו מסיים את הניסיון.', es: '⚠️ Una bola que la toca termina el intento.' },
+  guide_timer: { en: '⏱️ The machine has this many seconds to finish.', he: '⏱️ למכונה יש כמה שניות כאלה כדי לסיים.', es: '⏱️ La máquina tiene estos segundos para terminar.' },
   weightsTitle: { en: 'Weights', he: 'משקלים', es: 'Pesos' },
   weightsUnit: { en: 'Counted in marbles: each blue dot is one marble.', he: 'נמדד בגולות: כל נקודה כחולה היא גולה אחת.', es: 'Contado en canicas: cada punto azul es una canica.' },
   wEq_balloon: { en: 'lighter than air: it floats up', he: 'קל מהאוויר: הוא צף למעלה', es: 'más ligero que el aire: flota hacia arriba' },
@@ -4926,6 +4974,9 @@ const app = createApp({
     const weightOf = type => !BALL[type] ? '' : BALL[type].lift ? '↑' : String(BALL[type].m).replace('0.5', '½');
     // the weights card: every ball from light to heavy; opened on its own or with one ball picked out
     const weightsOpen = ref(null);
+    // the parts guide: a part's own help line where it has one, otherwise its guide line
+    const guideOpen = ref(false);
+    const guideText = t => T(STRINGS[t + 'Hint'] ? t + 'Hint' : 'guide_' + t);
     const WEIGHT_ROWS = Object.keys(BALL).sort((a, b) => (BALL[a].lift ? -1 : BALL[a].m) - (BALL[b].lift ? -1 : BALL[b].m)).map(type => ({ type }));
     let weightsAt = 0;
     function showWeight(type) { weightsOpen.value = type; weightsAt = Date.now(); }
@@ -5366,7 +5417,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, guideOpen, guideText, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
