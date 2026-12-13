@@ -444,7 +444,7 @@ h1 {
   </div>
   <p v-if="ballNote && !running" class="hint-text">⚪ {{ T('tooClose') }}</p>
   <p v-if="farNote && !running" class="hint-text">🔗 {{ T('beltFar') }}</p>
-  <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}<template v-if="hintTies(hintList()[hintsShown - 1])"> {{ T('hintTie').replace('{t}', hintTies(hintList()[hintsShown - 1])) }}</template><template v-if="hintList()[hintsShown - 1].belt"> {{ T('hintBelt').replace('{t}', T('p_' + ((level.items.find(i => i.id === hintList()[hintsShown - 1].belt) || {}).type || 'conveyor'))) }}</template></p>
+  <p v-if="hintsShown && !running" class="hint-text">💡 {{ T('hintText').replace('{p}', T('p_' + hintList()[hintsShown - 1].type)) }}<template v-if="hintWire(hintList()[hintsShown - 1])"> {{ T('hintWire').replace('{t}', hintWire(hintList()[hintsShown - 1])) }}</template><template v-if="hintTies(hintList()[hintsShown - 1])"> {{ T('hintTie').replace('{t}', hintTies(hintList()[hintsShown - 1])) }}</template><template v-if="hintList()[hintsShown - 1].belt"> {{ T('hintBelt').replace('{t}', T('p_' + ((level.items.find(i => i.id === hintList()[hintsShown - 1].belt) || {}).type || 'conveyor'))) }}</template></p>
   <p v-if="level.sandbox && !running && !picking && !verified()" class="share-hint">{{ T('shareHint') }}</p>
   <div v-if="picking" class="pick-bar">
     <label class="name-row">{{ T('levelName') }} <input v-model="shareTitle" maxlength="30"></label>
@@ -1200,7 +1200,7 @@ function runPoints(run) {
 const TIE_FIELDS = ['tie', 'tieA', 'tieB', 'over', 'hang'];
 function hintRefs(p, placed) {
   const o = {};
-  for (const f of TIE_FIELDS) if (typeof p[f] === 'string' && p[f][0] === '#' && placed[+p[f].slice(1)]) o[f] = 'u' + placed[+p[f].slice(1)].uid;
+  for (const f of ['link', ...TIE_FIELDS]) if (typeof p[f] === 'string' && p[f][0] === '#' && placed[+p[f].slice(1)]) o[f] = 'u' + placed[+p[f].slice(1)].uid;
   return o;
 }
 function hangShears(w) {
@@ -2694,6 +2694,7 @@ const STRINGS = {
   hintHold:    { en: 'Hold 3 s for a hint (−1 ★)', he: 'החזיקו 3 שניות לרמז (−1 ★)', es: 'Mantén 3 s para una pista (−1 ★)' },
   hintIn:      { en: 'Hint in {n}', he: 'רמז בעוד {n}', es: 'Pista en {n}' },
   hintText:    { en: 'Try a {p} where the ghost is.', he: 'נסו {p} במקום של הצל.', es: 'Prueba una pieza «{p}» donde está la sombra.' },
+  hintWire:    { en: 'Then tap 🔌 and wire it to the {t}.', he: 'אחר כך הקישו 🔌 וחברו אותו אל {t}.', es: 'Luego toca 🔌 y conéctalo a la pieza «{t}».' },
   hintTie:     { en: 'Then tap 🪢 and tie it to: {t}.', he: 'אחר כך הקישו 🪢 וקשרו אותו אל: {t}.', es: 'Luego toca 🪢 y átalo a: {t}.' },
   hintBelt:    { en: 'Then tap 🔗 and belt it to the {t}.', he: 'אחר כך הקישו 🔗 וחברו אותו ברצועה ל{t}.', es: 'Luego toca 🔗 y únelo con una correa a la pieza «{t}».' },
   wow:         { en: 'WOW', he: 'וואו', es: 'GUAU' },
@@ -3899,6 +3900,7 @@ const app = createApp({
       const id = h[f], o = id[0] === '#' ? hintList()[+id.slice(1)] : (level.value.items || []).find(i => i.id === id);
       return o ? T('p_' + o.type) : '';
     }).filter(Boolean).join(', ');
+    const hintWire = h => { if (!h.link) return ''; const o = h.link[0] === '#' ? hintList()[+h.link.slice(1)] : (level.value.items || []).find(i => i.id === h.link); return o ? T('p_' + o.type) : ''; };
     const hintGhosts = () => running.value ? [] : hintList().slice(0, hintsShown.value).map((h, i) => ({ ...h, key: 'h' + i }));
     function toggleSound() {
       soundOn.value = !soundOn.value;
@@ -4724,7 +4726,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, hintTies, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
