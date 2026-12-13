@@ -2599,6 +2599,22 @@ const LEVELS = [
     ],
   },
   {
+    name: {en: "Lift the door", he: "להרים את הדלת", es: "Levanta la puerta"},
+    goal: {en: "The basket is off to the side, so lift the door by its ring and let the bowling ball roll off. The rope has to lift the door (3 marbles) and part of the ball: the further from the hinge it rests, the more of its 10 marbles count. Pull from above, with every ball the shelf drops in the bucket.", he: "הסל בצד, אז הרימו את הדלת בעזרת הטבעת ותנו לכדור הבאולינג להתגלגל ממנה. החבל צריך להרים את הדלת (3 גולות) וחלק מהכדור: ככל שהוא רחוק יותר מהציר, יותר מ־10 הגולות שלו נחשבות. משכו מלמעלה, עם כל הכדורים שהמדף מפיל לתוך הדלי.", es: "La cesta está a un lado, así que levanta la puerta por su argolla y deja que la bola de bolos ruede fuera. La cuerda tiene que levantar la puerta (3 canicas) y parte de la bola: cuanto más lejos de la bisagra está, más cuentan sus 10 canicas. Tira desde arriba, con todas las bolas que suelta la repisa dentro del cubo."},
+    par: 3, inv: {wheel: 2, bucket: 1},
+    goals: [{type: "basket", id: "k", kind: "bowling"}],
+    hint: [{type: "wheel", x: 130, y: 40, tieA: "td", tieB: "#1"}, {type: "wheel", x: 340, y: 40, tieB: "#2"}, {type: "bucket", x: 340, y: 210}],
+    items: [
+      {type: "trapdoor", id: "td", x: 90, y: 200, rot: 0},
+      {type: "bowling", id: "bw", x: 80, y: 179},
+      {type: "basket", id: "k", x: 26, y: 500, w: 46, h: 45, kind: "bowling"},
+      {type: "wall", ax: 220, ay: 120, bx: 300, by: 128},
+      {type: "marble", id: "m", x: 232, y: 107},
+      {type: "steel", id: "s2", x: 255, y: 111},
+      {type: "steel", id: "s3", x: 277, y: 113},
+    ],
+  },
+  {
     name: {en: "Snap!", he: "קליק!", es: "¡Zas!"},
     goal: {en: "The marble hangs in a shaft nothing fits into. Bridge the gap for the steel ball and aim the big shears at the rope: a hit snaps them shut.", he: "הגולה תלויה בפיר ששום דבר לא נכנס אליו. גשרו על הפער בשביל כדור הפלדה וכוונו את המספריים הגדולים אל החבל: פגיעה סוגרת אותם.", es: "La canica cuelga en un hueco donde no cabe nada. Tiende un puente para la bola de acero y apunta las tijeras grandes a la cuerda: un golpe las cierra."},
     par: 2, inv: {shears: 1, plank: 1},
@@ -3036,7 +3052,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 5, 5, 7, 5];
+const WORLD_SIZES = [10, 10, 5, 5, 7, 6];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
