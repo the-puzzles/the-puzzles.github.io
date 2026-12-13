@@ -3275,6 +3275,20 @@ const PartShape = {
       <ellipse rx="15" ry="20" fill="none" :stroke="portalColor" stroke-width="3.5" :stroke-dasharray="portalPaired ? '' : '5 4'"/>
       <circle class="hit" r="22"/>
     </g>
+    <g v-else-if="ty === 'scissors' && it.wired" :transform="rot">
+      <!-- electric shears: a motor housing with a power badge; the blades snap shut and spark when they fire -->
+      <rect x="-24" y="-7" width="20" height="14" rx="4" fill="#475569" stroke="#1e293b" stroke-width="1.2"/>
+      <rect x="-24" y="-1.5" width="20" height="3" fill="#facc15"/>
+      <path d="M-15 -5L-18 0H-15L-17 5L-12 -1H-15L-13 -5Z" fill="#fde047" stroke="#1e293b" stroke-width=".5"/>
+      <circle cx="-21" cy="-4" r="1.6" :fill="snipAngle < 10 ? '#a3e635' : '#ef4444'"/>
+      <g :transform="'rotate(' + snipAngle * .6 + ')'"><path d="M-4 -2L15 -4L16 -1L-4 1Z" fill="#e2e8f0" stroke="#475569" stroke-width=".9"/></g>
+      <g :transform="'rotate(' + (-snipAngle * .6) + ')'"><path d="M-4 2L15 4L16 1L-4 -1Z" fill="#cbd5e1" stroke="#475569" stroke-width=".9"/></g>
+      <circle r="2.2" fill="#1e293b" stroke="#94a3b8" stroke-width=".8"/>
+      <g v-if="snipAngle < 10">
+        <path v-for="k in 4" :key="k" :transform="'rotate(' + (k * 90 + 45) + ' -14 0)'" d="M-14 -9L-14 -13" stroke="#fde047" stroke-width="1.4" stroke-linecap="round"/>
+      </g>
+      <circle class="hit" r="20"/>
+    </g>
     <g v-else-if="ty === 'scissors'" :transform="rot">
       <g :transform="'rotate(' + snipAngle + ')'">
         <path d="M-2 0L14 -3L14 0Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/>
@@ -3722,6 +3736,7 @@ const app = createApp({
         if (!['button', 'windmill'].includes(it.type) || !it.link) continue;
         const g = world.items.find(o => o.id === it.link);
         if (!g) continue;
+        if (g.type === 'scissors') g.wired = true;
         // a gate's housing sits at the end nearest its button, so the cable reaches it without crossing the doorway
         if (g.type === 'gate') g.home = Math.hypot(g.ax - it.x, g.ay - it.y) <= Math.hypot(g.bx - it.x, g.by - it.y) ? 'a' : 'b';
         const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay]) : [g.x, g.y];
