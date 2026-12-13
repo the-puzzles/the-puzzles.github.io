@@ -649,7 +649,7 @@ const PART = {
   wheel:     {},
   // a fixed blade: it cuts ropes and pops balloons along its edge, never on the handle side
   knife:     { step: 15 },
-  bucket: {}, shears: {},
+  bucket: {}, shears: { step: 45 },
 };
 const PART_TYPES = Object.keys(PART);
 const isBall = t => t in BALL;
@@ -877,7 +877,7 @@ function buildWorld(level, placed) {
         break;
       default:
         if (isBall(it.type)) {
-          it.ball = { id: it.id, kind: it.type, x, y, vx: 0, vy: 0, ang: 0, alive: true, item: it, ...BALL[it.type] };
+          it.ball = { id: it.id, kind: it.type, x, y, vx: 0, vy: 0, ang: it.type === 'shears' ? a : 0, alive: true, item: it, ...BALL[it.type] };
           w.balls.push(it.ball);
         }
     }
@@ -1147,6 +1147,14 @@ function runSegs(run) {
   if (run.b) segs.push([t.x, t.y, run.b.x, run.b.y, run.b]);
   return segs;
 }
+const SHEARS_L = 28;
+function snapShears(w, sh) {
+  sh.snapT = w.t; w.events.push({ t: 'shears' });
+  const ex = sh.x + Math.cos(sh.ang) * SHEARS_L, ey = sh.y + Math.sin(sh.ang) * SHEARS_L;
+  const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sh.x, sh.y, ex, ey) < 10;
+  for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
+  for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2, holds]) => holds !== sh && near(x1, y1, x2, y2))) cutRun(w, h.run, 'shears');
+}
 function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = true; w.events.push({ t: why }); }
 // a run's two ends hold their objects, like one rope: their lengths add up to at most L, and the tighter
 // pull wins, so a sinking weight lifts the other side and a rising balloon lifts a weight
@@ -1323,6 +1331,8 @@ const BUCKET_FITS = { marble: true, steel: true, rubber: true, cannonball: true 
 function collideBalls(w, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, R = a.r + b.r, d2 = dx * dx + dy * dy;
   if (d2 >= R * R || d2 === 0) return;
+  const sh = a.kind === 'shears' ? a : b.kind === 'shears' ? b : null, by = sh === a ? b : a;
+  if (sh && by.kind !== 'shears' && w.t - (sh.snapT ?? -9) > 0.4 && Math.hypot(by.vx - sh.vx, by.vy - sh.vy) > 60) snapShears(w, sh);
   const bk = a.kind === 'bucket' ? a : b.kind === 'bucket' ? b : null, o = bk === a ? b : a;
   if (bk && BUCKET_FITS[o.kind] && (bk.load || []).length < BUCKET_HOLDS && o.y < bk.y - 4 && Math.abs(o.x - bk.x) < 10 && o.vy - bk.vy > 0) {
     (bk.load = bk.load || []).push(o);
@@ -2640,7 +2650,7 @@ const STRINGS = {
   wheelHint:   { en: '🛞 A rope runs over it: tie a ball, bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו כדור, דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata una bola, un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos. Tijeras, un cuchillo o el fuego la cortan.' },
   bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
-  shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
+  shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch. Turn them to aim the blades: a ball hitting them snaps them shut, cutting a rope between or beside the blades.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו. סובבו אותם כדי לכוון את הלהבים: כדור שפוגע בהם סוגר אותם וחותך חבל שבין הלהבים או לידם.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen. Gíralas para apuntar las hojas: una bola que las golpea las cierra y corta una cuerda entre las hojas o junto a ellas.' },
   scissorsHint: { en: '✂️ They cut a rope that touches their blades.', he: '✂️ הם חותכים חבל שנוגע בלהבים.', es: '✂️ Cortan una cuerda que toque sus hojas.' },
   eshearsHint: { en: '⚡ Wire a button or windmill to them (select it, tap 🔌, tap the shears). They stay open until it fires, then snap shut and cut any rope near their blades.', he: '⚡ חברו אליהם כפתור או טחנת רוח (בחרו אותם, הקישו 🔌 ואז על המספריים). הם נשארים פתוחים עד שזה מופעל, ואז נסגרים וחותכים כל חבל קרוב ללהבים.', es: '⚡ Conéctales un botón o molino (selecciónalo, toca 🔌 y luego las tijeras). Se quedan abiertas hasta que se activa, y entonces se cierran y cortan cualquier cuerda cerca de sus hojas.' },
   g_balls:     { en: '⚪ Balls & weights', he: '⚪ כדורים ומשקולות', es: '⚪ Bolas y pesos' },
@@ -3055,6 +3065,7 @@ const PartShape = {
       return Math.min(1, Math.max(0, (t - Math.max(0, c.litT)) / 6));
     },
     wheelTurn() { this.time; const h = this.it.wheel; return h ? h.turn * 180 / Math.PI : 0; },
+    shearsOpen() { this.time; const d = this.time - (this.it.snapT ?? -9); return d >= 0 && d < .35 ? 1 : 16; },
     candleBurnt() { this.time; const c = this.it.candle; return c ? c.burnt || 0 : 0; },
     candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
     rocketT() { this.time;
@@ -3504,8 +3515,8 @@ const PartShape = {
       <circle class="hit" r="20"/>
     </g>
     <g v-else-if="ty === 'shears'" :transform="spin">
-      <path d="M-2 -1L22 -6L24 -3L1 2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>
-      <path d="M-2 1L22 6L24 3L1 -2Z" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+      <g :transform="'rotate(' + (-shearsOpen) + ')'"><path d="M-2 -1L26 -3L27 0L1 2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/></g>
+      <g :transform="'rotate(' + shearsOpen + ')'"><path d="M-2 1L26 3L27 0L1 -2Z" fill="#e2e8f0" stroke="#475569" stroke-width="1"/></g>
       <circle cx="-9" cy="-5" r="5" fill="none" stroke="#f97316" stroke-width="2.6"/>
       <circle cx="-9" cy="5" r="5" fill="none" stroke="#f97316" stroke-width="2.6"/>
       <circle r="2" fill="#475569"/>
