@@ -472,7 +472,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
-  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors', 'bucket'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
+  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors', 'eshears', 'bucket'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
   <div v-if="tying && tieInfo()" class="tie-bar">
@@ -621,6 +621,8 @@ const PART = {
   trapdoor:  { len: 90, step: 15 },
   rope:      { step: 15 },
   scissors:  { step: 45 },
+  // electric shears stay open until the button or windmill wired to them fires, then snap and cut what is near
+  eshears:   { step: 45 },
   portal:    {},
   rocket:    { step: 45 },
   lamp:      { step: 45, flip: true },
@@ -850,7 +852,8 @@ function buildWorld(level, placed) {
         w.portals.push(it.portal);
         break;
       case 'scissors':
-        it.scissors = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), snipT: -9 };
+      case 'eshears':
+        it.scissors = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), snipT: -9, electric: it.type === 'eshears' };
         w.scissors.push(it.scissors);
         break;
       case 'target':
@@ -963,7 +966,7 @@ function trigger(w, id) {
   for (const p of w.punches) if (p.id === id) firePunch(w, p);
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
-  for (const sc of w.scissors) if (sc.id === id) {
+  for (const sc of w.scissors) if (sc.id === id && sc.electric) {
     sc.snipT = w.t; w.events.push({ t: 'eshears' });
     const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L * 2, sc.y + sc.dy * SNIP_L * 2) < SNIP_R * 2;
     for (const r of w.ropes) if (!r.cut && r.ball && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
@@ -1130,7 +1133,7 @@ const WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
 // a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears;
 // the answer names what cut it ('snip', 'knife' or 'shears'), for its sound, or is '' when nothing did
 function cutsRope(w, x1, y1, x2, y2, holds) {
-  for (const sc of w.scissors) if (segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return 'snip'; }
+  for (const sc of w.scissors) if (!sc.electric && segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return 'snip'; }
   for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return 'knife';
   // shears never cut the rope they hang from
   for (const b of w.balls) if (b.alive && b.kind === 'shears' && b !== holds && segDist(b.x, b.y, { ax: x1, ay: y1, bx: x2, by: y2 }).d < b.r + 2) return 'shears';
@@ -2521,7 +2524,7 @@ const SHOWCASES = [
       { type: 'button', id: 'bt', x: 170, y: 77, link: 'sc' },
       { type: 'rope', id: 'r1', x: 260, y: 20, rot: 90 },
       { type: 'shears', id: 'sh', x: 260, y: 130 },
-      { type: 'scissors', id: 'sc', x: 292, y: 60, rot: 180 },
+      { type: 'eshears', id: 'sc', x: 292, y: 60, rot: 180 },
       { type: 'wheel', id: 'wh', x: 300, y: 170 },
       { type: 'bucket', id: 'bk', x: 230, y: 300 },
       { type: 'bowling', id: 'bw', x: 360, y: 281 },
@@ -2631,13 +2634,15 @@ const STRINGS = {
   p_scissors:  { en: 'Scissors', he: 'מספריים', es: 'Tijeras' },
   p_wheel:     { en: 'Rope wheel', he: 'גלגלת חבל', es: 'Rueda de cuerda' },
   p_knife:     { en: 'Knife', he: 'סכין', es: 'Cuchillo' },
+  p_eshears:   { en: 'Electric shears', he: 'מספריים חשמליים', es: 'Tijeras eléctricas' },
   p_shears:    { en: 'Big shears', he: 'מספריים גדולים', es: 'Tijeras grandes' },
   p_bucket:    { en: 'Bucket', he: 'דלי', es: 'Cubo' },
   wheelHint:   { en: '🛞 A rope runs over it: tie a ball, bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו כדור, דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata una bola, un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos. Tijeras, un cuchillo o el fuego la cortan.' },
   bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
   shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
-  scissorsHint: { en: '✂️ They cut a rope that touches their blades. Wired to a button or windmill (🔌), they snap shut when it fires and cut any rope near them.', he: '✂️ הם חותכים חבל שנוגע בלהבים. כשהם מחוברים לכפתור או לטחנת רוח (🔌), הם נסגרים כשזה מופעל וחותכים כל חבל קרוב.', es: '✂️ Cortan una cuerda que toque sus hojas. Conectadas a un botón o molino (🔌), se cierran cuando se activa y cortan cualquier cuerda cercana.' },
+  scissorsHint: { en: '✂️ They cut a rope that touches their blades.', he: '✂️ הם חותכים חבל שנוגע בלהבים.', es: '✂️ Cortan una cuerda que toque sus hojas.' },
+  eshearsHint: { en: '⚡ Wire a button or windmill to them (select it, tap 🔌, tap the shears). They stay open until it fires, then snap shut and cut any rope near their blades.', he: '⚡ חברו אליהם כפתור או טחנת רוח (בחרו אותם, הקישו 🔌 ואז על המספריים). הם נשארים פתוחים עד שזה מופעל, ואז נסגרים וחותכים כל חבל קרוב ללהבים.', es: '⚡ Conéctales un botón o molino (selecciónalo, toca 🔌 y luego las tijeras). Se quedan abiertas hasta que se activa, y entonces se cierran y cortan cualquier cuerda cerca de sus hojas.' },
   g_balls:     { en: '⚪ Balls & weights', he: '⚪ כדורים ומשקולות', es: '⚪ Bolas y pesos' },
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
@@ -2743,7 +2748,7 @@ const TRAY_GROUPS = [
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'button'] },
   { id: 'g_mech', types: ['gear', 'pulley', 'windmill', 'trapdoor'] },
-  { id: 'g_ropes', types: ['rope', 'wheel', 'scissors', 'shears', 'knife'] },
+  { id: 'g_ropes', types: ['rope', 'wheel', 'scissors', 'eshears', 'shears', 'knife'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
   { id: 'g_boom', types: ['cannon', 'dynamite', 'punch', 'rocket'] },
   { id: 'g_tricks', types: ['portal', 'magnet'] },
@@ -2754,7 +2759,7 @@ const TRAY_GROUPS = [
 // and a ball sits in a little net
 const HOOKED = { bucket: true, balloon: true, shears: true };
 const TIEABLE = { ...HOOKED, marble: true, bowling: true, rubber: true, steel: true };
-const WIRABLE = { scissors: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
+const WIRABLE = { eshears: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const BELT_SOURCES = { motor: true, windmill: true, gear: true };
 const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
@@ -2775,7 +2780,7 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
-  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier', 'wheel', 'knife', 'bucket', 'shears'];
+  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier', 'wheel', 'knife', 'bucket', 'shears', 'eshears'];
 // One character per part type: base 36 for the first 36 types (so older links keep their meaning),
 // then capital letters, which leaves room for 62 types.
 // the pieces a brick breaks into, along its mortar lines: centre x, y, width, height
@@ -2859,7 +2864,7 @@ const TRAY_BOX = {
   barrier: '-56 -20 112 40', plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', eshears: '-26 -12 46 24', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
@@ -3379,7 +3384,7 @@ const PartShape = {
       <ellipse rx="15" ry="20" fill="none" :stroke="portalColor" stroke-width="3.5" :stroke-dasharray="portalPaired ? '' : '5 4'"/>
       <circle class="hit" r="22"/>
     </g>
-    <g v-else-if="ty === 'scissors' && it.wired" :transform="rot">
+    <g v-else-if="ty === 'eshears'" :transform="rot">
       <!-- electric shears: a motor housing with a power badge; the blades snap shut and spark when they fire -->
       <rect x="-24" y="-7" width="20" height="14" rx="4" fill="#475569" stroke="#1e293b" stroke-width="1.2"/>
       <rect x="-24" y="-1.5" width="20" height="3" fill="#facc15"/>
@@ -3850,7 +3855,6 @@ const app = createApp({
         if (!['button', 'windmill'].includes(it.type) || !it.link) continue;
         const g = world.items.find(o => o.id === it.link);
         if (!g) continue;
-        if (g.type === 'scissors') g.wired = true;
         // a gate's housing sits at the end nearest its button, so the cable reaches it without crossing the doorway
         if (g.type === 'gate') g.home = Math.hypot(g.ax - it.x, g.ay - it.y) <= Math.hypot(g.bx - it.x, g.by - it.y) ? 'a' : 'b';
         const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay]) : [g.x, g.y];
