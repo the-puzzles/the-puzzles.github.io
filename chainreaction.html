@@ -2720,6 +2720,49 @@ const LEVELS = [
       {type: "marble", id: "m2", x: 285, y: 112},
     ],
   },
+  {
+    name: {en: "Open sesame", he: "סזאם היפתח", es: "Ábrete, sésamo"},
+    goal: {en: "The gate holding the marble opens when the windmill turns. One fan can turn the windmill and blow the falling marble into the basket.", he: "השער שמחזיק את הגולה נפתח כשטחנת הרוח מסתובבת. מאוורר אחד יכול לסובב את טחנת הרוח ולנשוף את הגולה הנופלת לתוך הסל.", es: "La puerta que retiene la canica se abre cuando gira el molino. Un ventilador puede girar el molino y soplar la canica que cae hacia la cesta."},
+    par: 1, inv: {fan: 1},
+    goals: [{type: "basket", id: "k"}],
+    hint: [{type: "fan", x: 260, y: 300, rot: 0}],
+    items: [
+      {type: "wall", ax: 20, ay: 120, bx: 160, by: 140},
+      {type: "marble", id: "m", x: 40, y: 108},
+      {type: "gate", id: "gt", ax: 165, ay: 100, bx: 165, by: 148},
+      {type: "windmill", id: "wm", x: 375, y: 300, link: "gt"},
+      {type: "basket", id: "k", x: 330, y: 500, w: 70, h: 45},
+    ],
+  },
+  {
+    name: {en: "Heavy load", he: "משא כבד", es: "Carga pesada"},
+    goal: {en: "Lift the door by its ring so the bowling ball rolls off into the basket. The door weighs 3 marbles at the ring and the ball adds its share: open ⚖ and put just enough in the bucket.", he: "הרימו את הדלת בעזרת הטבעת כדי שכדור הבאולינג יתגלגל לסל. הדלת שוקלת 3 גולות בטבעת והכדור מוסיף את חלקו: פתחו את ⚖ ושימו בדלי בדיוק מספיק.", es: "Levanta la puerta por su argolla para que la bola de bolos ruede a la cesta. La puerta pesa 3 canicas en la argolla y la bola añade su parte: abre ⚖ y pon en el cubo justo lo necesario."},
+    par: 6, inv: {wheel: 2, bucket: 1, steel: 2, marble: 1},
+    goals: [{type: "basket", id: "k", kind: "bowling"}],
+    hint: [{type: "wheel", x: 130, y: 40, tieA: "td", tieB: "#1"}, {type: "wheel", x: 340, y: 40, tieB: "#2"}, {type: "bucket", x: 340, y: 230}, {type: "steel", x: 340, y: 170}, {type: "steel", x: 340, y: 130}, {type: "marble", x: 340, y: 90}],
+    items: [
+      {type: "trapdoor", id: "td", x: 90, y: 200, rot: 0},
+      {type: "bowling", id: "bw", x: 80, y: 179},
+      {type: "basket", id: "k", x: 26, y: 500, w: 46, h: 45, kind: "bowling"},
+    ],
+  },
+  {
+    name: {en: "Wind and weight", he: "רוח ומשקל", es: "Viento y peso"},
+    goal: {en: "Turn the windmill to open the gate, catch the steel balls in a bucket on a rope wheel, and let their weight pull the trapdoor’s latch.", he: "סובבו את טחנת הרוח כדי לפתוח את השער, תפסו את כדורי הפלדה בדלי שעל גלגלת חבל, ותנו למשקל שלהם למשוך את הבריח של דלת הסתרים.", es: "Gira el molino para abrir la puerta, atrapa las bolas de acero en un cubo de una rueda de cuerda y deja que su peso tire del pestillo de la trampilla."},
+    par: 3, inv: {fan: 1, wheel: 1, bucket: 1},
+    goals: [{type: "basket", id: "k", kind: "bowling"}],
+    hint: [{type: "fan", x: 280, y: 230, rot: 0}, {type: "wheel", x: 190, y: 40, tieA: "#2", tieB: "td:latch"}, {type: "bucket", x: 190, y: 210}],
+    items: [
+      {type: "wall", ax: 20, ay: 110, bx: 150, by: 128},
+      {type: "steel", id: "s1", x: 40, y: 99},
+      {type: "steel", id: "s2", x: 64, y: 102},
+      {type: "gate", id: "gt", ax: 156, ay: 88, bx: 156, by: 136},
+      {type: "windmill", id: "wm", x: 360, y: 230, link: "gt"},
+      {type: "trapdoor", id: "td", x: 250, y: 380, rot: 0},
+      {type: "bowling", id: "bw", x: 265, y: 359},
+      {type: "basket", id: "k", x: 262, y: 500, w: 64, h: 45, kind: "bowling"},
+    ],
+  },
 ];
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
@@ -3195,7 +3238,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 5, 5, 7, 6];
+const WORLD_SIZES = [10, 10, 5, 5, 7, 9];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
