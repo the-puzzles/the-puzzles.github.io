@@ -337,6 +337,12 @@ h1 {
            :transform="'translate(' + b.x + ' ' + b.y + ')'"
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
+          <g v-if="netted(b)" pointer-events="none" fill="none" stroke="#d6a26a" stroke-width="1.1" opacity=".9">
+            <path :d="'M' + (-b.r * .95) + ' ' + (-b.r * .3) + 'Q0 ' + (b.r * 1.5) + ' ' + (b.r * .95) + ' ' + (-b.r * .3)"></path>
+            <path :d="'M' + (-b.r * .7) + ' ' + (-b.r * .75) + 'Q' + (-b.r * .2) + ' ' + (b.r * .9) + ' 0 ' + b.r + 'Q' + (b.r * .2) + ' ' + (b.r * .9) + ' ' + (b.r * .7) + ' ' + (-b.r * .75)"></path>
+            <path :d="'M0 ' + (-b.r - 3) + 'L' + (-b.r * .7) + ' ' + (-b.r * .75) + 'M0 ' + (-b.r - 3) + 'L' + (b.r * .7) + ' ' + (-b.r * .75) + 'M0 ' + (-b.r - 3) + 'V' + b.r"></path>
+            <circle :cy="-b.r - 4" r="2.2" fill="#d6a26a"></circle>
+          </g>
           <circle v-if="isSel(b.item)" class="sel-ring" :r="b.r + 7"></circle>
           <g v-if="tying && tieMark(b)" pointer-events="none">
             <circle :class="'tie-ring ' + tieMark(b)" :r="b.r + 8"></circle>
@@ -2567,15 +2573,15 @@ const STRINGS = {
   p_motor:     { en: 'Motor', he: 'מנוע', es: 'Motor' },
   tieRope:     { en: 'Tying the rope', he: 'קושרים את החבל', es: 'Atando la cuerda' },
   tieWheel:    { en: 'Tying the rope wheel', he: 'קושרים את גלגלת החבל', es: 'Atando la rueda de cuerda' },
-  tieRopeHow:  { en: 'tap a ball, bucket or balloon (it hangs at the length it is now)', he: 'הקישו על כדור, דלי או בלון (הוא ייתלה באורך הנוכחי)', es: 'toca una bola, un cubo o un globo (colgará a la distancia actual)' },
-  tieWheelHow: { en: 'tap something on its left for the left strand and on its right for the right one', he: 'הקישו על משהו משמאלה לחבל השמאלי ומימינה לחבל הימני', es: 'toca algo a su izquierda para el lado izquierdo y a su derecha para el derecho' },
+  tieRopeHow:  { en: 'tap a bucket, a balloon or the big shears (it hangs at the length it is now)', he: 'הקישו על דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי)', es: 'toca un cubo, un globo o las tijeras grandes (colgará a la distancia actual)' },
+  tieWheelHow: { en: 'tap a bucket, balloon or big shears on its left for the left strand and on its right for the right one', he: 'הקישו על דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני', es: 'toca un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho' },
   tieLeft:     { en: 'Left', he: 'שמאל', es: 'Izquierda' },
   tieRight:    { en: 'Right', he: 'ימין', es: 'Derecha' },
   tiedTo:      { en: 'Tied to', he: 'קשור ל', es: 'Atada a' },
   notTied:     { en: 'Not tied yet', he: 'עדיין לא קשור', es: 'Aún sin atar' },
   done:        { en: 'Done', he: 'סיום', es: 'Listo' },
-  tieTo:       { en: 'Tie to a ball, bucket or balloon', he: 'קשרו לכדור, לדלי או לבלון', es: 'Atar a una bola, un cubo o un globo' },
-  tieHint:     { en: '🪢 Tap what to tie: a rope ties one thing, a rope wheel one thing on each side (tap again to untie). Tap it again when done.', he: '🪢 הקישו על מה לקשור: חבל קושר דבר אחד, גלגלת חבל דבר אחד מכל צד (הקשה נוספת מתירה). הקישו עליו שוב לסיום.', es: '🪢 Toca lo que quieras atar: una cuerda ata una cosa, una rueda de cuerda una a cada lado (otra vez para desatar). Tócala otra vez al terminar.' },
+  tieTo:       { en: 'Tie to a bucket, balloon or big shears', he: 'קשרו לדלי, לבלון או למספריים גדולים', es: 'Atar a un cubo, un globo o las tijeras grandes' },
+  tieHint:     { en: '🪢 Tap a bucket, balloon or big shears to tie it: a rope ties one, a rope wheel one on each side (tap again to untie).', he: '🪢 הקישו על דלי, בלון או מספריים גדולים כדי לקשור: חבל קושר אחד, גלגלת חבל אחד מכל צד (הקשה נוספת מתירה).', es: '🪢 Toca un cubo, un globo o las tijeras grandes para atarlo: una cuerda ata uno, una rueda de cuerda uno a cada lado (otra vez para desatar).' },
   beltTo:      { en: 'Belt to gears, conveyors or a pulley', he: 'רצועה לגלגלי שיניים, מסועים או גלגלת', es: 'Correa a engranajes, cintas o polea' },
   beltHint:    { en: '⚙️ Tap gears, conveyors or a pulley to belt them to it (tap again to remove). Tap it again when done.', he: '⚙️ הקישו על גלגלי שיניים, מסועים או גלגלת כדי לחבר אותם ברצועה (הקשה נוספת מסירה). הקישו עליו שוב לסיום.', es: '⚙️ Toca engranajes, cintas o una polea para unirlos con una correa (otra vez para quitarla). Tócalo otra vez al terminar.' },
   motorHint:   { en: '⚙️ Drives every conveyor belted to it. 💤 makes it wait for a ball to bump it; a wired button can start it.', he: '⚙️ מניע כל מסוע שמחובר אליו ברצועה. 💤 גורם לו לחכות שכדור ייתקל בו; כפתור מחובר יכול להפעיל אותו.', es: '⚙️ Mueve todas las cintas unidas a él. 💤 hace que espere a que una bola lo toque; un botón conectado puede arrancarlo.' },
@@ -2595,7 +2601,7 @@ const STRINGS = {
   p_knife:     { en: 'Knife', he: 'סכין', es: 'Cuchillo' },
   p_shears:    { en: 'Big shears', he: 'מספריים גדולים', es: 'Tijeras grandes' },
   p_bucket:    { en: 'Bucket', he: 'דלי', es: 'Cubo' },
-  wheelHint:   { en: '🛞 A rope runs over it, tying the nearest object on its left to the nearest on its right: when one goes down the other comes up. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה וקושר את החפץ הקרוב משמאלה לחפץ הקרוב מימינה: כשאחד יורד השני עולה. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima y ata el objeto más cercano a su izquierda con el más cercano a su derecha: cuando uno baja, el otro sube. Tijeras, un cuchillo o el fuego la cortan.' },
+  wheelHint:   { en: '🛞 A rope runs over it: tie a bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos. Tijeras, un cuchillo o el fuego la cortan.' },
   bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
   shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
@@ -2712,6 +2718,8 @@ const TRAY_GROUPS = [
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon', 'bucket'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
+// what a rope can be tied to: something with a handle, a string or a ring
+const TIEABLE = { bucket: true, balloon: true, shears: true };
 const WIRABLE = { scissors: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const BELT_SOURCES = { motor: true, windmill: true, gear: true };
 const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
@@ -2778,8 +2786,8 @@ function decodeChallenge(code) {
     const from = items[parseInt(l.substr(k, 2), 36)], to = items[parseInt(l.substr(k + 2, 2), 36)];
     if (from && to) {
       // a rope or rope wheel paired with a ball is tied to it (a wheel by the side the ball is on)
-      if (from.type === 'rope' && isBall(to.type)) from.tie = to.id;
-      else if (from.type === 'wheel' && isBall(to.type)) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
+      if (from.type === 'rope' && TIEABLE[to.type]) from.tie = to.id;
+      else if (from.type === 'wheel' && TIEABLE[to.type]) from[to.x < from.x ? 'tieA' : 'tieB'] = to.id;
       else if (BELT_TARGETS[from.type] && BELT_SOURCES[to.type]) from.drive = to.id;
       else from.link = to.id;
     }
@@ -3828,14 +3836,17 @@ const app = createApp({
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
     const ropeLines = () => world ? [
-      ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y })),
+      ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y + tieDy(r.ball) })),
       // a wheel's rope leaves its rim on each side
       ...world.wheels.filter(h => !h.cut).flatMap((h, i) => [h.a, h.b].map((o, k) => {
         if (!o || !o.alive) return null;
         const d = Math.hypot(o.x - h.x, o.y - h.y) || 1, side = k ? 1 : -1;
-        return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x, y2: o.y - (o.kind === 'bucket' ? 14 : 0) };
+        return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x, y2: o.y + tieDy(o) };
       }).filter(Boolean)),
     ] : [];
+    const tieDy = o => o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : 0;
+    // a ball a level's own rope holds sits in a little net, so it is clear how it hangs
+    const netted = b => world && !TIEABLE[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b)));
     const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
     const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
       .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
@@ -3920,7 +3931,7 @@ const app = createApp({
         e.stopPropagation();
         const m = placed.value.find(p => p.uid === tying.value);
         if (!m || it.part === m) { tying.value = null; return; }
-        if (!isBall(it.part ? it.part.type : it.type)) return;
+        if (!TIEABLE[it.part ? it.part.type : it.type]) return;
         const id = it.part ? 'u' + it.part.uid : it.id;
         if (m.type === 'rope') { if (m.tie === id) delete m.tie; else m.tie = id; tying.value = null; }
         else { const side = it.x < m.x ? 'tieA' : 'tieB'; if (m[side] === id) delete m[side]; else m[side] = id; if (m.tieA && m.tieB) tying.value = null; }
@@ -4007,7 +4018,7 @@ const app = createApp({
     }
     // a ball the rope being tied already holds is 'tied'; any other ball, bucket or balloon is 'can'
     function tieMark(b) {
-      const m = placed.value.find(p => p.uid === tying.value); if (!m || !isBall(b.kind)) return '';
+      const m = placed.value.find(p => p.uid === tying.value); if (!m || !TIEABLE[b.kind]) return '';
       const id = b.item.part ? 'u' + b.item.part.uid : b.item.id;
       return [m.tie, m.tieA, m.tieB].includes(id) ? 'tied' : 'can';
     }
@@ -4366,8 +4377,8 @@ const app = createApp({
       for (let k = 0; k + 3 < beltCode.length; k += 4) {
         const p = parts[parseInt(beltCode.substr(k, 2), 36)], it = items[parseInt(beltCode.substr(k + 2, 2), 36)];
         if (!p || !it || !it.id) continue;
-        if (p.type === 'rope' && isBall(it.type)) p.tie = it.id;
-        else if (p.type === 'wheel' && isBall(it.type)) p[it.x < p.x ? 'tieA' : 'tieB'] = it.id;
+        if (p.type === 'rope' && TIEABLE[it.type]) p.tie = it.id;
+        else if (p.type === 'wheel' && TIEABLE[it.type]) p[it.x < p.x ? 'tieA' : 'tieB'] = it.id;
         else p.belt = it.id;
       }
       placed.value = parts.map(p => ({ ...p, uid: uidSeq++ }));
@@ -4500,7 +4511,7 @@ const app = createApp({
       booms, goWow, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
-      statusText, statusClass, now, drawItems, liveBalls, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
+      statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
       trayDown, partDown, boardDown, rotate, flip, removeSel, clearParts, start, stop, goLevel, resetProgress, setLang,
     };
   },
