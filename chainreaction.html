@@ -611,7 +611,7 @@ h1 {
           <part-icon :type="t"></part-icon>
           <span class="w-name">{{ T('p_' + t) }}<i v-if="DEMOS[t]" class="w-play">{{ demo === t ? '⏹' : '▶' }}</i></span>
           <span class="w-eq">{{ guideText(t) }}</span>
-          <part-demo v-if="demo === t && DEMOS[t]" :type="t" :draw="drawItems"></part-demo>
+          <part-demo v-if="demo === t && DEMOS[t]" :type="t" :view="boardView" :bolt="zapBolt" :zap-at="zapAt"></part-demo>
         </div>
       </template>
       <div class="modal-row"><button class="btn ghost" @click="guideOpen = false">{{ T('close') }}</button></div>
@@ -3250,7 +3250,7 @@ const STRINGS = {
   p_rocket:    { en: 'Rocket', he: 'טיל', es: 'Cohete' },
   sleepTip:    { en: 'Sleep until a ball bumps it', he: 'לישון עד שכדור נוגע בו', es: 'Dormir hasta que una bola lo toque' },
   sleepHint:   { en: '💤 Sleeping: it starts working when a ball bumps into it.', he: '💤 ישן: הוא יתחיל לעבוד כשכדור ייתקל בו.', es: '💤 Dormido: empieza a funcionar cuando una bola lo toca.' },
-  rocketHint:  { en: '🚀 It blasts off the way it points when a ball hits it.', he: '🚀 הוא ממריא לכיוון שאליו הוא מצביע כשכדור פוגע בו.', es: '🚀 Despega hacia donde apunta cuando una bola lo golpea.' },
+  rocketHint:  { en: '🚀 It blasts off the way it points when a ball hits it, a button wired to it (🔌) is pressed, or fire reaches its tail.', he: '🚀 הוא ממריא לכיוון שאליו הוא מצביע כשכדור פוגע בו, כשלוחצים על כפתור שמחובר אליו (🔌), או כשאש מגיעה לזנב שלו.', es: '🚀 Despega hacia donde apunta cuando una bola lo golpea, se pulsa un botón conectado (🔌) o el fuego llega a su cola.' },
   p_portal:    { en: 'Portal', he: 'פורטל', es: 'Portal' },
   p_scissors:  { en: 'Scissors', he: 'מספריים', es: 'Tijeras' },
   p_wheel:     { en: 'Rope wheel', he: 'גלגלת חבל', es: 'Rueda de cuerda' },
@@ -3314,7 +3314,7 @@ const STRINGS = {
   guide_longplank: { en: '📏 A longer ramp, to bridge wider gaps.', he: '📏 רמפה ארוכה יותר, לגשר על פערים רחבים.', es: '📏 Una rampa más larga, para salvar huecos más anchos.' },
   guide_curve: { en: '↪️ A curved ramp that bends a ball’s path along its arc.', he: '↪️ רמפה מעוקלת שמכופפת את המסלול של כדור לאורך הקשת.', es: '↪️ Una rampa curva que dobla el camino de una bola a lo largo de su arco.' },
   guide_brick: { en: '🧱 A block that stops balls. Dynamite blows it apart.', he: '🧱 גוש שעוצר כדורים. דינמיט מפוצץ אותו.', es: '🧱 Un bloque que detiene las bolas. La dinamita lo hace volar.' },
-  guide_pin: { en: '📍 A small peg balls bounce off.', he: '📍 יתד קטנה שכדורים ניתזים ממנה.', es: '📍 Una clavija pequeña en la que rebotan las bolas.' },
+  guide_pin: { en: '📍 A pin: balls bounce off it, and its point pops balloons.', he: '📍 סיכה: כדורים ניתזים ממנה, והחוד שלה מפוצץ בלונים.', es: '📍 Un alfiler: las bolas rebotan en él y su punta revienta globos.' },
   guide_spring: { en: '🌀 Bounces whatever lands on it, the way it faces.', he: '🌀 מקפיץ את כל מה שנוחת עליו, לכיוון שאליו הוא פונה.', es: '🌀 Hace rebotar lo que cae en él, hacia donde mira.' },
   guide_bumper: { en: '🔴 Kicks a ball away harder than it came.', he: '🔴 בועט בכדור חזק יותר ממה שהגיע.', es: '🔴 Lanza una bola más fuerte de lo que llegó.' },
   guide_seesaw: { en: '⚖️ A ball landing on one end flings what sits on the other; a heavier ball flings harder.', he: '⚖️ כדור שנוחת על קצה אחד מעיף את מה שיושב על הקצה השני; כדור כבד יותר מעיף חזק יותר.', es: '⚖️ Una bola que cae en un extremo lanza lo que hay en el otro; una más pesada lanza más fuerte.' },
@@ -3325,7 +3325,7 @@ const STRINGS = {
   guide_portal: { en: '🌀 Comes in pairs: a ball entering one comes out of the other at the same speed and direction.', he: '🌀 בא בזוגות: כדור שנכנס לאחד יוצא מהשני באותה מהירות ובאותו כיוון.', es: '🌀 Van en pareja: una bola que entra en uno sale por el otro con la misma velocidad y dirección.' },
   guide_gate: { en: '🚧 A door that stays shut until the button or windmill wired to it (🔌) fires, then slides open.', he: '🚧 דלת שנשארת סגורה עד שהכפתור או טחנת הרוח שמחוברים אליה (🔌) מופעלים, ואז נפתחת.', es: '🚧 Una puerta que sigue cerrada hasta que se activa el botón o molino conectado (🔌), y entonces se abre.' },
   guide_rope: { en: '🪢 Holds a ball, bucket, balloon or big shears (🪢 to tie it). Cut or burn it to drop what it holds; tied over a rope wheel, it hangs it from the wheel.', he: '🪢 מחזיק כדור, דלי, בלון או מספריים גדולים (🪢 כדי לקשור). חתכו או שרפו אותו כדי להפיל את מה שהוא מחזיק; כשהוא עובר מעל גלגלת חבל, הוא תולה אותו מהגלגלת.', es: '🪢 Sostiene una bola, un cubo, un globo o las tijeras grandes (🪢 para atarlo). Córtala o quémala para soltar lo que sostiene; pasada por una rueda de cuerda, lo cuelga de la rueda.' },
-  guide_balloon: { en: '🎈 Floats up and can lift a light load. Pops on sharp edges, fire and blasts.', he: '🎈 צף למעלה ויכול להרים משא קל. מתפוצץ מלהבים, מאש ומפיצוצים.', es: '🎈 Flota hacia arriba y puede levantar algo ligero. Explota con filos, fuego y explosiones.' },
+  guide_balloon: { en: '🎈 Floats up instead of falling and slides along whatever is above it. Pins, blades, fire and blasts pop it.', he: '🎈 צף למעלה במקום ליפול, ומחליק לאורך מה שמעליו. סיכות, להבים, אש ופיצוצים מפוצצים אותו.', es: '🎈 Sube en vez de caer y se desliza por lo que tenga encima. Los alfileres, filos, el fuego y las explosiones lo revientan.' },
   guide_rubber: { en: '🔴 Very bouncy, and light: half a marble.', he: '🔴 קופצני מאוד, וקל: חצי גולה.', es: '🔴 Muy rebotona, y ligera: media canica.' },
   guide_marble: { en: '🔵 The everyday ball, and the unit of weight: 1 marble.', he: '🔵 הכדור הרגיל, ויחידת המשקל: גולה אחת.', es: '🔵 La bola de siempre, y la unidad de peso: 1 canica.' },
   guide_steel: { en: '⚪ Small and heavy, 2 marbles. Magnets pull it.', he: '⚪ קטן וכבד, 2 גולות. מגנטים מושכים אותו.', es: '⚪ Pequeña y pesada, 2 canicas. Los imanes la atraen.' },
@@ -4410,14 +4410,14 @@ const DEMOS = {
   barrier:   [...F, { type: 'barrier', x: 200, y: 240, rot: 30 }, { type: 'marble', x: 160, y: 160 }],
   plank:     [...F, { type: 'plank', x: 200, y: 230, rot: 15 }, { type: 'marble', x: 160, y: 170 }],
   longplank: [...F, { type: 'longplank', x: 200, y: 240, rot: 15 }, { type: 'marble', x: 130, y: 180 }],
-  curve:     [...F, { type: 'curve', x: 200, y: 240, rot: 0 }, { type: 'marble', x: 165, y: 160 }],
+  curve:     [...F, { type: 'curve', x: 240, y: 266, rot: 0 }, { type: 'marble', x: 266, y: 150 }],
   brick:     [...F, { type: 'plank', x: 150, y: 220, rot: 30 }, { type: 'marble', x: 118, y: 170 }, { type: 'brick', x: 240, y: 278 }],
-  pin:       [...F, { type: 'pin', x: 200, y: 230, rot: 0 }, { type: 'marble', x: 196, y: 150 }],
+  pin:       [...F, { type: 'pin', x: 150, y: 220, rot: 300 }, { type: 'marble', x: 146, y: 150 }, { type: 'pin', x: 260, y: 170, rot: 90 }, { type: 'balloon', x: 262, y: 285 }],
   spring:    [...F, { type: 'spring', x: 200, y: 280, rot: 0 }, { type: 'rubber', x: 200, y: 160 }],
   bumper:    [...F, { type: 'bumper', x: 200, y: 250 }, { type: 'marble', x: 192, y: 150 }],
   seesaw:    [...F, { type: 'seesaw', x: 200, y: 285, rot: 0 }, { type: 'marble', x: 138, y: 268 }, { type: 'bowling', x: 262, y: 150 }],
   punch:     [...F, { type: 'punch', id: 'pu', x: 160, y: 286 }, { type: 'marble', x: 150, y: 200 }, { type: 'rubber', x: 205, y: 288 }],
-  rocket:    [...F, { type: 'rocket', x: 170, y: 285, rot: 300 }, { type: 'marble', x: 150, y: 170 }],
+  rocket:    [...F, { type: 'button', id: 'b', x: 110, y: 297, link: 'r1' }, { type: 'marble', x: 110, y: 160 }, { type: 'rocket', id: 'r1', x: 160, y: 270, rot: 270 }, { type: 'candle', x: 230, y: 290, flip: true }, { type: 'rocket', id: 'r2', x: 240, y: 266, rot: 270 }],
   button:    [...F, { type: 'button', id: 'b', x: 200, y: 297, link: 'lp' }, { type: 'marble', x: 200, y: 160 }, { type: 'lamp', id: 'lp', x: 120, y: 230, rot: 0 }],
   windmill:  [...F, { type: 'fan', x: 110, y: 240, rot: 0 }, { type: 'windmill', id: 'wm', x: 230, y: 240, link: 'gt' }, { type: 'marble', x: 280, y: 188 }, { type: 'gate', id: 'gt', ax: 255, ay: 200, bx: 305, by: 200 }],
   motor:     [...F, { type: 'motor', id: 'mo', x: 120, y: 220 }, { type: 'conveyor', id: 'cv', x: 210, y: 270, drive: 'mo' }, { type: 'marble', x: 170, y: 255 }],
@@ -4430,7 +4430,7 @@ const DEMOS = {
   gate:      [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'gt' }, { type: 'marble', x: 150, y: 160 }, { type: 'gate', id: 'gt', ax: 230, ay: 230, bx: 290, by: 230 }, { type: 'steel', x: 262, y: 218 }],
   trapdoor:  [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'td' }, { type: 'marble', x: 150, y: 160 }, { type: 'trapdoor', id: 'td', x: 260, y: 220, rot: 0 }, { type: 'steel', x: 270, y: 206 }],
   rope:      [...F, { type: 'rope', id: 'r', x: 200, y: 160, rot: 0 }, { type: 'marble', x: 300, y: 160 }],
-  wheel:     [...F, { type: 'wheel', id: 'w', x: 200, y: 160, tieA: 'bk', tieB: 'm' }, { type: 'bucket', id: 'bk', x: 160, y: 250 }, { type: 'marble', id: 'm', x: 240, y: 280 }, { type: 'steel', x: 160, y: 170 }],
+  wheel:     [...F, { type: 'wheel', id: 'w1', x: 120, y: 150, tieA: 'm', tieB: 'w2' }, { type: 'wheel', id: 'w2', x: 200, y: 165, tieA: 'w1', tieB: 'w3', hang: 'bk' }, { type: 'wheel', id: 'w3', x: 280, y: 150, tieA: 'w2', tieB: 's' }, { type: 'bucket', id: 'bk', x: 200, y: 200 }, { type: 'marble', id: 'm', x: 120, y: 225 }, { type: 'marble', id: 's', x: 280, y: 225 }],
   bucket:    [...F, { type: 'bucket', id: 'bk', x: 200, y: 285 }, { type: 'steel', x: 200, y: 160 }, { type: 'marble', x: 200, y: 120 }],
   scissors:  [...F, { type: 'rope', id: 'r', x: 150, y: 160, rot: 0 }, { type: 'marble', x: 250, y: 160 }, { type: 'scissors', x: 180, y: 210, rot: 0 }],
   eshears:   [...F, { type: 'button', id: 'b', x: 150, y: 297, link: 'es' }, { type: 'marble', x: 150, y: 160 }, { type: 'rope', id: 'r', x: 270, y: 160, rot: 90 }, { type: 'steel', x: 270, y: 260 }, { type: 'eshears', id: 'es', x: 285, y: 210, rot: 180 }],
@@ -4441,7 +4441,7 @@ const DEMOS = {
   candle:    [...F, { type: 'candle', x: 200, y: 290, flip: true }, { type: 'rope', x: 205, y: 170, rot: 90 }, { type: 'steel', x: 205, y: 280 }],
   cannon:    [...F, { type: 'candle', x: 150, y: 290, flip: true }, { type: 'cannon', x: 174, y: 271, rot: 330 }, { type: 'target', id: 't', x: 290, y: 200 }],
   dynamite:  [...F, { type: 'candle', x: 165, y: 295, flip: true }, { type: 'dynamite', x: 180, y: 287 }, { type: 'brick', x: 215, y: 278 }, { type: 'brick', x: 215, y: 234 }],
-  balloon:   [...F, { type: 'balloon', x: 200, y: 280 }],
+  balloon:   [...F, { type: 'plank', x: 200, y: 215, rot: 340 }, { type: 'balloon', x: 160, y: 285 }, { type: 'pin', x: 262, y: 165, rot: 0 }],
   rubber:    [...F, { type: 'rubber', x: 200, y: 160 }],
   marble:    [...F, { type: 'plank', x: 180, y: 230, rot: 20 }, { type: 'marble', x: 140, y: 190 }],
   steel:     [...F, { type: 'magnet', x: 270, y: 285 }, { type: 'steel', x: 170, y: 290 }, { type: 'marble', x: 140, y: 290 }],
@@ -4758,22 +4758,27 @@ const app = createApp({
     // a ball that touches a danger zone gets zapped: the run is over, so this plays on its own clock
     const zap = ref(null);
     let zapRaf = 0;
-    function startZap() {
-      const z = world.dangers.find(d => d.hit); if (!z) return;
+    function zapFrom(w) {
+      const z = w.dangers.find(d => d.hit); if (!z) return null;
       let best = null;
       for (const b of world.balls) {
         if (!b.alive) continue;
         const d = Math.hypot(Math.max(Math.abs(b.x - z.x) - z.hw, 0), Math.max(Math.abs(b.y - z.y) - z.hh, 0)) - b.r;
         if (!best || d < best.d) best = { d, b };
       }
-      if (!best) return;
-      const { x, y } = best.b, t0 = performance.now();
+      if (!best) return null;
+      const { x, y } = best.b;
       // the bolt runs from the ball to the nearest point of the zone
-      const zx = Math.max(z.x - z.hw, Math.min(z.x + z.hw, x)), zy = Math.max(z.y - z.hh, Math.min(z.y + z.hh, y));
+      return { x, y, zx: Math.max(z.x - z.hw, Math.min(z.x + z.hw, x)), zy: Math.max(z.y - z.hh, Math.min(z.y + z.hh, y)), zone: z };
+    }
+    const zapAt = (z, f) => ({ ...z, f, flick: Math.floor(f * 30) % 2 });
+    function startZap() {
+      const z = zapFrom(world); if (!z) return;
+      const t0 = performance.now();
       const tick = () => {
         const f = (performance.now() - t0) / 900;
         if (f >= 1) { zap.value = null; zapRaf = 0; return; }
-        zap.value = { x, y, zx, zy, f, flick: Math.floor(f * 30) % 2, zone: z };
+        zap.value = zapAt(z, f);
         zapRaf = requestAnimationFrame(tick);
       };
       cancelAnimationFrame(zapRaf); tick();
@@ -5036,6 +5041,8 @@ const app = createApp({
     const weightsOpen = ref(null);
     // the parts guide: a part's own help line where it has one, otherwise its guide line
     const guideOpen = ref(false), demo = ref(null), guideAll = ref(false);
+    const BOARD_VIEW = { drawItems: () => drawItems(), ropeLines, ropeChains, ropeFx, liveBalls, netted: b => netted(b), booms, dusts, pops, zapFrom: () => zapFrom(world) };
+    function boardView(w, name, ...args) { const keep = world; world = w; try { return BOARD_VIEW[name](...args); } finally { world = keep; } }
     // in a level the guide opens on that level's own parts: on the board, in the tray and placed
     const guideTypes = computed(() => {
       const lv = level.value; if (!lv || lv.sandbox) return null;
@@ -5485,7 +5492,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, guideOpen, guideText, demo, DEMOS, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
@@ -5496,37 +5503,67 @@ const app = createApp({
 app.component('part-shape', PartShape);
 // a part's demo in the guide: its scene run by the real engine, starting over every few seconds
 app.component('part-demo', {
-  props: ['type', 'draw'],
+  props: ['type', 'view', 'bolt', 'zapAt'],
   template: `<svg class="w-demo" viewBox="85 130 230 175">
-    <g v-for="it in items()" :key="it.key" :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"><g is="vue:part-shape" :it="it" :time="now()"></g></g>
-    <line v-for="(r, k) in ropes()" :key="'r' + k" :x1="r[0]" :y1="r[1]" :x2="r[2]" :y2="r[3]" stroke="#d6a26a" stroke-width="2.2" stroke-linecap="round"></line>
-    <g v-for="b in balls()" :key="b.item.key" :transform="'translate(' + b.x + ' ' + b.y + ')'"><g is="vue:part-shape" :it="b" :time="now()"></g></g>
+    <g v-for="it in v('drawItems')" :key="it.key" :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"><g is="vue:part-shape" :it="it" :time="now()"></g></g>
+    <line v-for="r in v('ropeLines')" :key="r.key" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" :stroke="r.burnt ? '#4a3424' : '#d6a26a'" stroke-width="2.2" stroke-linecap="round"></line>
+    <polyline v-for="c in v('ropeChains')" :key="c.key" :points="c.points" fill="none" :stroke="c.burnt ? '#4a3424' : '#d6a26a'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+    <g v-for="f in v('ropeFx')" :key="f.key" :transform="'translate(' + f.x + ' ' + f.y + ')'">
+      <circle v-for="(p, j) in f.puffs" :key="j" :cx="p.x" :cy="p.y" :r="p.r" fill="#9ca3af" :opacity="p.o"></circle>
+      <g v-if="f.flame" :transform="'scale(' + f.flame + ')'">
+        <path d="M0 -11C5 -6 6 -1 0 3C-6 -1 -5 -6 0 -11Z" fill="#f97316" opacity=".9"></path>
+        <path d="M0 -6C2.5 -3 3 0 0 2C-3 0 -2.5 -3 0 -6Z" fill="#fde047"></path>
+      </g>
+    </g>
+    <g v-for="b in v('liveBalls')" :key="b.item.key" :transform="'translate(' + b.x + ' ' + b.y + ')'">
+      <g is="vue:part-shape" :it="b" :time="now()"></g>
+      <g v-if="v('netted', b)" fill="none" stroke="#d6a26a" stroke-width="1.1" opacity=".9">
+        <path :d="'M' + (-b.r * .95) + ' ' + (-b.r * .3) + 'Q0 ' + (b.r * 1.5) + ' ' + (b.r * .95) + ' ' + (-b.r * .3)"></path>
+        <path :d="'M0 ' + (-b.r - 3) + 'L' + (-b.r * .7) + ' ' + (-b.r * .75) + 'M0 ' + (-b.r - 3) + 'L' + (b.r * .7) + ' ' + (-b.r * .75) + 'M0 ' + (-b.r - 3) + 'V' + b.r"></path>
+        <circle :cy="-b.r - 4" r="2.2" fill="#d6a26a"></circle>
+      </g>
+    </g>
+    <g v-for="(b, i) in v('booms')" :key="'boom' + i" :transform="'translate(' + b.x + ' ' + b.y + ')'">
+      <circle :r="20 + b.f * 110" fill="#fb923c" :opacity=".55 * (1 - b.f)"></circle>
+      <circle :r="10 + b.f * 60" fill="#fde047" :opacity=".8 * (1 - b.f)"></circle>
+    </g>
+    <g v-if="zap()">
+      <rect x="85" y="130" width="230" height="175" fill="#ef4444" :opacity=".38 * Math.abs(Math.sin(zap().f * Math.PI * 3)) * (1 - zap().f * .6)"></rect>
+      <rect :x="zap().zone.x - zap().zone.hw - 4" :y="zap().zone.y - zap().zone.hh - 4" :width="zap().zone.hw * 2 + 8" :height="zap().zone.hh * 2 + 8" rx="6"
+            fill="none" stroke="#f87171" stroke-width="3" :opacity="(1 - zap().f) * (zap().flick ? 1 : .5)"></rect>
+      <path v-if="zap().f < .6" :d="bolt(zap())" fill="none" stroke="#fde047" stroke-width="3" stroke-linejoin="round" :opacity="zap().flick ? 1 : .55"></path>
+      <g :transform="'translate(' + zap().x + ' ' + zap().y + ')'">
+        <circle :r="10 + zap().f * 40" fill="#ef4444" :opacity=".45 * (1 - zap().f)"></circle>
+        <circle :r="6 + zap().f * 70" fill="none" stroke="#fca5a5" stroke-width="2" :opacity="1 - zap().f"></circle>
+      </g>
+    </g>
+    <circle v-for="(d, i) in v('dusts')" :key="'dust' + i" :cx="d.x" :cy="d.y" :r="d.r" fill="#a8a29e" :opacity="d.o"></circle>
+    <g v-for="(p, i) in v('pops')" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
+      <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)" stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
+    </g>
   </svg>`,
   setup(props) {
     const tick = ref(0);
-    let world = null, raf = 0, last = null, overAt = null;
-    const make = () => { world = buildWorld({ items: DEMOS[props.type], balls: [], goals: [], inv: {} }, []); overAt = null; };
+    let world = null, raf = 0, last = null, overAt = null, zapped = null;
+    const make = () => { world = buildWorld({ items: DEMOS[props.type], balls: [], goals: [], inv: {} }, []); overAt = null; zapped = null; };
     make();
     const loop = ts => {
       const dt = Math.min(0.05, last === null ? 0 : (ts - last) / 1000); last = ts;
       for (let n = Math.round(dt / DT); n > 0; n--) step(world);
       world.events.length = 0;
-      // start over once the scene has settled and every flame has burnt down (a swinging rope never settles)
+      if (world.failed === 'danger' && !zapped) { const z = props.view(world, 'zapFrom'); zapped = z && { z, t: world.t }; }
+      // start over once the scene has settled, every flame has burnt down and a zap has played (a swinging rope never settles)
       if (world.over && overAt === null) overAt = world.t;
-      if ((overAt !== null && world.t - overAt > 0.8 && !world.candles.some(k => k.lit)) || world.t > 12) make();
+      if ((overAt !== null && world.t - overAt > (zapped ? 1.2 : 0.8) && !world.candles.some(k => k.lit)) || world.t > 12) make();
       tick.value++;
       raf = requestAnimationFrame(loop);
     };
     onMounted(() => { raf = requestAnimationFrame(loop); });
     onBeforeUnmount(() => cancelAnimationFrame(raf));
-    const items = () => { tick.value; return props.draw(world); };
-    const balls = () => { tick.value; return world.balls.filter(b => b.alive); };
-    const ropes = () => { tick.value; return [
-      ...world.ropes.filter(r => !r.cut && r.ball && r.ball.alive).flatMap(r => ropeSegs(r).map(s => s.slice(0, 4))),
-      ...world.wheels.filter(h => h.run && h.run.ws[0] === h && !h.run.cut && h.run.a && h.run.b).flatMap(h => runSegs(h.run).map(s => s.slice(0, 4))),
-    ]; };
+    const v = (name, ...args) => { tick.value; return props.view(world, name, ...args); };
+    const zap = () => { tick.value; if (!zapped) return null; const f = (world.t - zapped.t) / 0.9; return f < 1 ? props.zapAt(zapped.z, f) : null; };
     const now = () => { tick.value; return world.t; };
-    return { items, balls, ropes, now };
+    return { v, zap, now };
   },
 });
 // a template string keeps viewBox camel-cased; in-DOM templates lowercase it and SVG then ignores it
