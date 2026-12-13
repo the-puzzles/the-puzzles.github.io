@@ -949,7 +949,8 @@ function buildWorld(level, placed) {
     if (chosen(h.tieA)) { la = chosen(h.tieA); da = Math.hypot(la.x - h.x, la.y - h.y); }
     if (chosen(h.tieB)) { lb = chosen(h.tieB); db = Math.hypot(lb.x - h.x, lb.y - h.y); }
     for (const b of w.balls) {
-      if (h.placed || h.prev && h.next || b === la || b === lb || (h.tieA && la && b.x < h.x) || (h.tieB && lb && b.x >= h.x)) continue;
+      // a wheel that names what it ties (a placed one, or a level's with a tie) never grabs whatever is nearest
+      if (h.placed || h.tieA || h.tieB || h.prev && h.next || b === la || b === lb || (h.tieA && la && b.x < h.x) || (h.tieB && lb && b.x >= h.x)) continue;
       const d = Math.hypot(b.x - h.x, b.y - h.y);
       if (!free(b)) continue;
       if (b.x < h.x && d < da) { da = d; la = b; }
