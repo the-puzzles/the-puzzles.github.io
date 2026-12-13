@@ -1256,6 +1256,7 @@ function placeLatch(l, deg) {
 }
 // a pulled latch's pin comes LATCH_TRAVEL out along the rope over LATCH_T seconds before the door drops
 const LATCH_T = 0.5, LATCH_TRAVEL = 40, PIN_JAM = 16;
+const HINGE_DRAG = 4;
 const TRAP_M = 3, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
@@ -1725,7 +1726,7 @@ function step(w) {
       const q = segDist(b.x, b.y, g);
       if (q.d < b.r + g.t + 3 && q.u > 0 && q.u < 1 && b.y < q.py) r.m += b.m * q.u * 90 / ring;
     }
-    r.vy += G * DT; r.x += r.vx * DT; r.y += r.vy * DT;
+    r.vy += G * DT; r.vx *= 1 - HINGE_DRAG * DT; r.vy *= 1 - HINGE_DRAG * DT; r.x += r.vx * DT; r.y += r.vy * DT;
     projectRing(r.gate);
     // a creak each time the door has really turned (about 11°), not for every small wobble
     if (Math.abs(r.gate.theta - (r.gate.creakTh ?? 0)) > 0.2) { r.gate.creakTh = r.gate.theta; w.events.push({ t: 'hinge' }); }
