@@ -1675,6 +1675,13 @@ function step(w) {
   if (w.trapRings) for (const r of Object.values(w.trapRings)) {
     if (r.latch) continue;
     if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
+    const g = r.gate, ring = Math.hypot(RING_X, RING_Y);
+    r.m = TRAP_M;
+    for (const b of w.balls) {
+      if (!b.alive || b.held) continue;
+      const q = segDist(b.x, b.y, g);
+      if (q.d < b.r + g.t + 3 && q.u > 0 && q.u < 1 && b.y < q.py) r.m += b.m * q.u * 90 / ring;
+    }
     r.vy += G * DT; r.x += r.vx * DT; r.y += r.vy * DT;
     projectRing(r.gate);
   }
