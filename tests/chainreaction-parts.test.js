@@ -109,3 +109,61 @@ test('a wheel between two others rides free only with a weight hung from it, on 
   const cut = go({ hang: 'bk' }, [{ type: 'knife', x: 180, y: 300, rot: 0 }]);
   assert.ok(!cut.wheels[1].free && ball(cut, 'L').y > 240, 'a knife across the hanger drops the bucket and the wheel stops');
 });
+
+// a steel ball on a trapdoor, a rope wheel above whose rope goes to the door (or its latch) and to a bucket
+const trapRig = (tie, wheelX, extra = []) => [{ type: 'trapdoor', id: 'td', x: 100, y: 300, rot: 0 }, { type: 'steel', id: 's', x: 120, y: 286 },
+  { type: 'wheel', id: 'w', x: wheelX, y: 60, tieA: tie, tieB: 'bk' }, { type: 'bucket', id: 'bk', x: 300, y: 300 }, ...extra];
+
+test('a heavy enough pull draws a latch pin out, the bucket sinking, and only then does the door drop', () => {
+  assert.ok(!run(trapRig('td:latch', 300), 3).gates.td.open, 'an empty bucket (3 marbles) does not pull the pin');
+  const w = A.buildWorld({ items: trapRig('td:latch', 300, [{ type: 'marble', id: 'm', x: 300, y: 150 }]), balls: [], goals: [], inv: {} }, []);
+  let pullT = null, openT = null, y0 = null;
+  for (let i = 0; i < 240 * 4; i++) { A.step(w); const l = w.gates.td.latch; if (pullT === null && l.pullT !== undefined) { pullT = w.t; y0 = ball(w, 'bk').y; } if (openT === null && w.gates.td.open) openT = w.t; }
+  assert.ok(pullT !== null && openT - pullT > 0.4, 'the pin takes a moment to come out');
+  assert.ok(ball(w, 'bk').y - y0 > 30, 'the bucket sinks as the pin comes out and after');
+  assert.ok(w.gates.td.latch.free, 'once out, the pin rides on the rope');
+});
+
+test('a rope wheel above the ring lifts the door on its hinge; one far to the side cannot', () => {
+  const lifted = w => w.gates.td.theta * 180 / Math.PI;
+  // one wheel straight above the ring, a second above the bucket, the rope running across between them
+  const above = run([{ type: 'trapdoor', id: 'td', x: 100, y: 300, rot: 0 }, { type: 'steel', id: 's', x: 120, y: 286 },
+    { type: 'wheel', id: 'w1', x: 136, y: 60, tieA: 'td', tieB: 'w2' }, { type: 'wheel', id: 'w2', x: 300, y: 60, tieB: 'bk' },
+    // the door (3) and the steel ball on it (1.6 at the ring) need more than a bucket with a marble: one with a steel ball (5)
+    { type: 'bucket', id: 'bk', x: 300, y: 300 }, { type: 'steel', id: 'm', x: 300, y: 150 }], 3);
+  assert.ok(lifted(above) < -10, 'pulled from above, the door lifts');
+  const side = run(trapRig('td', 380, [{ type: 'marble', id: 'm', x: 300, y: 150 }, { type: 'wheel', id: 'w2', x: 300, y: 60 }]), 3);
+  assert.ok(lifted(side) > -3, 'pulled almost sideways, it hardly moves');
+});
+
+test('what rests on a trapdoor weighs on its ring, more the further from the hinge', () => {
+  const ringWeight = x => { const w = A.buildWorld({ items: [{ type: 'trapdoor', id: 'td', x: 100, y: 300, rot: 0 }, { type: 'bowling', id: 'b', x, y: 279 }], balls: [], goals: [], inv: {} }, []); for (let i = 0; i < 120; i++) A.step(w); return w.gates.td.ring.m; };
+  assert.ok(ringWeight(120) > ringWeight(70) && ringWeight(70) > 3, 'a bowling ball near the free end counts more than one near the hinge');
+});
+
+test("an open trapdoor's door still hangs from its hinge and blocks", () => {
+  // a button drops the door open, then a ball rolls toward where it hangs
+  const items = [{ type: 'trapdoor', id: 'td', x: 200, y: 200, rot: 0 }, { type: 'button', id: 'bt', x: 60, y: 497, link: 'td' }, { type: 'marble', x: 60, y: 440 },
+    { type: 'wall', ax: 20, ay: 260, bx: 150, by: 280 }, { type: 'steel', id: 's', x: 30, y: 245 }];
+  const w = run(items, 3);
+  assert.ok(w.gates.td.open && ball(w, 's').x < 160, 'the steel ball stops against the hanging door');
+});
+
+test('a placed gate holds until the button wired to it fires', () => {
+  const items = [{ type: 'marble', id: 'm', x: 200, y: 200 }];
+  const shut = A.buildWorld({ items, balls: [], goals: [], inv: {} }, [{ uid: 1, type: 'gate', x: 200, y: 250, rot: 0 }]);
+  for (let i = 0; i < 240; i++) A.step(shut);
+  assert.ok(ball(shut, 'm').y < 250, 'the ball rests on the shut gate');
+  const wired = A.buildWorld({ items: [...items, { type: 'button', id: 'b', x: 80, y: 497, link: 'u1' }, { type: 'marble', x: 80, y: 430 }], balls: [], goals: [], inv: {} }, [{ uid: 1, type: 'gate', x: 200, y: 250, rot: 0 }]);
+  for (let i = 0; i < 480; i++) A.step(wired);
+  assert.ok(wired.gates.u1.open && ball(wired, 'm').y > 400, 'the button opens it and the ball falls through');
+});
+
+test('a plank can be made longer, and links keep its length', () => {
+  const w = A.buildWorld({ items: [{ type: 'plank', x: 200, y: 200, rot: 0, len: 240 }], balls: [], goals: [], inv: {} }, []);
+  const s = w.segs[w.segs.length - 1];
+  assert.strictEqual(Math.round(Math.hypot(s.bx - s.ax, s.by - s.ay)), 240);
+  const at = o => ({ x: 200, y: 200, rot: 0, flip: false, ...o });
+  const lv = A.decodeChallenge(A.encodeChallenge([at({ uid: 1, type: 'plank', len: 240 }), at({ uid: 2, type: 'marble', y: 100 }), at({ uid: 3, type: 'basket', y: 480 })], [], 0));
+  assert.strictEqual(lv.items[0].len, 240);
+});
