@@ -47,15 +47,26 @@ function levelsToCheck(args) {
   return changed;
 }
 
+// a hint's parts tie to each other by their place in it ('#1'), so leaving parts out renumbers those ties
+// (a tie to a part left out is dropped)
+const TIES = ['tie', 'tieA', 'tieB', 'over', 'hang'];
+function without(hint, drop) {
+  const keep = hint.map((_, k) => k).filter(k => !drop.includes(k));
+  return keep.map(k => {
+    const p = { ...hint[k] };
+    for (const f of TIES) if (typeof p[f] === 'string' && p[f][0] === '#') { const at = keep.indexOf(+p[f].slice(1)); if (at < 0) delete p[f]; else p[f] = '#' + at; }
+    return p;
+  });
+}
 // how forgiving the hint is: each part nudged one grid step each way (and one rotation step), the rest left alone
 function tolerance(L, maxT) {
   const NUDGES = [[0, 10], [0, 20], [-10, 0], [10, 0], [-10, 10], [10, 10], [0, -10], [-20, 0], [20, 0], [0, -20]];
   const fit = p => { if (!A.overlapsBall(L, p)) return p; for (const [dx, dy] of NUDGES) { const q = { ...p, x: p.x + dx, y: p.y + dy }; if (!A.overlapsBall(L, q)) return q; } return null; };
   return L.hint.map((h, i) => {
-    const rest = L.hint.filter((_, j) => j !== i), st = A.PART[h.type].step || 0, tries = [];
+    const st = A.PART[h.type].step || 0, tries = [];
     for (const dx of [-10, 0, 10]) for (const dy of [-10, 0, 10]) if (dx || dy) tries.push({ ...h, x: h.x + dx, y: h.y + dy });
     if (st) { tries.push({ ...h, rot: ((h.rot || 0) + st) % 360 }); tries.push({ ...h, rot: ((h.rot || 0) - st + 360) % 360 }); }
-    return { type: h.type, ok: tries.map(fit).filter(p => p && sim(L, [...rest, p], { maxT }).win).length, of: tries.length };
+    return { type: h.type, ok: tries.map(fit).filter(p => p && sim(L, L.hint.map((q, j) => j === i ? p : q), { maxT }).win).length, of: tries.length };
   });
 }
 
@@ -66,7 +77,7 @@ async function shortcutSearches(levels) {
     // one part alone only counts as a shortcut when the hint needs more than one
     if (hint.length > 1) for (const t of Object.keys(L.inv)) tasks.push({ level: i, label: `one ${t} alone`, base: [], type: t, maxT });
     for (let a = 0; a < hint.length; a++) for (let b = a + 1; b < hint.length; b++) {
-      const base = hint.filter((_, k) => k !== a && k !== b);
+      const base = without(hint, [a, b]);
       for (const t of Object.keys(L.inv)) {
         if (base.filter(p => p.type === t).length >= L.inv[t]) continue;
         tasks.push({ level: i, label: `${hint[a].type} + ${hint[b].type} → one ${t}`, base, type: t, maxT });
@@ -103,11 +114,11 @@ async function shortcutSearches(levels) {
     // a search run still going well after the hint's finish has failed; forgiveness gets the full time,
     // since a nudged part may only make the machine slower (a deeper candle fires its cannon later)
     L.maxT = Math.max(10, r.t + 5);
-    const without = L.hint.filter((_, j) => sim(L, L.hint.filter((_, k) => k !== j), { maxT: L.maxT }).win).map(p => p.type);
-    if (without.length) problems.push(`${name}: still solved without its ${without.join(', ')}`);
+    const spare = L.hint.filter((_, j) => sim(L, without(L.hint, [j]), { maxT: L.maxT }).win).map(p => p.type);
+    if (spare.length) problems.push(`${name}: still solved without its ${spare.join(', ')}`);
     const t = tolerance(L, 12), worst = Math.min(...t.map(p => p.ok / p.of));
     if (worst < FAIL_BELOW) problems.push(`${name}: the hint forgives only ${Math.round(worst * 100)}% of small nudges`);
-    rows.push({ name, worst, parts: t.map(p => `${p.type} ${p.ok}/${p.of}`).join(', '), without });
+    rows.push({ name, worst, parts: t.map(p => `${p.type} ${p.ok}/${p.of}`).join(', '), without: spare });
     console.log(`${name}: ${Math.round(worst * 100)}% (${rows[rows.length - 1].parts})`);
   }
   const found = await shortcutSearches(levels.filter(i => A.LEVELS[i].maxT));
