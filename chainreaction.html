@@ -1081,7 +1081,7 @@ function burn(w, live) {
   for (const c of w.candles) {
     if (c.lit || c.spent) continue;
     c.heat = near(c.fx, c.fy, FIRE_R) && !c.windT ? c.heat + DT : 0;
-    if (c.heat > CATCH_T) { c.lit = true; c.litT = w.t; w.events.push({ t: 'ignite' }); }
+    if (c.heat > CATCH_T) { c.lit = true; c.litT = w.t; w.events.push({ t: 'flame' }); }
   }
   for (const r of w.ropes) {
     if (r.cut) continue;
@@ -1089,7 +1089,7 @@ function burn(w, live) {
       const q = segDist(fx, fy, { ax, ay, bx, by });
       return q.d < FIRE_R && q.py - fy < FIRE_DOWN;
     }));
-    if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
+    if (hit) { r.cut = true; w.events.push({ t: 'burn' }); }
   }
   for (const h of w.wheels) {
     if (!h.run || h.run.ws[0] !== h || h.run.cut) continue;
@@ -4103,6 +4103,8 @@ const Sound = (() => {
     boom: () => { noise({ dur: 0.9, vol: 0.7, f: 160, q: 0.4 }); tone({ f: 90, f2: 35, type: 'sine', dur: 0.6, vol: 0.4 }); },
     punch: () => { noise({ dur: 0.08, vol: 0.4, f: 900, q: 1 }); tone({ f: 260, f2: 120, type: 'square', dur: 0.1, vol: 0.08 }); },
     motor: () => { tone({ f: 70, f2: 140, type: 'sawtooth', dur: 0.5, vol: 0.06 }); tone({ f: 140, f2: 280, type: 'square', dur: 0.4, vol: 0.03 }); },
+    flame: () => { noise({ dur: 0.35, vol: 0.06, f: 1100, q: 0.6 }); tone({ f: 300, f2: 420, type: 'sine', dur: 0.25, vol: 0.025 }); },
+    burn: () => { [0, 0.05, 0.11, 0.18].forEach((d, k) => noise({ dur: 0.04, vol: 0.12 - k * 0.02, f: 2600 + k * 500, q: 3, delay: d })); },
     ignite: () => { noise({ dur: 0.5, vol: 0.3, f: 700, q: 0.5 }); tone({ f: 200, f2: 520, type: 'sawtooth', dur: 0.3, vol: 0.05 }); },
     rocket: () => { noise({ dur: 0.6, vol: 0.35, f: 500, q: 0.4 }); tone({ f: 90, f2: 300, type: 'sawtooth', dur: 0.45, vol: 0.07 }); },
     warp: () => tone({ f: 280, f2: 1400, type: 'sine', dur: 0.22, vol: 0.12 }),
