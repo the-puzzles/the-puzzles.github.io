@@ -1252,7 +1252,7 @@ function placeLatch(l, deg) {
   l.x = f.x + lx * f.c - ly * f.s; l.y = f.y + lx * f.s + ly * f.c;
 }
 // a pulled latch's pin comes LATCH_TRAVEL out along the rope over LATCH_T seconds before the door drops
-const LATCH_T = 0.5, LATCH_TRAVEL = 40;
+const LATCH_T = 0.5, LATCH_TRAVEL = 40, PIN_JAM = 16;
 const TRAP_M = 3, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
@@ -1313,7 +1313,25 @@ function holdWheel(w, h) {
   const latch = a.latch ? a : b.latch ? b : null, far = latch === a ? b : a;
   if (latch && !latch.gate.open && latch.pullT === undefined && !far.latch && !far.ring && far.m > LATCH_PULL && runLength(run) >= run.L - 1) {
     const p = latch === a ? run.ws[0] : run.ws[run.ws.length - 1], d = Math.hypot(p.x - latch.x, p.y - latch.y) || 1;
-    latch.pullT = w.t; latch.base = { x: latch.x, y: latch.y }; latch.dir = { x: (p.x - latch.x) / d, y: (p.y - latch.y) / d };
+    latch.pullT = w.t; latch.base = { x: latch.x, y: latch.y }; latch.dir = { x: (p.x - latch.x) / d, y: (p.y - latch.y) / d }; latch.wheel = p;
+  }
+  // a pin pulled out of its latch slides along the rope as the far end falls, until it jams against the wheel
+  const pin = [a, b].find(o => o.latch && o.free && !o.jam);
+  if (pin) {
+    // the rope the pin has left: its full length less every stretch but the pin's own
+    const q = pin === a ? run.ws[0] : run.ws[run.ws.length - 1], seg = Math.hypot(pin.x - q.x, pin.y - q.y) || 1;
+    const rest = run.L - (runLength(run) - seg), ux = (pin.x - q.x) / seg, uy = (pin.y - q.y) / seg;
+    if (rest > PIN_JAM) {
+      const px = pin.x, py = pin.y;
+      pin.vy = (pin.vy || 0) + G * DT; pin.x += (pin.vx || 0) * DT; pin.y += pin.vy * DT;
+      const d = Math.hypot(pin.x - q.x, pin.y - q.y) || 1;
+      if (d > rest) { pin.x = q.x + (pin.x - q.x) / d * rest; pin.y = q.y + (pin.y - q.y) / d * rest; }
+      pin.vx = (pin.x - px) / DT; pin.vy = (pin.y - py) / DT;
+      const sp = Math.hypot(pin.vx, pin.vy); if (sp > 400) { pin.vx *= 400 / sp; pin.vy *= 400 / sp; } pin.vx *= 1 - 3 * DT; pin.vy *= 1 - 3 * DT;
+      const dd = Math.hypot(q.x - pin.x, q.y - pin.y) || 1; pin.dir = { x: (q.x - pin.x) / dd, y: (q.y - pin.y) / dd };
+      return;
+    }
+    pin.x = q.x + ux * PIN_JAM; pin.y = q.y + uy * PIN_JAM; pin.dir = { x: -ux, y: -uy }; pin.jam = true;
   }
   const loose = run.ws.filter(o => o.free), rings = [a, b].filter(o => o.ring && !o.gate.open);
   for (let k = 0; k < (loose.length || rings.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); for (const r of rings) projectRing(r.gate); }
@@ -1689,10 +1707,10 @@ function step(w) {
   // a trapdoor a button opened swings down on its own; otherwise its door falls shut under its weight unless pulled
   if (w.trapRings) for (const r of Object.values(w.trapRings)) {
     if (r.latch) {
-      if (r.pullT === undefined) continue;
+      if (r.pullT === undefined || r.free) continue;
       const f = Math.min(1, (w.t - r.pullT) / LATCH_T);
       r.x = r.base.x + r.dir.x * f * LATCH_TRAVEL; r.y = r.base.y + r.dir.y * f * LATCH_TRAVEL;
-      if (f >= 1 && !r.gate.open) { trigger(w, r.id); r.gate.unlatchT = w.t; }
+      if (f >= 1) { if (!r.gate.open) { trigger(w, r.id); r.gate.unlatchT = w.t; } r.free = true; r.vx = r.dir.x * LATCH_TRAVEL / LATCH_T; r.vy = r.dir.y * LATCH_TRAVEL / LATCH_T; }
       continue;
     }
     if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
@@ -3744,7 +3762,7 @@ const PartShape = {
     </g>
     <!-- a latch's pin being pulled out along the rope: a short cord from the latch, the pin and its ring -->
     <g v-else-if="ty === 'latchpin'" pointer-events="none">
-      <line :x1="it.l.base.x" :y1="it.l.base.y + 8" :x2="it.l.x" :y2="it.l.y" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2"/>
+      <line v-if="!it.l.free" :x1="it.l.base.x" :y1="it.l.base.y + 8" :x2="it.l.x" :y2="it.l.y" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2"/>
       <line :x1="it.l.x - it.l.dir.x * 9" :y1="it.l.y - it.l.dir.y * 9" :x2="it.l.x - it.l.dir.x * 3" :y2="it.l.y - it.l.dir.y * 3" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
       <circle :cx="it.l.x" :cy="it.l.y" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1.7"/>
     </g>
