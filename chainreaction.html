@@ -399,7 +399,7 @@ h1 {
         </g>
       </g>
     </svg>
-    <div v-if="result === 'win'" class="win-panel">
+    <div v-if="result === 'win' && bannerShown" class="win-panel">
       <div v-if="level.showcase" class="stars">🤩</div>
       <div v-else-if="level.sandbox || watching" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
@@ -4051,6 +4051,8 @@ const app = createApp({
     const frame    = ref(0);
     const running  = ref(false);
     const result   = ref(null);
+    const bannerShown = ref(false), BANNER_DELAY_MS = 1200;
+    let bannerTimer = 0;
     const stars    = ref({});
     const lastStars = ref(0);
     const selUid   = ref(null);
@@ -4670,10 +4672,14 @@ const app = createApp({
       raf = 0;
       running.value = false;
       result.value = null;
+      clearTimeout(bannerTimer); bannerShown.value = false;
       rebuild();
     }
     function win() {
       result.value = 'win';
+      bannerShown.value = false;
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => { bannerShown.value = true; }, BANNER_DELAY_MS);
       if (watching.value || level.value.showcase) { Sound.play('win'); launchFireworks(); return; }
       if (level.value.sandbox) { verifiedSig = layoutSig(); Sound.play('win'); launchFireworks(); return; }
       const used = placed.value.length, par = level.value.par;
@@ -4999,7 +5005,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
