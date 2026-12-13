@@ -1649,7 +1649,7 @@ function step(w) {
     b.x += b.vx * DT; b.y += b.vy * DT; if (b.kind !== 'shears') b.ang += b.vx * DT / b.r;
   }
   for (const b of live) {
-    for (const s of w.segs) if (!s.open && b.alive) collide(w, b, s, null);
+    for (const s of w.segs) if ((!s.open || s.ring) && b.alive) collide(w, b, s, null);
     for (const r of w.rotors) for (const s of r.world) if (b.alive) collide(w, b, s, r);
     for (const k of w.rockets) if (b.alive) collide(w, b, k.seg, null);
     for (const l of w.lifts) for (const s of l.segs) if (b.alive) collide(w, b, s, null);
@@ -2875,7 +2875,7 @@ const SHOWCASES = [
       // steel ball into a bucket on a rope wheel. Heavier than 3 marbles, the bucket pulls a trapdoor's latch and the
       // bowling ball on the door drops onto a seesaw, flinging a steel ball into the big shears. They snap shut on a
       // rope, and the marble it held falls through a portal onto a button that switches on a lamp: the lens focuses
-      // its light on a cannon's fuse, and the cannonball pops a target and rings the bell.
+      // its light on a cannon's fuse, and the cannonball flies up through the open trapdoor to pop a target and ring the bell.
       {type: 'wall', ax: 10, ay: 50, bx: 110, by: 72},
       {type: 'marble', id: 'm1', x: 20, y: 38},
       {type: 'wall', ax: 110, ay: 72, bx: 175, by: 72},
@@ -2902,9 +2902,9 @@ const SHOWCASES = [
       {type: 'button', id: 'b2', x: 40, y: 497, link: 'lp'},
       {type: 'lamp', id: 'lp', x: 15, y: 300, rot: 0},
       {type: 'lens', id: 'ln', x: 120, y: 320},
-      {type: 'cannon', id: 'cn', x: 180, y: 300, rot: 240},
-      {type: 'target', id: 't1', x: 101, y: 180},
-      {type: 'bell', id: 'bl', x: 36, y: 118},
+      {type: 'cannon', id: 'cn', x: 180, y: 300, rot: 255},
+      {type: 'target', id: 't1', x: 175, y: 175},
+      {type: 'bell', id: 'bl', x: 177, y: 115},
     ],
   },
 ];
