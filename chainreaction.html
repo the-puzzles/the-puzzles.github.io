@@ -338,6 +338,10 @@ h1 {
            :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
+          <g v-if="tying && ringMark(it)" pointer-events="none" :transform="'translate(' + (it.gate.ring.x - it.x) + ' ' + (it.gate.ring.y - it.y) + ')'">
+            <circle :class="'tie-ring ' + ringMark(it)" r="10"></circle>
+            <text v-if="ringMark(it) === 'tied'" y="-13" text-anchor="middle" font-size="12" font-weight="800" fill="#4ade80">✓</text>
+          </g>
           <circle v-if="isSel(it)" class="sel-ring" :r="selR(it)"></circle>
         </g>
         <line v-for="r in ropeLines()" :key="r.key" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2"
@@ -483,7 +487,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
-  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors', 'eshears', 'bucket'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
+  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors', 'eshears', 'bucket', 'trapdoor'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
   <div v-if="tying && tieInfo()" class="tie-bar">
@@ -774,9 +778,11 @@ function buildWorld(level, placed) {
       case 'trapdoor': {
         it.gate = seg(...ends(x, y, PART.trapdoor.len, rot), 5, { open: false, openT: -9 });
         w.gates[it.id] = it.gate;
-        // the iron ring near its free end, which a rope wheel can be tied to
-        const c = Math.cos(a), s = Math.sin(a);
-        it.gate.ring = { ring: true, alive: true, id: it.id, gate: it.gate, x: x + 36 * c + 8 * s, y: y + 36 * s - 8 * c };
+        // a ring near its free end: a rope wheel tied to it lifts the door on its hinge
+        it.gate.hinge = { x: x - 45 * Math.cos(a), y: y - 45 * Math.sin(a), a };
+        it.gate.ring = { ring: true, alive: true, id: it.id, gate: it.gate, vx: 0, vy: 0, m: TRAP_M };
+        it.gate.theta = 0;
+        placeRing(it.gate, 0);
         w.trapRings = w.trapRings || {}; w.trapRings[it.id] = it.gate.ring;
         break;
       }
@@ -1228,10 +1234,32 @@ function ropeSegs(r) {
   return segs;
 }
 // a run's rope in order: its first end, every wheel, its last end; the ends and free wheels (by their weight) move
-const TRAP_PULL = 3;
+// the door weighs TRAP_M marbles at its ring, so a heavier pull lifts it; it rises at most TRAP_UP
+const TRAP_M = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
+// how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
+const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
+// the door turned by theta (radians, negative is up) about its hinge: its floor and its ring move with it
+function placeRing(g, theta) {
+  const a = g.hinge.a + theta, c = Math.cos(a), s = Math.sin(a);
+  g.ring.x = g.hinge.x + RING_X * c - RING_Y * s; g.ring.y = g.hinge.y + RING_X * s + RING_Y * c;
+  g.ax = g.hinge.x; g.ay = g.hinge.y; g.bx = g.hinge.x + 90 * c; g.by = g.hinge.y + 90 * s;
+}
+// keep a pulled ring on the circle it turns on, between shut and fully lifted, moving only along that circle
+function projectRing(g) {
+  const r = g.ring, h = g.hinge;
+  let th = Math.atan2(r.y - h.y, r.x - h.x) - h.a - Math.atan2(RING_Y, RING_X);
+  th = Math.atan2(Math.sin(th), Math.cos(th));
+  const clamped = th > 0 || th < TRAP_UP;
+  th = Math.max(TRAP_UP, Math.min(0, th));
+  g.theta = th; placeRing(g, th);
+  const a = h.a + th, R = Math.hypot(RING_X, RING_Y), tx = -(RING_X * Math.sin(a) + RING_Y * Math.cos(a)) / R, ty = (RING_X * Math.cos(a) - RING_Y * Math.sin(a)) / R;
+  const vt = clamped ? 0 : r.vx * tx + r.vy * ty;
+  r.vx = vt * tx; r.vy = vt * ty;
+}
 const runLength = run => runPoints(run).reduce((s, p, k, pts) => k ? s + Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0, 0);
 function runPoints(run) {
-  return [{ x: run.a.x, y: run.a.y, o: run.a.ring ? null : run.a }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: run.b.ring ? null : run.b }];
+  const end = o => o.ring && o.gate.open ? null : o;
+  return [{ x: run.a.x, y: run.a.y, o: end(run.a) }, ...run.ws.map(h => ({ x: h.x, y: h.y, o: h.free ? h : null })), { x: run.b.x, y: run.b.y, o: end(run.b) }];
 }
 const TIE_FIELDS = ['tie', 'tieA', 'tieB', 'over', 'hang'];
 function hintRefs(p, placed) {
@@ -1258,15 +1286,10 @@ function holdWheel(w, h) {
   for (const [x1, y1, x2, y2, holds] of runSegs(run)) { const by = cutsRope(w, x1, y1, x2, y2, holds); if (by) { cutRun(w, run, by); return; } }
   const a = run.a, b = run.b;
   if (!a || !b || !a.alive || !b.alive) return;
-  // tied to a trapdoor's ring: a taut rope with more than an empty bucket's weight on its far end yanks it open, and lets go
-  const ring = a.ring ? a : b.ring ? b : null;
-  if (ring) {
-    const far = ring === a ? b : a;
-    if (!far.ring && far.m > TRAP_PULL && runLength(run) >= run.L - 1) { trigger(w, ring.id); ring.alive = false; return; }
-  }
-  // a free wheel is light and hangs its weight on a rope: a few passes settle the rope and the hanger together
-  const loose = run.ws.filter(o => o.free);
-  for (let k = 0; k < (loose.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); }
+  // a free wheel is light and hangs its weight on a rope, and a trapdoor's ring turns on a circle: a few passes settle
+  // the rope with them
+  const loose = run.ws.filter(o => o.free), rings = [a, b].filter(o => o.ring && !o.gate.open);
+  for (let k = 0; k < (loose.length || rings.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); for (const r of rings) projectRing(r.gate); }
   const e = a.ring ? b : a, h0 = a.ring ? run.ws[run.ws.length - 1] : run.ws[0], d0 = Math.hypot(e.x - h0.x, e.y - h0.y) || 1;
   const turn = (a.ring ? -1 : 1) * (e.vx * (e.x - h0.x) + e.vy * (e.y - h0.y)) / d0 * DT / WHEEL_R;
   for (const o of run.ws) o.turn += turn;
@@ -1632,6 +1655,12 @@ function step(w) {
     if (!h.hanger && h.body.alive) { const by = cutsRope(w, h.x, h.y, h.body.x, h.body.y, h.body); if (by) { h.cutHang = true; w.events.push({ t: by }); } }
     if (!h.body.alive || h.cutHang || (h.hanger && h.hanger.cut)) { h.free = false; continue; }
     h.vy += G * DT; h.x += h.vx * DT; h.y += h.vy * DT;
+  }
+  // a trapdoor a button opened swings down on its own; otherwise its door falls shut under its weight unless pulled
+  if (w.trapRings) for (const r of Object.values(w.trapRings)) {
+    if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
+    r.vy += G * DT; r.x += r.vx * DT; r.y += r.vy * DT;
+    projectRing(r.gate);
   }
   for (const h of w.wheels) holdWheel(w, h);
   for (const h of w.wheels) if (h.free) { h.item.x = h.x; h.item.y = h.y; }
@@ -2848,7 +2877,7 @@ const STRINGS = {
   tieRope:     { en: 'Tying the rope', he: 'קושרים את החבל', es: 'Atando la cuerda' },
   tieWheel:    { en: 'Tying the rope wheel', he: 'קושרים את גלגלת החבל', es: 'Atando la rueda de cuerda' },
   tieRopeHow:  { en: 'tap a ball, a bucket, a balloon or the big shears (it hangs at the length it is now; a ball goes in a little net). Tap a rope wheel first to run the rope over it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים (הם ייתלו באורך הנוכחי; כדור נכנס לרשת קטנה). הקישו קודם על גלגלת חבל כדי להעביר את החבל מעליה', es: 'toca una bola, un cubo, un globo o las tijeras grandes (colgará a la distancia actual; una bola va en una redecilla). Toca antes una rueda de cuerda para pasar la cuerda por encima' },
-  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both. A wheel between two others rides free once you hang a bucket, a ball or a rope from it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. גלגלת שבין שתיים אחרות נעה בחופשיות כשתולים עליה דלי, כדור או חבל', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos. Una rueda entre otras dos se mueve libre cuando le cuelgas un cubo, una bola o una cuerda' },
+  tieWheelHow: { en: 'tap a ball, bucket, balloon or big shears on its left for the left strand and on its right for the right one; tap another rope wheel to run the rope over both, or a trapdoor’s ring to lift it open. A wheel between two others rides free once you hang a bucket, a ball or a rope from it', he: 'הקישו על כדור, דלי, בלון או מספריים גדולים משמאלה לחבל השמאלי ומימינה לחבל הימני; הקישו על גלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן, או על הטבעת של דלת סתרים כדי להרים ולפתוח אותה. גלגלת שבין שתיים אחרות נעה בחופשיות כשתולים עליה דלי, כדור או חבל', es: 'toca una bola, un cubo, un globo o las tijeras grandes a su izquierda para el lado izquierdo y a su derecha para el derecho; toca otra rueda de cuerda para pasar la cuerda por las dos, o la argolla de una trampilla para levantarla. Una rueda entre otras dos se mueve libre cuando le cuelgas un cubo, una bola o una cuerda' },
   tieLeft:     { en: 'Left', he: 'שמאל', es: 'Izquierda' },
   tieRight:    { en: 'Right', he: 'ימין', es: 'Derecha' },
   tieWeight:   { en: 'Weight', he: 'משקולת', es: 'Peso' },
@@ -2890,6 +2919,7 @@ const STRINGS = {
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
   p_trapdoor:  { en: 'Trapdoor', he: 'דלת סתרים', es: 'Trampilla' },
   connect:     { en: 'Connect to…', he: 'חברו אל…', es: 'Conectar a…' },
+  trapdoorHint: { en: '🚪 It opens when a button or windmill wired to it (🔌) fires, or when a rope wheel tied to its ring (🪢) lifts it on its hinge: the door weighs 3 marbles at the ring.', he: '🚪 היא נפתחת כשכפתור או טחנת רוח שמחוברים אליה (🔌) מופעלים, או כשגלגלת חבל שקשורה לטבעת שלה (🪢) מרימה אותה על הציר: הדלת שוקלת 3 גולות בטבעת.', es: '🚪 Se abre cuando se activa un botón o molino conectado a ella (🔌), o cuando una rueda de cuerda atada a su argolla (🪢) la levanta sobre la bisagra: la puerta pesa 3 canicas en la argolla.' },
   connectBackHint: { en: 'Tap the button or windmill that should switch it on. Tap it again to unplug it.', he: 'הקישו על הכפתור או טחנת הרוח שאמורים להפעיל אותו. הקישו עליהם שוב כדי לנתק.', es: 'Toca el botón o el molino que debe activarlo. Tócalo otra vez para desconectarlo.' },
   connectHint: { en: 'Tap the part it should switch on: electric shears, a fan, conveyor, magnet, trapdoor, lamp, motor, rocket, cannon, dynamite, punch or rope. It waits until a ball presses the button (or the wind turns the windmill). Tap it again to unplug it.',
                  he: 'הקישו על החלק שהוא אמור להפעיל: מספריים חשמליים, מאוורר, מסוע, מגנט, דלת סתרים, מנורה, מנוע, טיל, תותח, דינמיט, אגרוף או חבל. הוא ימתין עד שכדור ילחץ על הכפתור (או שהרוח תסובב את טחנת הרוח). הקישו עליו שוב כדי לנתק.',
@@ -3369,7 +3399,7 @@ const PartShape = {
     },
     starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
     // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
-    trapAng() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const t = this.time - g.openT; return 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t); },
+    trapAng() { this.time; const g = this.it.gate; return !g ? 0 : g.open ? trapSwing(this.time - g.openT) : (g.theta || 0) * 180 / Math.PI; },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
     gateHome() { const it = this.it; return it.home === 'b' ? [it.bx, it.by, it.ax, it.ay] : [it.ax, it.ay, it.bx, it.by]; },
     gateEnd() { const [hx, hy, ox, oy] = this.gateHome, k = 1 - this.gateOpen; return [hx + (ox - hx) * k, hy + (oy - hy) * k]; },
@@ -3679,7 +3709,8 @@ const PartShape = {
         <rect x="-44" y="-6.5" width="26" height="3.5" rx="1" fill="#64748b" stroke="#1e293b" stroke-width=".6"/>
         <rect x="-44" y="3" width="26" height="3.5" rx="1" fill="#64748b" stroke="#1e293b" stroke-width=".6"/>
         <circle cx="-24" cy="-4.8" r=".9" fill="#1e293b"/><circle cx="-24" cy="4.8" r=".9" fill="#1e293b"/>
-        <circle cx="36" cy="-8" r="3.6" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+        <circle cx="36" cy="-8" r="3.8" fill="none" stroke="#cbd5e1" stroke-width="1.8"/>
+        <circle class="hit" cx="36" cy="-8" r="10"/>
       </g>
       <circle cx="-45" r="3.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
@@ -4379,6 +4410,12 @@ const app = createApp({
       const id = b.item.part ? 'u' + b.item.part.uid : b.item.id;
       return [m.tie, m.tieA, m.tieB, m.hang].includes(id) ? 'tied' : 'can';
     }
+    function ringMark(it) {
+      const m = placed.value.find(p => p.uid === tying.value);
+      if (!m || m.type !== 'wheel' || it.type !== 'trapdoor' || !it.gate || !it.gate.ring) return '';
+      const id = it.part ? 'u' + it.part.uid : it.id;
+      return [m.tieA, m.tieB].includes(id) ? 'tied' : 'can';
+    }
     function startTie() { if (selPart.value && (selPart.value.type === 'rope' || selPart.value.type === 'wheel')) tying.value = tying.value ? null : selPart.value.uid; }
     function startBelt() { if (selPart.value && BELT_SOURCES[selPart.value.type]) belting.value = selPart.value.uid; }
     function startConnect() { if (selPart.value && (POWERS[selPart.value.type] || WIRABLE[selPart.value.type])) connecting.value = connecting.value ? null : selPart.value.uid; }
@@ -4888,7 +4925,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
