@@ -4,15 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      levels:
+        description: 'Chain Reaction levels to check after deploying: level numbers separated by spaces, "all", or empty for none'
+        default: ''
 
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   # every page's scripts parse, every Chain Reaction level's hint solves it and every WOW runs to its end;
@@ -28,6 +28,10 @@ jobs:
 
   deploy:
     needs: test
+    # one deploy at a time; held by this job only, so the level checks after it never hold up the next push's deploy
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
@@ -48,3 +52,29 @@ jobs:
       - if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
         id: deployment_retry
+
+  # Chain Reaction's shortcut and forgiveness checks take minutes per level, so they run after the deploy and only
+  # for what a push could affect: every level when the engine (physics) changed, only edited or new levels
+  # otherwise, and nothing for changes outside the game
+  levels:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check the affected levels
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node tests/chainreaction/check-levels.js --since "$BEFORE"
+      - name: Check the chosen levels
+        if: github.event_name == 'workflow_dispatch' && inputs.levels != ''
+        env:
+          LEVELS: ${{ inputs.levels }}
+        # the input reaches the shell only as a variable; the script ignores anything that isn't a level number
+        run: node tests/chainreaction/check-levels.js $LEVELS
