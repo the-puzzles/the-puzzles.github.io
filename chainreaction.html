@@ -970,6 +970,7 @@ function buildWorld(level, placed) {
   }
   // light stops at the first wall in front of the lamp
   for (const l of w.lamps) for (const s of w.walls) l.reach = Math.min(l.reach, Math.max(0, rayToSeg(l.x, l.y, l.dx, l.dy, s) - s.t));
+  hangShears(w);
   traceAllWind(w);
   return w;
 }
@@ -992,7 +993,8 @@ function trigger(w, id) {
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
   for (const sc of w.scissors) if (sc.id === id && sc.electric) {
     sc.snipT = w.t; w.events.push({ t: 'eshears' });
-    const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L * 2, sc.y + sc.dy * SNIP_L * 2) < SNIP_R * 2;
+    const tx = sc.x + sc.dx * SNIP_L, ty = sc.y + sc.dy * SNIP_L;
+    const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, tx, ty) < JAW_W && reachable(w, sc.x, sc.y, tx, ty, x1, y1, x2, y2);
     for (const r of w.ropes) if (!r.cut && r.ball && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
     for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) cutRun(w, h.run, 'snip');
   }
@@ -1153,8 +1155,6 @@ const WHEEL_M = 0.5, WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
 function cutsRope(w, x1, y1, x2, y2, holds) {
   for (const sc of w.scissors) if (!sc.electric && segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return 'snip'; }
   for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return 'knife';
-  // shears never cut the rope they hang from
-  for (const b of w.balls) if (b.alive && b.kind === 'shears' && b !== holds && segDist(b.x, b.y, { ax: x1, ay: y1, bx: x2, by: y2 }).d < b.r + 2) return 'shears';
   return '';
 }
 // every straight stretch of a run's rope: its first end, the links between wheels, its last end
@@ -1165,11 +1165,22 @@ function runSegs(run) {
   if (run.b) segs.push([t.x, t.y, run.b.x, run.b.y, run.b]);
   return segs;
 }
-const SHEARS_L = 28;
+// shears close on a rope that runs between their open blades, short of the tips
+const JAW_L = 27, JAW_W = 3;
+// whether blades from (px, py) to (tx, ty) can reach the rope (x1, y1)-(x2, y2) without passing through a wall:
+// the point of the rope nearest the blades has to be in plain view of the pivot
+function reachable(w, px, py, tx, ty, x1, y1, x2, y2) {
+  let best = null;
+  for (let k = 0; k <= 8; k++) {
+    const bx = px + (tx - px) * k / 8, by = py + (ty - py) * k / 8, q = segDist(bx, by, { ax: x1, ay: y1, bx: x2, by: y2 });
+    if (!best || q.d < best.d) best = q;
+  }
+  return !windBlocked(w, px, py, best.px, best.py);
+}
 function snapShears(w, sh) {
   sh.snapT = w.t; w.events.push({ t: 'shears' });
-  const ex = sh.x + Math.cos(sh.ang) * SHEARS_L, ey = sh.y + Math.sin(sh.ang) * SHEARS_L;
-  const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sh.x, sh.y, ex, ey) < 10;
+  const ex = sh.x + Math.cos(sh.ang) * JAW_L, ey = sh.y + Math.sin(sh.ang) * JAW_L;
+  const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sh.x, sh.y, ex, ey) < JAW_W && reachable(w, sh.x, sh.y, ex, ey, x1, y1, x2, y2);
   for (const r of w.ropes) if (!r.cut && r.ball && r.ball !== sh && ropeSegs(r).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) r.cut = true;
   for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2, holds]) => holds !== sh && near(x1, y1, x2, y2))) cutRun(w, h.run, 'shears');
 }
@@ -1191,6 +1202,16 @@ function hintRefs(p, placed) {
   const o = {};
   for (const f of TIE_FIELDS) if (typeof p[f] === 'string' && p[f][0] === '#' && placed[+p[f].slice(1)]) o[f] = 'u' + placed[+p[f].slice(1)].uid;
   return o;
+}
+function hangShears(w) {
+  const aim = (b, x, y) => { if (b && b.alive && b.kind === 'shears') b.ang = Math.atan2(b.y - y, b.x - x); };
+  for (const r of w.ropes) if (!r.cut && r.ball) { const p = r.wheel || r; aim(r.ball, p.x, p.y); }
+  for (const h of w.wheels) {
+    if (h.free && !h.cutHang) aim(h.body, h.x, h.y);
+    if (!h.run || h.run.ws[0] !== h || h.run.cut) continue;
+    const t = h.run.ws[h.run.ws.length - 1];
+    aim(h.run.a, h.x, h.y); aim(h.run.b, t.x, t.y);
+  }
 }
 function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = true; w.events.push({ t: why }); }
 // a run's two ends hold their objects, like one rope: their lengths add up to at most L, and the tighter
@@ -1369,6 +1390,7 @@ function collide(w, b, s, rot) {
     const e = vn < -70 ? b.e * s.e : 0;
     if (vn < -110 && w.t - (b.hitT || -9) > 0.06) {
       b.hitT = w.t; w.events.push({ t: 'hit', v: -vn, k: b.kind });
+      if (b.kind === 'shears' && vn < -150 && w.t - (b.snapT ?? -9) > 0.4) snapShears(w, b);
       // a hard landing kicks up a little dust where the ball meets the surface (only drawn, never felt)
       if (vn < -260) { w.dusts.push({ x: b.x - nx * b.r, y: b.y - ny * b.r, nx, ny, v: -vn, t: w.t }); if (w.dusts.length > 24) w.dusts.shift(); }
     }
@@ -1537,7 +1559,7 @@ function step(w) {
     if (b.lift) { b.vx *= 1 - 1.2 * DT; b.vy *= 1 - 1.2 * DT; }
     const sp = Math.hypot(b.vx, b.vy);
     if (sp > 1500) { b.vx *= 1500 / sp; b.vy *= 1500 / sp; }
-    b.x += b.vx * DT; b.y += b.vy * DT; b.ang += b.vx * DT / b.r;
+    b.x += b.vx * DT; b.y += b.vy * DT; if (b.kind !== 'shears') b.ang += b.vx * DT / b.r;
   }
   for (const b of live) {
     for (const s of w.segs) if (!s.open && b.alive) collide(w, b, s, null);
@@ -1571,6 +1593,7 @@ function step(w) {
   }
   for (const h of w.wheels) holdWheel(w, h);
   for (const h of w.wheels) if (h.free) { h.item.x = h.x; h.item.y = h.y; }
+  hangShears(w);
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
       if (live[i].alive && live[j].alive && !live[i].held && !live[j].held) collideBalls(w, live[i], live[j]);
@@ -1681,6 +1704,9 @@ function overlapsBall(level, part) {
   if (part.type === 'portal') return w.balls.some(b => Math.hypot(b.x - part.x, b.y - part.y) < PORTAL_GRAB + b.r);
   // a rocket fires as soon as a ball touches it, so one laid against a resting ball would go off at the start
   if (part.type === 'rocket') return w.balls.some(b => w.rockets.some(k => segGap(b.x, b.y, k.seg) < b.r + 2));
+  const mine = w.balls.find(b => b.id === 'u0');
+  if (mine && (w.segs.slice(0, w.partSegs ?? w.segs.length).some(s => segGap(mine.x, mine.y, s) < mine.r * 0.9) ||
+    w.balls.some(b => b !== mine && Math.hypot(b.x - mine.x, b.y - mine.y) < (b.r + mine.r) * 0.75))) return true;
   return w.balls.some(b => segs.some(s => segGap(b.x, b.y, s) < b.r * 0.75));
 }
 const solved = (w, level) => !w.failed && level.goals.length > 0 && level.goals.every(g => goalMet(w, g));
@@ -2612,16 +2638,16 @@ const SHOWCASES = [
       { type: 'marble', id: 'm1', x: 30, y: 48 },
       { type: 'wall', ax: 130, ay: 80, bx: 200, by: 80 },
       { type: 'button', id: 'bt', x: 170, y: 77, link: 'sc' },
-      { type: 'rope', id: 'r1', x: 260, y: 20, rot: 90 },
-      { type: 'shears', id: 'sh', x: 260, y: 130 },
-      { type: 'eshears', id: 'sc', x: 292, y: 60, rot: 180 },
+      { type: 'rope', id: 'r1', x: 250, y: 20, rot: 90 },
+      { type: 'shears', id: 'sh', x: 250, y: 130 },
+      { type: 'eshears', id: 'sc', x: 265, y: 60, rot: 180 },
       { type: 'wheel', id: 'wh', x: 300, y: 170 },
       { type: 'bucket', id: 'bk', x: 230, y: 300 },
       { type: 'bowling', id: 'bw', x: 360, y: 281 },
       { type: 'wall', ax: 340, ay: 297, bx: 395, by: 297 },
       { type: 'wall', ax: 340, ay: 297, bx: 336, by: 270 },
-      { type: 'bell', id: 'bl', x: 230, y: 440 },
-      { type: 'wall', ax: 230, ay: 426, bx: 230, by: 400, t: 2 },
+      { type: 'bell', id: 'bl', x: 210, y: 440 },
+      { type: 'wall', ax: 210, ay: 426, bx: 210, by: 400, t: 2 },
       { type: 'rope', id: 'r3', x: 30, y: 400, rot: 0 },
       { type: 'balloon', id: 'bn', x: 140, y: 400 },
       { type: 'knife', x: 60, y: 330, rot: 0 },
@@ -2733,9 +2759,9 @@ const STRINGS = {
   wheelHint:   { en: '🛞 A rope runs over it: tie a ball, bucket, balloon or big shears on each side (🪢), and when one goes down the other comes up. Tie it to another rope wheel to run the rope over both. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה: קשרו כדור, דלי, בלון או מספריים גדולים מכל צד (🪢), וכשאחד יורד השני עולה. קשרו אותה לגלגלת חבל נוספת כדי להעביר את החבל מעל שתיהן. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima: ata una bola, un cubo, un globo o las tijeras grandes a cada lado (🪢), y cuando uno baja el otro sube. Átala a otra rueda de cuerda para que la cuerda pase por las dos. Tijeras, un cuchillo o el fuego la cortan.' },
   bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
-  shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch. Turn them to aim the blades: a ball hitting them snaps them shut, cutting a rope between or beside the blades.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו. סובבו אותם כדי לכוון את הלהבים: כדור שפוגע בהם סוגר אותם וחותך חבל שבין הלהבים או לידם.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen. Gíralas para apuntar las hojas: una bola que las golpea las cierra y corta una cuerda entre las hojas o junto a ellas.' },
-  scissorsHint: { en: '✂️ They cut a rope that touches their blades.', he: '✂️ הם חותכים חבל שנוגע בלהבים.', es: '✂️ Cortan una cuerda que toque sus hojas.' },
-  eshearsHint: { en: '⚡ Wire a button or windmill to them (select it, tap 🔌, tap the shears). They stay open until it fires, then snap shut and cut any rope near their blades.', he: '⚡ חברו אליהם כפתור או טחנת רוח (בחרו אותם, הקישו 🔌 ואז על המספריים). הם נשארים פתוחים עד שזה מופעל, ואז נסגרים וחותכים כל חבל קרוב ללהבים.', es: '⚡ Conéctales un botón o molino (selecciónalo, toca 🔌 y luego las tijeras). Se quedan abiertas hasta que se activa, y entonces se cierran y cortan cualquier cuerda cerca de sus hojas.' },
+  shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed. Like all shears they cut by closing: a ball hitting them, or a hard landing, snaps them shut on a rope that runs between their open blades. Turn them to aim the blades.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים. כמו כל מספריים הם חותכים כשהם נסגרים: כדור שפוגע בהם, או נחיתה חזקה, סוגרים אותם על חבל שעובר בין הלהבים הפתוחים. סובבו אותם כדי לכוון את הלהבים.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan. Como todas las tijeras, cortan al cerrarse: una bola que las golpea, o un aterrizaje fuerte, las cierra sobre una cuerda que pasa entre sus hojas abiertas. Gíralas para apuntar las hojas.' },
+  scissorsHint: { en: '✂️ Fixed sharp blades: they cut a rope that touches them.', he: '✂️ להבים חדים וקבועים: הם חותכים חבל שנוגע בהם.', es: '✂️ Hojas afiladas fijas: cortan una cuerda que las toque.' },
+  eshearsHint: { en: '⚡ Wire a button or windmill to them (select it, tap 🔌, tap the shears). Like all shears they cut by closing: when it fires they snap shut on a rope that runs between their open blades.', he: '⚡ חברו אליהם כפתור או טחנת רוח (בחרו אותם, הקישו 🔌 ואז על המספריים). כמו כל מספריים הם חותכים כשהם נסגרים: כשזה מופעל הם נסגרים על חבל שעובר בין הלהבים הפתוחים.', es: '⚡ Conéctales un botón o molino (selecciónalo, toca 🔌 y luego las tijeras). Como todas las tijeras, cortan al cerrarse: cuando se activa, se cierran sobre una cuerda que pasa entre sus hojas abiertas.' },
   g_balls:     { en: '⚪ Balls & weights', he: '⚪ כדורים ומשקולות', es: '⚪ Bolas y pesos' },
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
@@ -2773,7 +2799,7 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
-  tooClose:    { en: 'That spot is inside a ball. Try a little further away.', he: 'המקום הזה בתוך כדור. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola. Prueba un poco más lejos.' },
+  tooClose:    { en: 'That spot is inside a ball or a wall. Try a little further away.', he: 'המקום הזה בתוך כדור או קיר. נסו קצת רחוק יותר.', es: 'Ese sitio está dentro de una bola o una pared. Prueba un poco más lejos.' },
   extras:      { en: '➕ Extra parts for your friend ({n})', he: '➕ חלקים נוספים לחבר/ה ({n})', es: '➕ Piezas extra para tu amigo/a ({n})' },
   extrasHint:  { en: 'Spare parts let your friend find their own way. Tap to add, − to remove.', he: 'חלקים נוספים מאפשרים לחבר/ה למצוא דרך משלו/ה. הקישו כדי להוסיף, − כדי להוריד.', es: 'Las piezas extra dejan que tu amigo/a encuentre su propio camino. Toca para añadir, − para quitar.' },
   makeLink:    { en: 'Create link', he: 'צרו קישור', es: 'Crear enlace' },
@@ -3986,21 +4012,22 @@ const app = createApp({
       ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).flatMap((r, i) => ropeSegs(r).map(([x1, y1, x2, y2, o], k) => {
         // over a wheel the rope leaves the rim on the side it heads to
         const rim = (hx, tx) => hx + Math.sign(tx - hx) * 9;
-        if (!r.wheel || r.hanger) return { key: 'r' + i, x1, y1: r.hanger ? y1 + 11 : y1, x2, y2: y2 + tieDy(o) };
-        return k ? { key: 'r' + i + 'b', x1: rim(x1, x2), y1, x2, y2: y2 + tieDy(o) } : { key: 'r' + i + 'a', x1, y1, x2: rim(x2, x1), y2 };
+        if (!r.wheel || r.hanger) return { key: 'r' + i, x1, y1: r.hanger ? y1 + 11 : y1, x2: x2 + tieDx(o), y2: y2 + tieDy(o) };
+        return k ? { key: 'r' + i + 'b', x1: rim(x1, x2), y1, x2: x2 + tieDx(o), y2: y2 + tieDy(o) } : { key: 'r' + i + 'a', x1, y1, x2: rim(x2, x1), y2 };
       })),
       // a wheel's rope leaves its rim on each side
-      ...world.wheels.filter(h => h.free && !h.hanger && h.body.alive).map((h, i) => ({ key: 'hg' + i, x1: h.x, y1: h.y + 11, x2: h.body.x, y2: h.body.y + tieDy(h.body) })),
+      ...world.wheels.filter(h => h.free && !h.hanger && h.body.alive).map((h, i) => ({ key: 'hg' + i, x1: h.x, y1: h.y + 11, x2: h.body.x + tieDx(h.body), y2: h.body.y + tieDy(h.body) })),
       // the rope from one wheel over to the next in a chain
       ...world.wheels.filter(h => !h.cut && h.next).map((h, i) => ({ key: 'hl' + i, x1: h.x + 9, y1: h.y, x2: h.next.x - 9, y2: h.next.y })),
       ...world.wheels.filter(h => !h.cut).flatMap((h, i) => [h.a, h.b].map((o, k) => {
         if (!o || !o.alive) return null;
         const d = Math.hypot(o.x - h.x, o.y - h.y) || 1, side = k ? 1 : -1;
-        return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x, y2: o.y + tieDy(o) };
+        return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x + tieDx(o), y2: o.y + tieDy(o) };
       }).filter(Boolean)),
     ] : [];
     // where a rope meets what it holds: a bucket's handle, a balloon's string end, the loop on a ball's net
-    const tieDy = o => o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? 0 : -o.r - 4;
+    const tieDy = o => o.kind === 'bucket' ? -14 : o.kind === 'balloon' ? o.r + 26 : o.kind === 'shears' ? -Math.sin(o.ang) * 14 : -o.r - 4;
+    const tieDx = o => o.kind === 'shears' ? -Math.cos(o.ang) * 14 : 0;
     // a ball a level's own rope holds sits in a little net, so it is clear how it hangs
     const netted = b => world && !HOOKED[b.kind] && (world.ropes.some(r => r.ball === b && !r.cut) || world.wheels.some(h => !h.cut && (h.a === b || h.b === b) || h.free && h.body === b));
     const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
