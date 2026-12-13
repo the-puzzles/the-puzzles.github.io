@@ -452,7 +452,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
-  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
+  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors', 'bucket'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
   <p v-if="tying" class="connect-hint">{{ T('tieHint') }}</p>
@@ -1255,9 +1255,18 @@ function collide(w, b, s, rot) {
   }
 }
 
+// small balls dropping into a bucket's mouth stay in it, and add their weight to it
+const BUCKET_FITS = { marble: true, steel: true, rubber: true, cannonball: true }, BUCKET_HOLDS = 3;
 function collideBalls(w, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, R = a.r + b.r, d2 = dx * dx + dy * dy;
   if (d2 >= R * R || d2 === 0) return;
+  const bk = a.kind === 'bucket' ? a : b.kind === 'bucket' ? b : null, o = bk === a ? b : a;
+  if (bk && BUCKET_FITS[o.kind] && (bk.load || []).length < BUCKET_HOLDS && o.y < bk.y - 4 && Math.abs(o.x - bk.x) < 10 && o.vy - bk.vy > 0) {
+    (bk.load = bk.load || []).push(o);
+    o.held = bk; bk.m += o.m; o.vx = bk.vx; o.vy = bk.vy;
+    w.events.push({ t: 'hit', v: 200, k: o.kind });
+    return;
+  }
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = R - d;
   const ia = 1 / a.m, ib = 1 / b.m, sum = ia + ib;
   a.x -= nx * pen * ia / sum; a.y -= ny * pen * ia / sum;
@@ -1368,7 +1377,7 @@ function step(w) {
     }
     placeRocket(k);
   }
-  const live = w.balls.filter(b => b.alive);
+  const live = w.balls.filter(b => b.alive && !b.held);
   for (const b of live) {
     let ax = 0, ay = b.lift ? G * (1 - b.lift) : G;
     const wind = windAt(w, b.x, b.y, b.r);
@@ -1410,7 +1419,10 @@ function step(w) {
   for (const h of w.wheels) holdWheel(w, h);
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
-      if (live[i].alive && live[j].alive) collideBalls(w, live[i], live[j]);
+      if (live[i].alive && live[j].alive && !live[i].held && !live[j].held) collideBalls(w, live[i], live[j]);
+  for (const bk of w.balls) if (bk.load) bk.load.forEach((o, k) => {
+    o.x = bk.x + (k - (bk.load.length - 1) / 2) * 8; o.y = bk.y - 8 - k % 2 * 2; o.vx = bk.vx; o.vy = bk.vy; o.alive = bk.alive;
+  });
   burn(w, live);
   // a ball arriving through a portal stays locked until it has left the exit,
   // otherwise it would bounce straight back
@@ -2552,6 +2564,7 @@ const STRINGS = {
   p_shears:    { en: 'Big shears', he: 'מספריים גדולים', es: 'Tijeras grandes' },
   p_bucket:    { en: 'Bucket', he: 'דלי', es: 'Cubo' },
   wheelHint:   { en: '🛞 A rope runs over it, tying the nearest object on its left to the nearest on its right: when one goes down the other comes up. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה וקושר את החפץ הקרוב משמאלה לחפץ הקרוב מימינה: כשאחד יורד השני עולה. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima y ata el objeto más cercano a su izquierda con el más cercano a su derecha: cuando uno baja, el otro sube. Tijeras, un cuchillo o el fuego la cortan.' },
+  bucketHint:  { en: '🪣 A heavy weight for ropes and rope wheels. A marble, steel ball, rubber ball or cannonball dropping into it stays inside (up to 3) and makes it heavier.', he: '🪣 משקולת כבדה לחבלים ולגלגלות חבל. גולה, כדור פלדה, כדור גומי או פגז שנופלים לתוכו נשארים בפנים (עד 3) ומכבידים אותו.', es: '🪣 Un peso para cuerdas y ruedas de cuerda. Una canica, bola de acero, pelota de goma o bala de cañón que caiga dentro se queda (hasta 3) y lo hace más pesado.' },
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
   shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
   scissorsHint: { en: '✂️ They cut a rope that touches their blades. Wired to a button or windmill (🔌), they snap shut when it fires and cut any rope near them.', he: '✂️ הם חותכים חבל שנוגע בלהבים. כשהם מחוברים לכפתור או לטחנת רוח (🔌), הם נסגרים כשזה מופעל וחותכים כל חבל קרוב.', es: '✂️ Cortan una cuerda que toque sus hojas. Conectadas a un botón o molino (🔌), se cierran cuando se activa y cortan cualquier cuerda cercana.' },
@@ -3788,7 +3801,7 @@ const app = createApp({
         return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x, y2: o.y - (o.kind === 'bucket' ? 14 : 0) };
       })),
     ] : [];
-    const liveBalls = () => world ? world.balls.filter(b => b.alive) : [];
+    const liveBalls = () => world ? world.balls.filter(b => b.alive).sort((a, b) => (b.held ? 1 : 0) - (a.held ? 1 : 0)) : [];
     const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
       .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
     // a ball that touches a danger zone gets zapped: the run is over, so this plays on its own clock
