@@ -964,7 +964,7 @@ function trigger(w, id) {
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
   for (const sc of w.scissors) if (sc.id === id) {
-    sc.snipT = w.t; w.events.push({ t: 'snip' });
+    sc.snipT = w.t; w.events.push({ t: 'eshears' });
     const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L * 2, sc.y + sc.dy * SNIP_L * 2) < SNIP_R * 2;
     for (const r of w.ropes) if (!r.cut && r.ball && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
     for (const h of w.wheels) if (h.run && h.run.ws[0] === h && !h.run.cut && runSegs(h.run).some(([x1, y1, x2, y2]) => near(x1, y1, x2, y2))) cutRun(w, h.run, 'snip');
@@ -1127,13 +1127,14 @@ function candleWaits(w, c) {
   });
 }
 const WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
-// a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears
+// a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears;
+// the answer names what cut it ('snip', 'knife' or 'shears'), for its sound, or is '' when nothing did
 function cutsRope(w, x1, y1, x2, y2, holds) {
-  for (const sc of w.scissors) if (segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return true; }
-  for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return true;
+  for (const sc of w.scissors) if (segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return 'snip'; }
+  for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return 'knife';
   // shears never cut the rope they hang from
-  for (const b of w.balls) if (b.alive && b.kind === 'shears' && b !== holds && segDist(b.x, b.y, { ax: x1, ay: y1, bx: x2, by: y2 }).d < b.r + 2) return true;
-  return false;
+  for (const b of w.balls) if (b.alive && b.kind === 'shears' && b !== holds && segDist(b.x, b.y, { ax: x1, ay: y1, bx: x2, by: y2 }).d < b.r + 2) return 'shears';
+  return '';
 }
 // every straight stretch of a run's rope: its first end, the links between wheels, its last end
 function runSegs(run) {
@@ -1149,7 +1150,7 @@ function cutRun(w, run, why) { run.cut = true; for (const o of run.ws) o.cut = t
 function holdWheel(w, h) {
   const run = h.run;
   if (!run || run.ws[0] !== h || run.cut) return;
-  if (runSegs(run).some(([x1, y1, x2, y2, holds]) => cutsRope(w, x1, y1, x2, y2, holds))) { cutRun(w, run, 'snip'); return; }
+  for (const [x1, y1, x2, y2, holds] of runSegs(run)) { const by = cutsRope(w, x1, y1, x2, y2, holds); if (by) { cutRun(w, run, by); return; } }
   const a = run.a, b = run.b, t = run.ws[run.ws.length - 1];
   if (!a || !b || !a.alive || !b.alive) return;
   const ax = a.x - h.x, ay = a.y - h.y, bx = b.x - t.x, by = b.y - t.y, da = Math.hypot(ax, ay) || 1, db = Math.hypot(bx, by) || 1;
@@ -1162,6 +1163,8 @@ function holdWheel(w, h) {
   if (vr > 0) { a.vx -= ua[0] * vr * ia / s; a.vy -= ua[1] * vr * ia / s; b.vx -= ub[0] * vr * ib / s; b.vy -= ub[1] * vr * ib / s; }
   const turn = (a.vx * ua[0] + a.vy * ua[1]) * DT / WHEEL_R;
   for (const o of run.ws) o.turn += turn;
+  run.creak = (run.creak || 0) + Math.abs(turn);
+  if (run.creak > 2.5) { run.creak = 0; w.events.push({ t: 'creak' }); }
 }
 function launch(w, k) {
   if (k.v || k.done) return;
@@ -1321,7 +1324,7 @@ function collideBalls(w, a, b) {
   if (bk && BUCKET_FITS[o.kind] && (bk.load || []).length < BUCKET_HOLDS && o.y < bk.y - 4 && Math.abs(o.x - bk.x) < 10 && o.vy - bk.vy > 0) {
     (bk.load = bk.load || []).push(o);
     o.held = bk; bk.m += o.m; o.vx = bk.vx; o.vy = bk.vy;
-    w.events.push({ t: 'hit', v: 200, k: o.kind });
+    w.events.push({ t: 'bucket' });
     return;
   }
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, pen = R - d;
@@ -1464,7 +1467,8 @@ function step(w) {
   for (const r of w.ropes) {
     const b = r.ball;
     if (r.cut || !b || !b.alive) continue;
-    if (cutsRope(w, r.x, r.y, b.x, b.y, b)) { r.cut = true; w.events.push({ t: 'snip' }); continue; }
+    const by = cutsRope(w, r.x, r.y, b.x, b.y, b);
+    if (by) { r.cut = true; w.events.push({ t: by }); continue; }
     const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy);
     if (d > r.L) {
       const nx = dx / d, ny = dy / d;
@@ -3603,6 +3607,13 @@ const Sound = (() => {
     ignite: () => { noise({ dur: 0.5, vol: 0.3, f: 700, q: 0.5 }); tone({ f: 200, f2: 520, type: 'sawtooth', dur: 0.3, vol: 0.05 }); },
     rocket: () => { noise({ dur: 0.6, vol: 0.35, f: 500, q: 0.4 }); tone({ f: 90, f2: 300, type: 'sawtooth', dur: 0.45, vol: 0.07 }); },
     warp: () => tone({ f: 280, f2: 1400, type: 'sine', dur: 0.22, vol: 0.12 }),
+    // a knife slices with a bright ring, the big shears chunk shut, electric shears buzz before they snip
+    knife: () => { tone({ f: 2600, f2: 4200, type: 'triangle', dur: 0.16, vol: 0.07 }); noise({ dur: 0.1, vol: 0.25, f: 6500, q: 3 }); },
+    shears: () => { noise({ dur: 0.08, vol: 0.4, f: 1600, q: 1.2 }); tone({ f: 380, f2: 200, type: 'square', dur: 0.09, vol: 0.06 }); },
+    eshears: () => { tone({ f: 120, type: 'sawtooth', dur: 0.16, vol: 0.06 }); tone({ f: 240, type: 'square', dur: 0.16, vol: 0.025 }); noise({ dur: 0.06, vol: 0.35, f: 4500, q: 2, delay: 0.14 }); },
+    // a rope wheel creaks as it turns; a ball lands in a bucket with a hollow clunk
+    creak: () => { tone({ f: 230, f2: 170, type: 'square', dur: 0.09, vol: 0.025 }); tone({ f: 330, f2: 260, type: 'triangle', dur: 0.07, vol: 0.02, delay: 0.05 }); },
+    bucket: () => { tone({ f: 190, f2: 120, type: 'triangle', dur: 0.22, vol: 0.14 }); tone({ f: 570, f2: 430, type: 'sine', dur: 0.18, vol: 0.05 }); noise({ dur: 0.05, vol: 0.2, f: 900 }); },
     snip: () => { noise({ dur: 0.05, vol: 0.35, f: 4000, q: 2 }); noise({ dur: 0.05, vol: 0.25, f: 5200, q: 2 }); },
     place: () => tone({ f: 520, f2: 700, type: 'sine', dur: 0.06, vol: 0.07 }),
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone({ f, type: 'triangle', dur: i === 3 ? 0.5 : 0.16, vol: 0.14, delay: i * 0.11 })),
