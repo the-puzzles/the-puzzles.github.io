@@ -3968,6 +3968,11 @@ const app = createApp({
     const hintsShown = ref(0);
     // how many hints each level has had: they stay revealed, keep costing stars and mark the level
     const hinted = ref({});
+    function fitLevel(list, i) {
+      if (i < 0 || !LEVELS[i]) return list || [];
+      const left = { ...LEVELS[i].inv };
+      return (list || []).filter(p => left[p.type] > 0 && left[p.type]-- > 0);
+    }
     const hintList = () => (level.value && level.value.hint) || [];
     const HINT_AFTER = 3;
     // a try only counts towards a hint if the machine really ran and something was changed since the last one
@@ -4092,7 +4097,7 @@ const app = createApp({
         Sound.set(soundOn.value);
         if (s.challenge) challenge.value = decodeChallenge(s.challenge);
         if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
-        placed.value = layouts[levelIdx.value] || [];
+        placed.value = fitLevel(layouts[levelIdx.value], levelIdx.value);
       } catch (e) {}
     }
 
@@ -4789,7 +4794,7 @@ const app = createApp({
       watching.value = null;
       levelIdx.value = i;
       if (i >= 0) worldView.value = worldOf(i);
-      placed.value = layouts[i] || [];
+      placed.value = fitLevel(layouts[i], i);
       selUid.value = null;
       rebuild();
       persist();
