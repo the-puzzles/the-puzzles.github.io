@@ -1029,7 +1029,7 @@ function buildWorld(level, placed) {
 
 function trigger(w, id) {
   const g = w.gates[id];
-  if (g && !g.open) { g.open = true; g.openT = w.t; w.events.push({ t: 'gate' }); }
+  if (g && !g.open) { g.open = true; g.openT = w.t; w.events.push({ t: g.ring ? 'trap' : 'gate' }); }
   for (const f of w.fans) if (f.id === id) f.on = true;
   for (const s of w.belts) if (s.id === id) s.belt = s.beltOn;
   for (const m of w.magnets) if (m.id === id) m.on = true;
@@ -1316,6 +1316,7 @@ function holdWheel(w, h) {
   const latch = a.latch ? a : b.latch ? b : null, far = latch === a ? b : a;
   if (latch && !latch.gate.open && latch.pullT === undefined && !far.latch && !far.ring && far.m > LATCH_PULL && runLength(run) >= run.L - 1) {
     const p = latch === a ? run.ws[0] : run.ws[run.ws.length - 1], d = Math.hypot(p.x - latch.x, p.y - latch.y) || 1;
+    w.events.push({ t: 'pin' });
     latch.pullT = w.t; latch.base = { x: latch.x, y: latch.y }; latch.dir = { x: (p.x - latch.x) / d, y: (p.y - latch.y) / d }; latch.wheel = p;
   }
   // a pin pulled out of its latch slides along the rope as the far end falls, until it jams against the wheel
@@ -1334,7 +1335,7 @@ function holdWheel(w, h) {
       const dd = Math.hypot(q.x - pin.x, q.y - pin.y) || 1; pin.dir = { x: (q.x - pin.x) / dd, y: (q.y - pin.y) / dd };
       return;
     }
-    pin.x = q.x + ux * PIN_JAM; pin.y = q.y + uy * PIN_JAM; pin.dir = { x: -ux, y: -uy }; pin.jam = true;
+    pin.x = q.x + ux * PIN_JAM; pin.y = q.y + uy * PIN_JAM; pin.dir = { x: -ux, y: -uy }; pin.jam = true; w.events.push({ t: 'clink' });
   }
   const loose = run.ws.filter(o => o.free), rings = [a, b].filter(o => o.ring && !o.gate.open);
   for (let k = 0; k < (loose.length || rings.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); for (const r of rings) projectRing(r.gate); }
@@ -1726,6 +1727,8 @@ function step(w) {
     }
     r.vy += G * DT; r.x += r.vx * DT; r.y += r.vy * DT;
     projectRing(r.gate);
+    // a creak each time the door has really turned (about 11°), not for every small wobble
+    if (Math.abs(r.gate.theta - (r.gate.creakTh ?? 0)) > 0.2) { r.gate.creakTh = r.gate.theta; w.events.push({ t: 'hinge' }); }
   }
   for (const h of w.wheels) holdWheel(w, h);
   for (const h of w.wheels) if (h.free) { h.item.x = h.x; h.item.y = h.y; }
@@ -4106,6 +4109,10 @@ const Sound = (() => {
     shears: () => { noise({ dur: 0.08, vol: 0.4, f: 1600, q: 1.2 }); tone({ f: 380, f2: 200, type: 'square', dur: 0.09, vol: 0.06 }); },
     eshears: () => { tone({ f: 120, type: 'sawtooth', dur: 0.16, vol: 0.06 }); tone({ f: 240, type: 'square', dur: 0.16, vol: 0.025 }); noise({ dur: 0.06, vol: 0.35, f: 4500, q: 2, delay: 0.14 }); },
     // a rope wheel creaks as it turns; a ball lands in a bucket with a hollow clunk
+    pin: () => { tone({ f: 1700, f2: 2700, type: 'triangle', dur: 0.14, vol: 0.06 }); noise({ dur: 0.1, vol: 0.18, f: 5200, q: 2 }); },
+    clink: () => { tone({ f: 1500, type: 'sine', dur: 0.12, vol: 0.08 }); tone({ f: 2250, type: 'sine', dur: 0.09, vol: 0.05, delay: 0.03 }); },
+    trap: () => { noise({ dur: 0.22, vol: 0.32, f: 320 }); tone({ f: 150, f2: 70, type: 'triangle', dur: 0.24, vol: 0.13 }); },
+    hinge: () => { tone({ f: 170, f2: 130, type: 'square', dur: 0.11, vol: 0.02 }); tone({ f: 250, f2: 205, type: 'triangle', dur: 0.08, vol: 0.018, delay: 0.05 }); },
     creak: () => { tone({ f: 230, f2: 170, type: 'square', dur: 0.09, vol: 0.025 }); tone({ f: 330, f2: 260, type: 'triangle', dur: 0.07, vol: 0.02, delay: 0.05 }); },
     bucket: () => { tone({ f: 190, f2: 120, type: 'triangle', dur: 0.22, vol: 0.14 }); tone({ f: 570, f2: 430, type: 'sine', dur: 0.18, vol: 0.05 }); noise({ dur: 0.05, vol: 0.2, f: 900 }); },
     snip: () => { noise({ dur: 0.05, vol: 0.35, f: 4000, q: 2 }); noise({ dur: 0.05, vol: 0.25, f: 5200, q: 2 }); },
