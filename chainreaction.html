@@ -2235,6 +2235,25 @@ const LEVELS = [
     ],
   },
   {
+    id: 'onq',
+    name: {en: "Side door", he: "דלת צדדית", es: "Puerta lateral"},
+    goal: {en: "The basket’s box is only open on its left side. A marble keeps its speed through a portal: catch it as it flies off the ramp and send it in sideways.", he: "הקופסה של הסל פתוחה רק בצד שמאל. גולה שומרת על המהירות שלה דרך שער שיגור: תפסו אותה כשהיא עפה מהרמפה ושלחו אותה פנימה מהצד.", es: "La caja de la cesta solo está abierta por la izquierda. Una canica conserva su velocidad al pasar por un portal: atrápala cuando sale volando de la rampa y métela de lado."},
+    par: 2, inv: {portal: 2},
+    goals: [{type: "basket", id: "k"}],
+    hint: [{type: "portal", x: 160, y: 90}, {type: "portal", x: 220, y: 230}],
+    items: [
+      {type: "wall", ax: 20, ay: 60, bx: 140, by: 100},
+      {type: "marble", id: "m", x: 30, y: 47},
+      {type: "wall", ax: 200, ay: 130, bx: 200, by: 500, t: 6},
+      {type: "danger", x: 100, y: 485},
+      {type: "wall", ax: 260, ay: 330, bx: 390, by: 330},
+      {type: "wall", ax: 390, ay: 330, bx: 390, by: 230},
+      {type: "wall", ax: 260, ay: 230, bx: 390, by: 230},
+      {type: "wall", ax: 260, ay: 330, bx: 260, by: 285},
+      {type: "basket", id: "k", x: 340, y: 330, w: 70, h: 45},
+    ],
+  },
+  {
     id: 'ds0',
     name: {en: "Lift-off", he: "המראה", es: "Despegue"},
     goal: {en: "The bowling ball sits in a cup. Get the marble out of its room to fire a rocket that knocks the ball out, then steer it into the basket.", he: "כדור הבאולינג יושב בתוך גביע. הוציאו את הגולה מהחדר כדי שתפעיל טיל שיעיף את הכדור החוצה, ואז כוונו אותו לסל.", es: "La bola está en una copa. Saca la canica de su cuarto para disparar un cohete que la saque y luego guíala a la cesta."},
@@ -2345,6 +2364,25 @@ const LEVELS = [
       {type: "wall", ax: 150, ay: 370, bx: 188, by: 385},
       {type: "wall", ax: 320, ay: 343, bx: 395, by: 343},
       {type: "basket", id: "k", x: 358, y: 340, w: 60, h: 45},
+    ],
+  },
+  {
+    id: 'bmp',
+    name: {en: "Burn the rope", he: "לשרוף את החבל", es: "Quema la cuerda"},
+    goal: {en: "The marble switches on the lamp. A magnifying glass focuses its light to a burning point: aim it at the rope, then bounce the steel ball up into the basket.", he: "הגולה מדליקה את המנורה. זכוכית מגדלת ממקדת את האור לנקודה בוערת: כוונו אותה אל החבל, ואז הקפיצו את כדור הפלדה לתוך הסל.", es: "La canica enciende la lámpara. Una lupa concentra su luz en un punto que quema: apúntala a la cuerda y luego haz rebotar la bola de acero hasta la cesta."},
+    par: 2, inv: {lens: 1, spring: 1},
+    goals: [{type: "basket", id: "k", kind: "steel"}],
+    hint: [{type: "lens", x: 240, y: 260}, {type: "spring", x: 280, y: 440, rot: 345}],
+    items: [
+      {type: "wall", ax: 20, ay: 420, bx: 120, by: 470},
+      {type: "marble", id: "m", x: 30, y: 408},
+      {type: "button", id: "bt", x: 150, y: 497, link: "lp"},
+      {type: "lamp", id: "lp", x: 15, y: 260, rot: 0},
+      {type: "wall", ax: 290, ay: 160, bx: 330, by: 160},
+      {type: "rope", id: "r", x: 310, y: 160, rot: 90},
+      {type: "steel", id: "s", x: 310, y: 270},
+      {type: "wall", ax: 340, ay: 360, bx: 395, by: 360},
+      {type: "basket", id: "k", x: 368, y: 360, w: 50, h: 45, kind: "steel"},
     ],
   },
   {
@@ -3284,7 +3322,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 5, 5, 7, 9];
+const WORLD_SIZES = [10, 10, 6, 6, 7, 9];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
