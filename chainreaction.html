@@ -500,7 +500,7 @@ h1 {
     <button class="btn" @click="tying = null">{{ T('done') }}</button>
   </div>
   <p v-if="selPart && !running && !belting && selPart.type === 'motor'" class="connect-hint">{{ T('motorHint') }}</p>
-  <p v-if="connecting" class="connect-hint">🔌 {{ T('connectHint') }}</p>
+  <p v-if="connecting" class="connect-hint">🔌 {{ T(connectingFrom() ? 'connectHint' : 'connectBackHint') }}</p>
   <div class="sel-bar" v-show="!picking">
     <template v-if="selPart && !running">
       <b>{{ T('p_' + selPart.type) }}</b>
@@ -540,8 +540,7 @@ h1 {
       <button v-if="BALL[selPart.type]" class="icon-btn" :title="T('weightsTitle')" @click="weightsOpen = selPart.type">⚖</button>
       <button v-if="selPart.type === 'rope' || selPart.type === 'wheel'" class="icon-btn" :class="{on: tying}" :title="T('tieTo')" @click="startTie">🪢</button>
       <button v-if="selPart.type === 'motor' && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: belting}" :title="T('beltTo')" @click="startBelt">🔗</button>
-      <button v-if="selPart.type === 'windmill' && level.sandbox && wsStep === 'build'" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
-      <button v-if="selPart.type === 'button' && level.sandbox" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
+      <button v-if="(POWERS[selPart.type] || WIRABLE[selPart.type]) && (!level.sandbox || wsStep === 'build')" class="icon-btn" :class="{on: connecting}" :title="T('connect')" @click="startConnect">🔌</button>
       <button class="icon-btn" :title="T('remove')" @click="removeSel">🗑</button>
     </template>
   </div>
@@ -2878,9 +2877,10 @@ const STRINGS = {
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
   p_trapdoor:  { en: 'Trapdoor', he: 'דלת סתרים', es: 'Trampilla' },
   connect:     { en: 'Connect to…', he: 'חברו אל…', es: 'Conectar a…' },
-  connectHint: { en: 'Tap a fan, conveyor, magnet, trapdoor or rope. It waits (the rope gets cut) until a ball presses this button. Tap the button again to unplug it.',
-                 he: 'הקישו על מאוורר, מסוע, מגנט, דלת סתרים או חבל. הוא ימתין (החבל ייחתך) עד שכדור ילחץ על הכפתור. הקישו שוב על הכפתור כדי לנתק.',
-                 es: 'Toca un ventilador, cinta, imán, trampilla o cuerda. Esperará (la cuerda se cortará) hasta que una bola pulse este botón. Toca el botón otra vez para desconectarlo.' },
+  connectBackHint: { en: 'Tap the button or windmill that should switch it on. Tap it again to unplug it.', he: 'הקישו על הכפתור או טחנת הרוח שאמורים להפעיל אותו. הקישו עליהם שוב כדי לנתק.', es: 'Toca el botón o el molino que debe activarlo. Tócalo otra vez para desconectarlo.' },
+  connectHint: { en: 'Tap the part it should switch on: electric shears, a fan, conveyor, magnet, trapdoor, lamp, motor, rocket, cannon, dynamite, punch or rope. It waits until a ball presses the button (or the wind turns the windmill). Tap it again to unplug it.',
+                 he: 'הקישו על החלק שהוא אמור להפעיל: מספריים חשמליים, מאוורר, מסוע, מגנט, דלת סתרים, מנורה, מנוע, טיל, תותח, דינמיט, אגרוף או חבל. הוא ימתין עד שכדור ילחץ על הכפתור (או שהרוח תסובב את טחנת הרוח). הקישו עליו שוב כדי לנתק.',
+                 es: 'Toca la pieza que debe activar: tijeras eléctricas, un ventilador, cinta, imán, trampilla, lámpara, motor, cohete, cañón, dinamita, puño o cuerda. Esperará hasta que una bola pulse el botón (o el viento gire el molino). Tócala otra vez para desconectarla.' },
   p_target:    { en: 'Target balloon', he: 'בלון מטרה', es: 'Globo diana' },
   p_danger:    { en: 'Danger zone', he: 'אזור סכנה', es: 'Zona de peligro' },
   p_timer:     { en: 'Timer', he: 'שעון עצר', es: 'Cronómetro' },
@@ -3000,6 +3000,8 @@ const TRAY_GROUPS = [
 // and a ball sits in a little net
 const HOOKED = { bucket: true, balloon: true, shears: true };
 const TIEABLE = { ...HOOKED, marble: true, bowling: true, rubber: true, steel: true };
+// what powers a part when a ball presses it or the wind turns it
+const POWERS = { button: true, windmill: true };
 const WIRABLE = { eshears: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const BELT_SOURCES = { motor: true, windmill: true, gear: true };
 const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
@@ -4290,10 +4292,17 @@ const app = createApp({
       }
       if (connecting.value) {
         e.stopPropagation();
-        const btn = placed.value.find(p => p.uid === connecting.value);
-        if (btn && it.part === btn) delete btn.link;
-        else if (btn && WIRABLE[it.part.type]) btn.link = 'u' + it.part.uid;
-        else return;
+        const m = placed.value.find(p => p.uid === connecting.value);
+        if (!m) { connecting.value = null; return; }
+        if (POWERS[m.type]) {
+          if (it.part === m) delete m.link;
+          else if (WIRABLE[it.part.type]) m.link = m.link === 'u' + it.part.uid ? undefined : 'u' + it.part.uid;
+          else return;
+        } else {
+          // started from the powered part: the button or windmill tapped now gets wired to it
+          if (it.part !== m && !POWERS[it.part.type]) return;
+          if (it.part !== m) it.part.link = it.part.link === 'u' + m.uid ? undefined : 'u' + m.uid;
+        }
         connecting.value = null;
         rebuild();
         persist();
@@ -4355,7 +4364,8 @@ const app = createApp({
     }
     function startTie() { if (selPart.value && (selPart.value.type === 'rope' || selPart.value.type === 'wheel')) tying.value = tying.value ? null : selPart.value.uid; }
     function startBelt() { if (selPart.value && BELT_SOURCES[selPart.value.type]) belting.value = selPart.value.uid; }
-    function startConnect() { if (selPart.value && ['button', 'windmill'].includes(selPart.value.type)) connecting.value = selPart.value.uid; }
+    function startConnect() { if (selPart.value && (POWERS[selPart.value.type] || WIRABLE[selPart.value.type])) connecting.value = connecting.value ? null : selPart.value.uid; }
+    const connectingFrom = () => { const m = placed.value.find(p => p.uid === connecting.value); return !m || !!POWERS[m.type]; };
     function onMove(e) {
       if (!drag) return;
       if (drag.rotating) {
@@ -4861,7 +4871,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
