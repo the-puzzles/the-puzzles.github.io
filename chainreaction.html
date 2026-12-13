@@ -4651,7 +4651,8 @@ const app = createApp({
         if (!g) continue;
         // a gate's housing sits at the end nearest its button, so the cable reaches it without crossing the doorway
         if (g.type === 'gate') g.home = Math.hypot(g.ax - it.x, g.ay - it.y) <= Math.hypot(g.bx - it.x, g.by - it.y) ? 'a' : 'b';
-        const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay]) : [g.x, g.y];
+        const [bx, by] = g.type === 'gate' ? (g.home === 'b' ? [g.bx, g.by] : [g.ax, g.ay])
+          : g.type === 'trapdoor' && g.gate ? [g.gate.hinge.x, g.gate.hinge.y] : [g.x, g.y];
         wires.push({ type: 'wire', key: 'w' + it.key, ax: it.x, ay: it.y, bx, by, src: it, dst: g });
       }
       for (const it of w.items) {
