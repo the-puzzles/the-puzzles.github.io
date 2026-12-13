@@ -514,9 +514,9 @@ h1 {
       </button>
       <button v-else-if="selPart.type === 'lamp'" class="icon-btn" :class="{on: !selPart.flip}" :title="T(selPart.flip ? 'lampStartsOff' : 'lampStartsOn') + ' (F)'" @click="flip">{{ selPart.flip ? '💡' : '🌑' }}</button>
       <button v-else-if="PART[selPart.type].flip" class="icon-btn" :title="T('flip') + ' (F)'" @click="flip">⇄</button>
-      <template v-if="selPart.type === 'barrier'">
+      <template v-if="selPart.type === 'barrier' || (level.sandbox && (selPart.type === 'plank' || selPart.type === 'longplank'))">
         <button class="icon-btn" @click="setLen(-1)">−</button>
-        <span class="secs">{{ selPart.len || 100 }}</span>
+        <span class="secs">{{ selPart.len || PART[selPart.type].len }}</span>
         <button class="icon-btn" @click="setLen(1)">+</button>
       </template>
       <template v-if="selPart.type === 'timer'">
@@ -685,7 +685,7 @@ function buildWorld(level, placed) {
         w.walls.push(seg(it.ax, it.ay, it.bx, it.by, it.t || 5));
         break;
       case 'plank': case 'longplank':
-        seg(...ends(x, y, PART[it.type].len, rot), 5);
+        seg(...ends(x, y, it.len || PART[it.type].len, rot), 5);
         break;
       case 'barrier':
         w.walls.push(seg(...ends(x, y, it.len || PART.barrier.len, rot), 6));
@@ -2904,13 +2904,15 @@ const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw',
 // then capital letters, which leaves room for 62 types.
 // the pieces a brick breaks into, along its mortar lines: centre x, y, width, height
 const BRICK_BITS = [[-11, -14.5, 22, 15], [11, -14.5, 22, 15], [-16.5, .5, 11, 15], [0, .5, 22, 15], [16.5, .5, 11, 15], [-11, 15, 22, 14], [11, 15, 22, 14]];
+// parts whose length can be set: walls in steps of 20, and (in the workshop) planks in steps of 10
+const LENGTHY = { barrier: { step: 20, min: 20, max: 600 }, plank: { step: 10, min: 40, max: 300 }, longplank: { step: 10, min: 40, max: 300 } };
 const TYPE_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const typeChar = t => TYPE_CHARS[CODE_TYPES.indexOf(t)];
 const typeOf = ch => CODE_TYPES[TYPE_CHARS.indexOf(ch)];
-// the last character holds flip/sleep flags, or a wall's length in steps of 20
+// the last character holds flip/sleep flags, a wall's length in steps of 20, or a plank's in steps of 10 (0: usual)
 const partChunk = p => typeChar(p.type) + b36(p.x / 10, 2) + b36(p.y / 10, 2) +
   b36(p.type === 'timer' ? p.secs || 10 : ((p.rot || 0) / 15) % 24, 1) +
-  (p.type === 'barrier' ? b36(Math.round((p.len || PART.barrier.len) / 20), 1) : (p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
+  (p.type === 'barrier' ? b36(Math.round((p.len || PART.barrier.len) / 20), 1) : LENGTHY[p.type] ? b36(p.len ? Math.round(p.len / 10) : 0, 1) : (p.flip ? 1 : 0) + (p.sleep ? 2 : 0));
 function decodeChunks(f) {
   if (!f || f.length % 7) return null;
   const items = [];
@@ -2920,8 +2922,9 @@ function decodeChunks(f) {
     if (!type || !(x >= 0 && x <= W && y >= 0 && y <= H)) return null;
     const r = parseInt(f[k + 5], 36);
     const g = parseInt(f[k + 6], 36), wall = type === 'barrier';
-    items.push({ type, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, len: wall ? Math.max(20, g * 20) : undefined,
-      flip: !wall && !!(g & 1), sleep: !wall && !!(g & 2) });
+    const plank = !wall && !!LENGTHY[type];
+    items.push({ type, x, y, rot: type === 'timer' ? 0 : r * 15, secs: type === 'timer' ? r : undefined, len: wall ? Math.max(20, g * 20) : plank && g ? g * 10 : undefined,
+      flip: !wall && !plank && !!(g & 1), sleep: !wall && !plank && !!(g & 2) });
   }
   return items;
 }
@@ -3024,7 +3027,7 @@ const PartShape = {
       return [p[k][0] + (p[k + 1][0] - p[k][0]) * r, p[k][1] + (p[k + 1][1] - p[k][1]) * r];
     },
     rot() { this.time; return 'rotate(' + (this.it.rot || 0) + ')'; },
-    len() { this.time; return this.ty === 'barrier' ? this.it.len || PART.barrier.len : (PART[this.ty] || {}).len || 0; },
+    len() { this.time; return LENGTHY[this.ty] ? this.it.len || PART[this.ty].len : (PART[this.ty] || {}).len || 0; },
     r() { this.time; return BALL[this.ty] ? BALL[this.ty].r : 0; },
     spin() { this.time; return 'rotate(' + ((this.it.ang || 0) * 180 / Math.PI) + ')'; },
     flash() { this.time; const s = this.it.seg; const d = s ? this.time - s.hitT : 9; return d < 0.2 ? 1 - d / 0.2 : 0; },
@@ -4071,7 +4074,7 @@ const app = createApp({
 
     const isSel = it => !running.value && it.part && it.part.uid === selUid.value;
     const isOut = it => !!(drag && drag.out && it.part && drag.part === it.part);
-    const selR = it => it.type === 'barrier' ? (it.len || PART.barrier.len) / 2 + 10 : SEL_R[it.type] || 30;
+    const selR = it => LENGTHY[it.type] && it.len ? it.len / 2 + 10 : it.type === 'barrier' ? PART.barrier.len / 2 + 10 : SEL_R[it.type] || 30;
 
     const trayPage = ref(0);
     const trayTypes = () => level.value.sandbox ? (trayGroups()[trayPage.value] || trayGroups()[0]).types : Object.keys(level.value.inv);
@@ -4321,8 +4324,8 @@ const app = createApp({
     }
     const setSecs = d => edit(p => { p.secs = Math.max(2, Math.min(35, (p.secs || 10) + d)); });
     const setLen = d => edit(p => {
-      const was = p.len || PART.barrier.len;
-      p.len = Math.max(20, Math.min(600, was + d * 20));
+      const L = LENGTHY[p.type], was = p.len || PART[p.type].len;
+      p.len = Math.max(L.min, Math.min(L.max, was + d * L.step));
       if (overlapsBall(level.value, p)) { p.len = was; noteBall(); }
     });
     const rotate = dir => edit(p => {
