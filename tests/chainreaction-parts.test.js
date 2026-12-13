@@ -58,3 +58,13 @@ test('a rope the player placed ties only what they chose', () => {
     [{ uid: 1, type: 'rope', x: 200, y: 40, rot: 90, flip: false, tie: 'm' }]);
   assert.strictEqual(t.ropes[0].ball && t.ropes[0].ball.id, 'm', 'a tied rope holds what it was tied to');
 });
+
+test('rope wheels tied to each other run one rope over both', () => {
+  const items = [{ type: 'bucket', id: 'bk', x: 50, y: 250 }, { type: 'bowling', id: 'bw', x: 350, y: 250 }];
+  const wheels = [{ uid: 1, type: 'wheel', x: 100, y: 80, rot: 0, flip: false, tieA: 'bk', tieB: 'u2' }, { uid: 2, type: 'wheel', x: 300, y: 80, rot: 0, flip: false, tieB: 'bw' }];
+  const go = (extra, secs) => { const w = A.buildWorld({ items: [...items, ...extra], balls: [], goals: [], inv: {} }, wheels); for (let i = 0; i < secs * 240 && !w.over; i++) A.step(w); return w; };
+  const w = go([], 1.5);
+  assert.ok(ball(w, 'bk').y < 200 && ball(w, 'bw').y > 300, 'the heavier end sinks and lifts the other over both wheels');
+  const cut = go([{ type: 'knife', x: 190, y: 60, rot: 90 }], 1.5);
+  assert.ok(cut.wheels[0].run.cut && ball(cut, 'bk').y > 400, 'a knife across the stretch between the wheels cuts the run');
+});
