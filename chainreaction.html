@@ -2491,6 +2491,85 @@ const LEVELS = [
       {type: "wall", ax: 368, ay: 321, bx: 368, by: 280, t: 2},
     ],
   },
+  {
+    name: {en: "Fill and lift", he: "למלא ולהרים", es: "Llena y sube"},
+    goal: {en: "Tie a rope wheel to the one above the bucket and hang your own bucket where the marble falls. The heavier it gets, the higher the other one goes: high enough to ring the bell?", he: "קשרו גלגלת חבל לזו שמעל הדלי ותלו דלי משלכם במקום שבו הגולה נופלת. ככל שהוא נעשה כבד יותר, הדלי השני עולה גבוה יותר: מספיק כדי לצלצל בפעמון?", es: "Ata una rueda de cuerda a la que está sobre el cubo y cuelga tu propio cubo donde cae la canica. Cuanto más pesa, más sube el otro: ¿lo bastante para tocar la campana?"},
+    par: 2, inv: {wheel: 1, bucket: 1},
+    goals: [{type: "bell", id: "bl", ball: "lb"}],
+    hint: [{type: "wheel", x: 340, y: 40, tieA: "lw", tieB: "#1"}, {type: "bucket", x: 340, y: 200}],
+    items: [
+      {type: "wall", ax: 220, ay: 120, bx: 300, by: 128},
+      {type: "marble", id: "m", x: 235, y: 108},
+      {type: "wheel", id: "lw", x: 80, y: 40, tieA: "lb"},
+      {type: "bucket", id: "lb", x: 80, y: 480},
+      {type: "bell", id: "bl", x: 80, y: 250},
+    ],
+  },
+  {
+    name: {en: "Power cut", he: "ניתוק", es: "Corte de corriente"},
+    goal: {en: "Electric shears only close when something switches them on. Set them so the rope runs between their blades, put a button where the marble rolls, and wire it to them.", he: "מספריים חשמליים נסגרים רק כשמשהו מפעיל אותם. הציבו אותם כך שהחבל יעבור בין הלהבים, שימו כפתור במקום שבו הגולה מתגלגלת וחברו אותו אליהם.", es: "Las tijeras eléctricas solo se cierran cuando algo las activa. Colócalas para que la cuerda pase entre sus hojas, pon un botón por donde rueda la canica y conéctalo a ellas."},
+    par: 2, inv: {button: 1, eshears: 1},
+    goals: [{type: "basket", id: "k", kind: "steel"}],
+    hint: [{type: "button", x: 150, y: 240, link: "#1"}, {type: "eshears", x: 310, y: 100, rot: 180}],
+    items: [
+      {type: "wall", ax: 20, ay: 200, bx: 220, by: 260},
+      {type: "marble", id: "m", x: 30, y: 188},
+      {type: "wall", ax: 260, ay: 40, bx: 340, by: 40},
+      {type: "rope", id: "r", x: 300, y: 40, rot: 90},
+      {type: "steel", id: "s", x: 300, y: 150},
+      {type: "basket", id: "k", x: 300, y: 480, w: 60, h: 45, kind: "steel"},
+    ],
+  },
+  {
+    name: {en: "Across the wall", he: "מעבר לקיר", es: "Al otro lado del muro"},
+    goal: {en: "The marble falls on one side of the wall and the bucket waits on the other. Run one rope over two rope wheels, across the top of the wall, and let the marble do the lifting.", he: "הגולה נופלת בצד אחד של הקיר והדלי מחכה בצד השני. העבירו חבל אחד מעל שתי גלגלות חבל, מעל לקיר, ותנו לגולה להרים.", es: "La canica cae a un lado del muro y el cubo espera al otro. Pasa una cuerda por dos ruedas de cuerda, por encima del muro, y deja que la canica levante."},
+    par: 3, inv: {wheel: 2, bucket: 1},
+    goals: [{type: "bell", id: "bl", ball: "lb"}],
+    hint: [{type: "wheel", x: 80, y: 40, tieA: "lb", tieB: "#1"}, {type: "wheel", x: 340, y: 40, tieB: "#2"}, {type: "bucket", x: 340, y: 200}],
+    items: [
+      {type: "wall", ax: 200, ay: 130, bx: 200, by: 500, t: 8},
+      {type: "wall", ax: 220, ay: 120, bx: 300, by: 128},
+      {type: "marble", id: "m", x: 235, y: 108},
+      {type: "bucket", id: "lb", x: 80, y: 480},
+      {type: "bell", id: "bl", x: 80, y: 250},
+    ],
+  },
+  {
+    name: {en: "Snap!", he: "קליק!", es: "¡Zas!"},
+    goal: {en: "The marble hangs in a shaft nothing fits into. Bridge the gap for the steel ball and aim the big shears at the rope: a hit snaps them shut.", he: "הגולה תלויה בפיר ששום דבר לא נכנס אליו. גשרו על הפער בשביל כדור הפלדה וכוונו את המספריים הגדולים אל החבל: פגיעה סוגרת אותם.", es: "La canica cuelga en un hueco donde no cabe nada. Tiende un puente para la bola de acero y apunta las tijeras grandes a la cuerda: un golpe las cierra."},
+    par: 2, inv: {shears: 1, plank: 1},
+    goals: [{type: "basket", id: "k", kind: "marble"}],
+    hint: [{type: "shears", x: 270, y: 180, rot: 0}, {type: "plank", x: 160, y: 170, rot: 30}],
+    items: [
+      {type: "wall", ax: 20, ay: 100, bx: 120, by: 140},
+      {type: "steel", id: "s", x: 30, y: 88},
+      {type: "wall", ax: 200, ay: 200, bx: 286, by: 200},
+      {type: "wall", ax: 285, ay: 100, bx: 317, by: 100, t: 6},
+      {type: "wall", ax: 288, ay: 100, bx: 288, by: 168, t: 4},
+      {type: "wall", ax: 288, ay: 196, bx: 288, by: 300, t: 4},
+      {type: "wall", ax: 314, ay: 100, bx: 314, by: 300, t: 6},
+      {type: "rope", id: "r", x: 300, y: 104, rot: 90},
+      {type: "marble", id: "m", x: 300, y: 214},
+      {type: "basket", id: "k", x: 305, y: 480, w: 70, h: 45, kind: "marble"},
+    ],
+  },
+  {
+    name: {en: "Twice as strong", he: "כוח כפול", es: "El doble de fuerza"},
+    goal: {en: "A bucket with a steel ball and two marbles weighs 7 marbles, and the bowling ball weighs 10. Hang the ball from a rope wheel between two others, so the rope holds it on both sides: then each side carries only half.", he: "דלי עם כדור פלדה ושתי גולות שוקל 7 גולות, וכדור הבאולינג שוקל 10. תלו את הכדור על גלגלת חבל שבין שתיים אחרות, כך שהחבל יחזיק אותו משני הצדדים: אז כל צד נושא רק חצי.", es: "Un cubo con una bola de acero y dos canicas pesa 7 canicas, y la bola de bolos pesa 10. Cuelga la bola de una rueda de cuerda entre otras dos, para que la cuerda la sostenga por ambos lados: así cada lado lleva solo la mitad."},
+    par: 3, inv: {wheel: 2, bucket: 1},
+    goals: [{type: "bell", id: "bl", ball: "bw"}],
+    hint: [{type: "wheel", x: 190, y: 300, tieA: "w1", tieB: "#1", hang: "bw"}, {type: "wheel", x: 330, y: 40, tieB: "#2"}, {type: "bucket", x: 330, y: 220}],
+    items: [
+      {type: "wheel", id: "w1", x: 60, y: 40, tieA: "cb"},
+      {type: "cannonball", id: "cb", x: 60, y: 480},
+      {type: "bowling", id: "bw", x: 190, y: 480},
+      {type: "bell", id: "bl", x: 190, y: 360},
+      {type: "wall", ax: 220, ay: 120, bx: 300, by: 128},
+      {type: "marble", id: "m", x: 235, y: 108},
+      {type: "steel", id: "s", x: 260, y: 112},
+      {type: "marble", id: "m2", x: 285, y: 112},
+    ],
+  },
 ];
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
@@ -2890,7 +2969,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 5, 5, 7];
+const WORLD_SIZES = [10, 10, 5, 5, 7, 5];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
@@ -2899,6 +2978,7 @@ const WORLD_INFO = [
   { icon: '🧩', name: { en: 'Tricks', he: 'תעלולים', es: 'Trucos' } },
   { icon: '🔥', name: { en: 'Fire & boom', he: 'אש ופיצוץ', es: 'Fuego y bum' } },
   { icon: '🌟', name: { en: 'Inventors', he: 'ממציאים', es: 'Inventores' } },
+  { icon: '🪢', name: { en: 'Ropes & blades', he: 'חבלים ולהבים', es: 'Cuerdas y cuchillas' } },
 ];
 const SAVE_KEY = 'chainreaction-save';
 // bumped whenever the level list is rebuilt, so stars and layouts saved for old levels are dropped
