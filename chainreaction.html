@@ -790,7 +790,8 @@ function buildWorld(level, placed) {
         w.trapRings = w.trapRings || {}; w.trapRings[it.id] = it.gate.ring;
         // a latch on the frame just past the free end holds the door shut; its pull ring stands up from it
         const lc = Math.cos(a), ls = Math.sin(a);
-        it.gate.latch = { latch: true, alive: true, id: it.id, gate: it.gate, x: x + 62 * lc + 15 * ls, y: y + 62 * ls - 15 * lc };
+        it.gate.latch = { latch: true, alive: true, id: it.id, gate: it.gate, frame: { x, y, c: lc, s: ls } };
+        placeLatch(it.gate.latch, 0);
         w.trapRings[it.id + ':latch'] = it.gate.latch;
         break;
       }
@@ -1244,6 +1245,12 @@ function ropeSegs(r) {
 // a run's rope in order: its first end, every wheel, its last end; the ends and free wheels (by their weight) move
 // the door weighs TRAP_M marbles at its ring, so a heavier pull lifts it (it rises at most TRAP_UP); its latch gives
 // way to a pull of more than LATCH_PULL marbles
+// a released latch's lever flips over in 0.15 s; its pull ring (and a rope tied to it) turns with it
+const latchSwing = t => Math.max(0, Math.min(1, t / 0.15)) * 70;
+function placeLatch(l, deg) {
+  const a = deg * Math.PI / 180, lx = 62 + 11.5 * Math.sin(a), ly = -3 - 11.5 * Math.cos(a), f = l.frame;
+  l.x = f.x + lx * f.c - ly * f.s; l.y = f.y + lx * f.s + ly * f.c;
+}
 const TRAP_M = 3, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
@@ -1673,7 +1680,7 @@ function step(w) {
   }
   // a trapdoor a button opened swings down on its own; otherwise its door falls shut under its weight unless pulled
   if (w.trapRings) for (const r of Object.values(w.trapRings)) {
-    if (r.latch) continue;
+    if (r.latch) { placeLatch(r, latchSwing(w.t - (r.gate.unlatchT ?? w.t))); continue; }
     if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
     const g = r.gate, ring = Math.hypot(RING_X, RING_Y);
     r.m = TRAP_M;
@@ -3459,7 +3466,7 @@ const PartShape = {
     },
     starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
     // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
-    latchAng() { this.time; const g = this.it.gate; return g && g.unlatchT !== undefined ? Math.min(1, (this.time - g.unlatchT) / 0.15) * 70 : 0; },
+    latchAng() { this.time; const g = this.it.gate; return g && g.unlatchT !== undefined ? latchSwing(this.time - g.unlatchT) : 0; },
     trapAng() { this.time; const g = this.it.gate; return !g ? 0 : g.open ? trapSwing(this.time - g.openT) : (g.theta || 0) * 180 / Math.PI; },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
     gateHome() { const it = this.it; return it.home === 'b' ? [it.bx, it.by, it.ax, it.ay] : [it.ax, it.ay, it.bx, it.by]; },
