@@ -2503,6 +2503,7 @@ const STRINGS = {
   g_bounce:    { en: '🌀 Bouncy', he: '🌀 קופצים', es: '🌀 Rebotes' },
   g_power:     { en: '⚡ Machines', he: '⚡ מכונות', es: '⚡ Máquinas' },
   g_tricks:    { en: '✨ Tricks', he: '✨ טריקים', es: '✨ Trucos' },
+  g_ropes:     { en: '🪢 Ropes & blades', he: '🪢 חבלים ולהבים', es: '🪢 Cuerdas y cuchillas' },
   p_rope:      { en: 'Rope', he: 'חבל', es: 'Cuerda' },
   g_fire:      { en: '🔥 Light & fire', he: '🔥 אור ואש', es: '🔥 Luz y fuego' },
   g_mech:      { en: '⚙️ Mechanics', he: '⚙️ מכניקה', es: '⚙️ Mecánica' },
@@ -2543,7 +2544,7 @@ const STRINGS = {
   knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
   shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
   scissorsHint: { en: '✂️ They cut a rope that touches their blades. Wired to a button or windmill (🔌), they snap shut when it fires and cut any rope near them.', he: '✂️ הם חותכים חבל שנוגע בלהבים. כשהם מחוברים לכפתור או לטחנת רוח (🔌), הם נסגרים כשזה מופעל וחותכים כל חבל קרוב.', es: '✂️ Cortan una cuerda que toque sus hojas. Conectadas a un botón o molino (🔌), se cierran cuando se activa y cortan cualquier cuerda cercana.' },
-  g_balls:     { en: '⚪ Balls', he: '⚪ כדורים', es: '⚪ Bolas' },
+  g_balls:     { en: '⚪ Balls & weights', he: '⚪ כדורים ומשקולות', es: '⚪ Bolas y pesos' },
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
   p_bell:      { en: 'Bell', he: 'פעמון', es: 'Campana' },
@@ -2646,11 +2647,12 @@ const LEVEL_SET = 2;
 const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['barrier', 'plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
-  { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'magnet', 'trapdoor', 'button'] },
-  { id: 'g_tricks', types: ['rope', 'wheel', 'scissors', 'shears', 'knife', 'portal', 'rocket'] },
+  { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'button'] },
+  { id: 'g_mech', types: ['gear', 'pulley', 'windmill', 'trapdoor'] },
+  { id: 'g_ropes', types: ['rope', 'wheel', 'scissors', 'shears', 'knife'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
-  { id: 'g_mech', types: ['gear', 'pulley', 'windmill'] },
-  { id: 'g_boom', types: ['cannon', 'dynamite', 'punch'] },
+  { id: 'g_boom', types: ['cannon', 'dynamite', 'punch', 'rocket'] },
+  { id: 'g_tricks', types: ['portal', 'magnet'] },
   { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon', 'bucket'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
@@ -2756,7 +2758,7 @@ const TRAY_BOX = {
   barrier: '-56 -20 112 40', plank: '-60 -25 120 50', longplank: '-92 -38 184 76', spring: '-36 -20 72 46', conveyor: '-70 -28 140 56',
   fan: '-24 -24 72 48', seesaw: '-86 -46 172 80', pin: '-10 -14 42 28',
   bumper: '-27 -18 54 36', curve: '-42 -36 84 72', brick: '-33 -24 66 48', magnet: '-24 -16 48 32',
-  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -12 28 130', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
+  basket: '-44 -58 88 64', bell: '-21 -20 42 34', star: '-18 -16 36 32', trapdoor: '-50 -18 100 36', rope: '-14 -14 132 28', wheel: '-18 -28 36 44', knife: '-24 -12 64 24', shears: '-17 -15 44 30', bucket: '-20 -28 40 46', scissors: '-16 -14 32 28', portal: '-22 -24 44 48', rocket: '-24 -14 48 28', lamp: '-14 -16 56 32', lens: '-16 -16 34 34', candle: '-14 -34 28 50', motor: '-24 -20 48 40', gear: '-24 -24 48 48', pulley: '-70 -14 140 160', cannon: '-26 -18 56 40', dynamite: '-16 -26 32 44', windmill: '-28 -28 56 78', punch: '-22 -20 88 34', target: '-24 -20 48 64', danger: '-40 -27 80 54', timer: '-20 -20 40 40', button: '-21 -14 42 24', marble: '-21 -14 42 28', bowling: '-27 -18 54 36', rubber: '-22 -15 44 30', steel: '-20 -13 40 26', balloon: '-30 -21 60 44',
 };
 
 const COIL = Array.from({ length: 7 }, (_, i) => `${i % 2 ? 10 : -10},${3 + i * 2.2}`).join(' ');
