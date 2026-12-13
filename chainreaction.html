@@ -1251,6 +1251,8 @@ function placeLatch(l, deg) {
   const a = deg * Math.PI / 180, lx = 62 + 11.5 * Math.sin(a), ly = -3 - 11.5 * Math.cos(a), f = l.frame;
   l.x = f.x + lx * f.c - ly * f.s; l.y = f.y + lx * f.s + ly * f.c;
 }
+// a pulled latch's pin comes LATCH_TRAVEL out along the rope over LATCH_T seconds before the door drops
+const LATCH_T = 0.5, LATCH_TRAVEL = 40;
 const TRAP_M = 3, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math.PI / 180;
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
@@ -1309,7 +1311,10 @@ function holdWheel(w, h) {
   // the rope with them
   // a taut rope pulling a trapdoor's latch with more than the door's weight on its far end releases it: the door drops open
   const latch = a.latch ? a : b.latch ? b : null, far = latch === a ? b : a;
-  if (latch && !latch.gate.open && !far.latch && !far.ring && far.m > LATCH_PULL && runLength(run) >= run.L - 1) { trigger(w, latch.id); latch.gate.unlatchT = w.t; }
+  if (latch && !latch.gate.open && latch.pullT === undefined && !far.latch && !far.ring && far.m > LATCH_PULL && runLength(run) >= run.L - 1) {
+    const p = latch === a ? run.ws[0] : run.ws[run.ws.length - 1], d = Math.hypot(p.x - latch.x, p.y - latch.y) || 1;
+    latch.pullT = w.t; latch.base = { x: latch.x, y: latch.y }; latch.dir = { x: (p.x - latch.x) / d, y: (p.y - latch.y) / d };
+  }
   const loose = run.ws.filter(o => o.free), rings = [a, b].filter(o => o.ring && !o.gate.open);
   for (let k = 0; k < (loose.length || rings.length ? 4 : 1); k++) { solveRun(run); for (const o of loose) holdHanger(o); for (const r of rings) projectRing(r.gate); }
   const fixedA = a.ring || a.latch, e = fixedA ? b : a, h0 = fixedA ? run.ws[run.ws.length - 1] : run.ws[0], d0 = Math.hypot(e.x - h0.x, e.y - h0.y) || 1;
@@ -1683,7 +1688,13 @@ function step(w) {
   }
   // a trapdoor a button opened swings down on its own; otherwise its door falls shut under its weight unless pulled
   if (w.trapRings) for (const r of Object.values(w.trapRings)) {
-    if (r.latch) { placeLatch(r, latchSwing(w.t - (r.gate.unlatchT ?? w.t))); continue; }
+    if (r.latch) {
+      if (r.pullT === undefined) continue;
+      const f = Math.min(1, (w.t - r.pullT) / LATCH_T);
+      r.x = r.base.x + r.dir.x * f * LATCH_TRAVEL; r.y = r.base.y + r.dir.y * f * LATCH_TRAVEL;
+      if (f >= 1 && !r.gate.open) { trigger(w, r.id); r.gate.unlatchT = w.t; }
+      continue;
+    }
     if (r.gate.open) { placeRing(r.gate, trapSwing(w.t - r.gate.openT) * Math.PI / 180); continue; }
     const g = r.gate, ring = Math.hypot(RING_X, RING_Y);
     r.m = TRAP_M;
@@ -3522,6 +3533,7 @@ const PartShape = {
     },
     starGone() { this.time; const st = this.it.star; return st && st.got ? this.time - st.gotT : 0; },
     // an opened trapdoor swings down on its hinge and hangs there, with a little bounce
+    latchPulled() { this.time; const g = this.it.gate; return !!(g && g.latch && g.latch.pullT !== undefined); },
     latchAng() { this.time; const g = this.it.gate; return g && g.unlatchT !== undefined ? latchSwing(this.time - g.unlatchT) : 0; },
     trapAng() { this.time; const g = this.it.gate; return !g ? 0 : g.open ? trapSwing(this.time - g.openT) : (g.theta || 0) * 180 / Math.PI; },
     gateOpen() { this.time; const g = this.it.gate; if (!g || !g.open) return 0; const f = Math.min(1, (this.time - g.openT) / .4); return 1 - (1 - f) * (1 - f); },
@@ -3729,6 +3741,12 @@ const PartShape = {
       </template>
       <path v-else d="M2 -8C10 -10 12 -2 6 2C2 5 4 10 10 9" stroke-dasharray="6 6" :stroke-dashoffset="-time * 50"/>
     </g>
+    <!-- a latch's pin being pulled out along the rope: a short cord from the latch, the pin and its ring -->
+    <g v-else-if="ty === 'latchpin'" pointer-events="none">
+      <line :x1="it.l.base.x" :y1="it.l.base.y + 8" :x2="it.l.x" :y2="it.l.y" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2"/>
+      <line :x1="it.l.x - it.l.dir.x * 9" :y1="it.l.y - it.l.dir.y * 9" :x2="it.l.x - it.l.dir.x * 3" :y2="it.l.y - it.l.dir.y * 3" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
+      <circle :cx="it.l.x" :cy="it.l.y" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1.7"/>
+    </g>
     <g v-else-if="ty === 'meshdot'" pointer-events="none">
       <circle r="7" fill="#4ade80" opacity=".3"/>
       <circle r="3.5" fill="#4ade80" stroke="#052e16" stroke-width="1"/>
@@ -3851,11 +3869,11 @@ const PartShape = {
       <circle cx="-45" r="3.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>
       <g class="latch">
         <rect x="55" y="-5" width="14" height="10" rx="2" fill="#64748b" stroke="#1e293b" stroke-width="1"/>
-        <g :transform="'rotate(' + latchAng + ' 62 -3)'">
+        <g v-if="!latchPulled">
           <path d="M62 -3V-11" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round"/>
           <circle cx="62" cy="-14.5" r="3.4" fill="none" stroke="#cbd5e1" stroke-width="1.7"/>
-          <path d="M55 -1H41" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" :opacity="latchAng ? 0 : 1"/>
         </g>
+        <path d="M55 -1H41" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" :opacity="it.gate && it.gate.open ? 0 : 1"/>
         <circle class="hit" data-latch="1" cx="62" cy="-10" r="9"/>
       </g>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
@@ -4334,6 +4352,7 @@ const app = createApp({
       // the wind is drawn along the path it really takes: bent by surfaces, stopped by walls
       const winds = [];
       for (const f of world.fans) if (f.on) f.legs.forEach((g, i) => winds.push({ type: 'windleg', key: 'wl' + f.id + '_' + i, g }));
+      for (const it of world.items) { const l = it.gate && it.gate.latch; if (l && l.pullT !== undefined) winds.push({ type: 'latchpin', key: 'lp' + it.key, l }); }
       for (const f of world.fans) if (f.on && f.hits) f.hits.forEach((h, i) => winds.push({ type: 'windhit', key: 'wh' + f.id + '_' + i, h }));
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
