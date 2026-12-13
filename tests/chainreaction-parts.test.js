@@ -79,3 +79,26 @@ test('a ball hitting the big shears snaps them shut on a rope their blades point
   assert.ok(run([...base, { type: 'shears', id: 'sh', x: 180, y: 200, rot: 0 }, drop], 1.5).ropes[0].cut, 'hit, they cut the rope they point at');
   assert.ok(!run([...base, { type: 'shears', id: 'sh', x: 180, y: 200, rot: 180 }, drop], 1.5).ropes[0].cut, 'turned away, they miss it');
 });
+
+test('a rope tied over a rope wheel hangs what it holds from the wheel, and any stretch can be cut', () => {
+  const go = extra => { const w = A.buildWorld({ items: [{ type: 'bucket', id: 'bk', x: 300, y: 300 }, ...extra], balls: [], goals: [], inv: {} },
+    [{ uid: 1, type: 'wheel', x: 300, y: 100, rot: 0 }, { uid: 2, type: 'rope', x: 100, y: 100, rot: 0, tie: 'bk', over: 'u1' }]);
+    for (let i = 0; i < 2 * 240; i++) A.step(w); return w; };
+  const w = go([]);
+  assert.ok(Math.abs(ball(w, 'bk').x - 300) < 3 && Math.abs(ball(w, 'bk').y - 300) < 3, 'the bucket hangs under the wheel');
+  assert.ok(go([{ type: 'knife', x: 200, y: 90, rot: 90 }]).ropes[0].cut, 'a knife across the stretch to the wheel cuts it');
+});
+
+test('a wheel between two others rides free only with a weight hung from it, on a rope', () => {
+  const wheels = extra => [{ uid: 1, type: 'wheel', x: 100, y: 80, rot: 0, tieA: 'L', tieB: 'u2' }, { uid: 2, type: 'wheel', x: 200, y: 200, rot: 0, tieB: 'u3', ...extra },
+    { uid: 3, type: 'wheel', x: 300, y: 80, rot: 0, tieB: 'R' }];
+  const items = extra => [{ type: 'bucket', id: 'bk', x: 200, y: 400 }, { type: 'marble', id: 'L', x: 100, y: 250 }, { type: 'marble', id: 'R', x: 300, y: 250 }, ...extra];
+  const go = (ex, extra = []) => { const w = A.buildWorld({ items: items(extra), balls: [], goals: [], inv: {} }, wheels(ex)); for (let i = 0; i < 2 * 240; i++) A.step(w); return w; };
+  const still = go({});
+  assert.ok(!still.wheels[1].free && still.wheels[1].y === 200, 'with no weight the middle wheel stays put');
+  const w = go({ hang: 'bk' });
+  assert.ok(w.wheels[1].y > 250 && ball(w, 'L').y < 200 && ball(w, 'R').y < 200, 'the bucket sinks with the wheel and lifts both marbles');
+  assert.ok(ball(w, 'bk').y - w.wheels[1].y > 150, 'the bucket hangs on a rope below the wheel, at the distance it was placed');
+  const cut = go({ hang: 'bk' }, [{ type: 'knife', x: 180, y: 300, rot: 0 }]);
+  assert.ok(!cut.wheels[1].free && ball(cut, 'L').y > 240, 'a knife across the hanger drops the bucket and the wheel stops');
+});

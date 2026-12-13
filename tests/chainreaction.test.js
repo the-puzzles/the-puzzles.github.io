@@ -47,6 +47,17 @@ test('a challenge link decodes to what was encoded', () => {
   assert.deepStrictEqual(plain(lv.items.map(i => [i.type, i.x, i.y])), [['marble', 100, 100], ['basket', 200, 480]]);
 });
 
+test('a challenge link keeps ropes run over wheels and weights hung from them', () => {
+  const at = (uid, type, x, y, o = {}) => ({ uid, type, x, y, rot: 0, flip: false, ...o });
+  const fixed = [at(1, 'wheel', 100, 80, { tieA: 'u4', tieB: 'u2' }), at(2, 'wheel', 200, 200, { tieB: 'u3', hang: 'u6' }), at(3, 'wheel', 300, 80, { tieB: 'u5' }),
+    at(4, 'marble', 60, 250), at(5, 'marble', 340, 250), at(6, 'bucket', 200, 400), at(7, 'rope', 20, 60, { tie: 'u8', over: 'u3' }), at(8, 'steel', 300, 300), at(9, 'basket', 200, 480)];
+  const lv = A.decodeChallenge(A.encodeChallenge(fixed, [], 0)), it = lv.items;
+  assert.strictEqual(it[1].hang, it[5].id, 'the middle wheel carries the bucket');
+  assert.strictEqual(it[6].over, it[2].id, 'the rope runs over the right wheel');
+  assert.strictEqual(it[6].tie, it[7].id, 'and holds the steel ball');
+  assert.strictEqual(it[0].tieA, it[3].id);
+});
+
 test('a machine shared just to watch opens like a WOW', () => {
   const fixed = [{ type: 'marble', x: 100, y: 100, rot: 0, flip: false }, { type: 'basket', x: 100, y: 480, rot: 0, flip: false }];
   const lv = A.decodeChallenge(A.encodeChallenge(fixed, [], 0));
