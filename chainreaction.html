@@ -452,7 +452,7 @@ h1 {
 
   <p v-if="selPart && !running && selPart.sleep" class="connect-hint">{{ T('sleepHint') }}</p>
   <p v-if="selPart && !running && selPart.type === 'rocket'" class="connect-hint">{{ T('rocketHint') }}</p>
-  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
+  <p v-if="selPart && !running && !connecting && !belting && ['gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'wheel', 'knife', 'shears', 'scissors'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="selPart && !running && ['lamp', 'lens', 'candle'].includes(selPart.type)" class="connect-hint">{{ T(selPart.type + 'Hint') }}</p>
   <p v-if="belting" class="connect-hint">{{ T('beltHint') }}</p>
   <p v-if="selPart && !running && !belting && selPart.type === 'motor'" class="connect-hint">{{ T('motorHint') }}</p>
@@ -572,6 +572,9 @@ const BALL = {
   steel:   { r: 9,  m: 2.5, e: 0.3 },
   balloon: { r: 17, m: 0.3, e: 0.4, lift: 1.4 },
   cannonball: { r: 11, m: 8, e: 0.1 },
+  bucket:  { r: 14, m: 3, e: 0.1 },
+  // big loose shears: they fall, roll and get pushed like a ball, and cut any rope they touch
+  shears:  { r: 13, m: 1.2, e: 0.3 },
 };
 const PART = {
   plank:     { len: 110, step: 15 },
@@ -610,6 +613,11 @@ const PART = {
   timer:     {},
   button:    { step: 90 },
   marble: {}, bowling: {}, rubber: {}, steel: {}, balloon: {},
+  // a wheel a rope runs over, tying the object on its left to the one on its right
+  wheel:     {},
+  // a fixed blade: it cuts ropes and pops balloons along its edge, never on the handle side
+  knife:     { step: 15 },
+  bucket: {}, shears: {},
 };
 const PART_TYPES = Object.keys(PART);
 const isBall = t => t in BALL;
@@ -622,7 +630,7 @@ function ends(x, y, len, deg) {
 
 function buildWorld(level, placed) {
   const w = { t: 0, balls: [], segs: [], walls: [], rotors: [], fans: [], bells: [], buttons: [], baskets: [],
-              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], dusts: [], events: [], rest: 0, over: false };
+              gates: {}, items: [], magnets: [], stars: [], belts: [], dangers: [], ropes: [], scissors: [], wheels: [], knives: [], portals: [], rockets: [], lamps: [], lenses: [], candles: [], motors: [], gears: [], lifts: [], cannons: [], dynamites: [], windmills: [], punches: [], booms: [], spawned: 0, timeLimit: 0, failed: null, popped: {}, pops: [], dusts: [], events: [], rest: 0, over: false };
   const seg = (ax, ay, bx, by, t, o) => { const s = { ax, ay, bx, by, t, e: 1, mu: 0.003, ...o }; w.segs.push(s); return s; };
   seg(-6, -600, -6, H, 6); seg(W + 6, -600, W + 6, H, 6); seg(-60, H + 6, W + 60, H + 6, 6);
   const all = [...level.items.map((p, i) => ({ ...p, key: 'f' + i })),
@@ -721,6 +729,20 @@ function buildWorld(level, placed) {
         w.buttons.push(it.button);
         break;
       }
+      case 'wheel':
+        it.wheel = { id: it.id, x, y, a: null, b: null, L: 0, cut: false, turn: 0 };
+        seg(x, y, x, y, WHEEL_R);
+        w.wheels.push(it.wheel);
+        break;
+      case 'knife': {
+        const dx = Math.cos(a), dy = Math.sin(a);
+        it.knife = { x, y, dx, dy, tx: x + dx * KNIFE_L, ty: y + dy * KNIFE_L };
+        // the handle is solid but harmless; only the blade cuts
+        seg(x - dx * 18, y - dy * 18, x, y, 4);
+        seg(x, y, it.knife.tx, it.knife.ty, 2, { knife: it.knife });
+        w.knives.push(it.knife);
+        break;
+      }
       case 'rope':
         it.rope = { id: it.id, x, y, ex: x + Math.cos(a) * ROPE_L, ey: y + Math.sin(a) * ROPE_L, L: ROPE_L, ball: null, cut: false };
         w.ropes.push(it.rope);
@@ -798,7 +820,7 @@ function buildWorld(level, placed) {
         w.portals.push(it.portal);
         break;
       case 'scissors':
-        it.scissors = { x, y, dx: Math.cos(a), dy: Math.sin(a), snipT: -9 };
+        it.scissors = { id: it.id, x, y, dx: Math.cos(a), dy: Math.sin(a), snipT: -9 };
         w.scissors.push(it.scissors);
         break;
       case 'target':
@@ -853,6 +875,18 @@ function buildWorld(level, placed) {
     }
     if (best) { r.ball = best; r.L = Math.max(20, Math.hypot(best.x - r.x, best.y - r.y)); }
   }
+  // a wheel's rope ties the nearest free object on each side of it, and keeps the length it was placed with
+  for (const h of w.wheels) {
+    const free = b => !w.ropes.some(r => r.ball === b) && !w.wheels.some(o => o.a === b || o.b === b);
+    let la = null, lb = null, da = WHEEL_REACH, db = WHEEL_REACH;
+    for (const b of w.balls) {
+      const d = Math.hypot(b.x - h.x, b.y - h.y);
+      if (!free(b)) continue;
+      if (b.x < h.x && d < da) { da = d; la = b; }
+      else if (b.x >= h.x && d < db) { db = d; lb = b; }
+    }
+    if (la && lb) { h.a = la; h.b = lb; h.L = da + db; }
+  }
   // light stops at the first wall in front of the lamp
   for (const l of w.lamps) for (const s of w.walls) l.reach = Math.min(l.reach, Math.max(0, rayToSeg(l.x, l.y, l.dx, l.dy, s) - s.t));
   traceAllWind(w);
@@ -875,6 +909,12 @@ function trigger(w, id) {
   for (const p of w.punches) if (p.id === id) firePunch(w, p);
   for (const l of w.lamps) if (l.id === id && !l.on) { l.on = true; w.events.push({ t: 'click' }); }
   for (const r of w.ropes) if (r.id === id && !r.cut) { r.cut = true; w.events.push({ t: 'snip' }); }
+  for (const sc of w.scissors) if (sc.id === id) {
+    sc.snipT = w.t; w.events.push({ t: 'snip' });
+    const near = (x1, y1, x2, y2) => segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L * 2, sc.y + sc.dy * SNIP_L * 2) < SNIP_R * 2;
+    for (const r of w.ropes) if (!r.cut && r.ball && near(r.x, r.y, r.ball.x, r.ball.y)) r.cut = true;
+    for (const h of w.wheels) if (!h.cut && h.a && h.b && (near(h.x, h.y, h.a.x, h.a.y) || near(h.x, h.y, h.b.x, h.b.y))) h.cut = true;
+  }
 }
 
 // Lit candles and focused light set things off: ropes burn through, balloons and targets pop,
@@ -918,6 +958,11 @@ function burn(w, live) {
       return Math.hypot(px - fx, py - fy) < FIRE_R && py - fy < FIRE_DOWN;
     });
     if (hit) { r.cut = true; w.events.push({ t: 'ignite' }); }
+  }
+  for (const h of w.wheels) {
+    if (h.cut || !h.a || !h.b) continue;
+    const burns = o => fires.some(([fx, fy]) => { const r = segDist(fx, fy, { ax: h.x, ay: h.y, bx: o.x, by: o.y }); return r.d < FIRE_R && r.py - fy < FIRE_DOWN; });
+    if (burns(h.a) || burns(h.b)) { h.cut = true; w.events.push({ t: 'ignite' }); }
   }
   for (const b of live) {
     if (b.alive && b.kind === 'balloon' && near(b.x, b.y, b.r + FIRE_R / 2)) {
@@ -1027,6 +1072,31 @@ function candleWaits(w, c) {
     return below(r.x + abx * u, r.y + aby * u);
   });
 }
+const WHEEL_R = 9, WHEEL_REACH = 220, KNIFE_L = 34;
+// a rope from (x1, y1) to (x2, y2) is cut by a blade it touches: scissors' blades, a knife's edge, loose shears
+function cutsRope(w, x1, y1, x2, y2, holds) {
+  for (const sc of w.scissors) if (segSegDist(x1, y1, x2, y2, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { sc.snipT = w.t; return true; }
+  for (const k of w.knives) if (segSegDist(x1, y1, x2, y2, k.x, k.y, k.tx, k.ty) < 3) return true;
+  // shears never cut the rope they hang from
+  for (const b of w.balls) if (b.alive && b.kind === 'shears' && b !== holds && segDist(b.x, b.y, { ax: x1, ay: y1, bx: x2, by: y2 }).d < b.r + 2) return true;
+  return false;
+}
+// a wheel's two strands hold the two objects, like one rope: their lengths add up to at most L, and the
+// tighter pull wins, so a sinking weight lifts the other side and a rising balloon lifts a weight
+function holdWheel(w, h) {
+  const a = h.a, b = h.b;
+  if (h.cut || !a || !b || !a.alive || !b.alive) return;
+  if (cutsRope(w, h.x, h.y, a.x, a.y, a) || cutsRope(w, h.x, h.y, b.x, b.y, b)) { h.cut = true; w.events.push({ t: 'snip' }); return; }
+  const ax = a.x - h.x, ay = a.y - h.y, bx = b.x - h.x, by = b.y - h.y, da = Math.hypot(ax, ay) || 1, db = Math.hypot(bx, by) || 1;
+  const over = da + db - h.L;
+  if (over <= 0) return;
+  const ua = [ax / da, ay / da], ub = [bx / db, by / db], ia = 1 / a.m, ib = 1 / b.m, s = ia + ib;
+  a.x -= ua[0] * over * ia / s; a.y -= ua[1] * over * ia / s;
+  b.x -= ub[0] * over * ib / s; b.y -= ub[1] * over * ib / s;
+  const vr = a.vx * ua[0] + a.vy * ua[1] + b.vx * ub[0] + b.vy * ub[1];
+  if (vr > 0) { a.vx -= ua[0] * vr * ia / s; a.vy -= ua[1] * vr * ia / s; b.vx -= ub[0] * vr * ib / s; b.vy -= ub[1] * vr * ib / s; }
+  h.turn += (a.vx * ua[0] + a.vy * ua[1]) * DT / WHEEL_R;
+}
 function launch(w, k) {
   if (k.v || k.done) return;
   k.v = ROCKET_V; k.fireT = w.t;
@@ -1128,7 +1198,7 @@ function collide(w, b, s, rot) {
     return;
   }
   // only the metal spike pops a balloon; its round head (the first fifth) is just a bump
-  if (s.pin && b.kind === 'balloon' && u > 0.2) {
+  if ((s.pin && u > 0.2 || s.knife) && b.kind === 'balloon') {
     b.alive = false; w.popped[b.id] = true; w.pops.push({ x: b.x, y: b.y, t: w.t }); w.events.push({ t: 'pop' });
     return;
   }
@@ -1319,10 +1389,7 @@ function step(w) {
   for (const r of w.ropes) {
     const b = r.ball;
     if (r.cut || !b || !b.alive) continue;
-    for (const sc of w.scissors) {
-      if (segSegDist(r.x, r.y, b.x, b.y, sc.x, sc.y, sc.x + sc.dx * SNIP_L, sc.y + sc.dy * SNIP_L) < SNIP_R) { r.cut = true; sc.snipT = w.t; w.events.push({ t: 'snip' }); }
-    }
-    if (r.cut) continue;
+    if (cutsRope(w, r.x, r.y, b.x, b.y, b)) { r.cut = true; w.events.push({ t: 'snip' }); continue; }
     const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy);
     if (d > r.L) {
       const nx = dx / d, ny = dy / d;
@@ -1331,6 +1398,7 @@ function step(w) {
       if (vr > 0) { b.vx -= vr * nx; b.vy -= vr * ny; }
     }
   }
+  for (const h of w.wheels) holdWheel(w, h);
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++)
       if (live[i].alive && live[j].alive) collideBalls(w, live[i], live[j]);
@@ -2441,6 +2509,14 @@ const STRINGS = {
   rocketHint:  { en: '🚀 It blasts off the way it points when a ball hits it.', he: '🚀 הוא ממריא לכיוון שאליו הוא מצביע כשכדור פוגע בו.', es: '🚀 Despega hacia donde apunta cuando una bola lo golpea.' },
   p_portal:    { en: 'Portal', he: 'פורטל', es: 'Portal' },
   p_scissors:  { en: 'Scissors', he: 'מספריים', es: 'Tijeras' },
+  p_wheel:     { en: 'Rope wheel', he: 'גלגלת חבל', es: 'Rueda de cuerda' },
+  p_knife:     { en: 'Knife', he: 'סכין', es: 'Cuchillo' },
+  p_shears:    { en: 'Big shears', he: 'מספריים גדולים', es: 'Tijeras grandes' },
+  p_bucket:    { en: 'Bucket', he: 'דלי', es: 'Cubo' },
+  wheelHint:   { en: '🛞 A rope runs over it, tying the nearest object on its left to the nearest on its right: when one goes down the other comes up. Scissors, a knife or fire cut it.', he: '🛞 חבל עובר מעליה וקושר את החפץ הקרוב משמאלה לחפץ הקרוב מימינה: כשאחד יורד השני עולה. מספריים, סכין או אש חותכים אותו.', es: '🛞 Una cuerda pasa por encima y ata el objeto más cercano a su izquierda con el más cercano a su derecha: cuando uno baja, el otro sube. Tijeras, un cuchillo o el fuego la cortan.' },
+  knifeHint:   { en: '🔪 Its edge cuts any rope that touches it and pops balloons. The handle side is safe.', he: '🔪 הלהב חותך כל חבל שנוגע בו ומפוצץ בלונים. צד הידית בטוח.', es: '🔪 Su filo corta cualquier cuerda que lo toque y revienta globos. El lado del mango es seguro.' },
+  shearsHint:  { en: '✂️ Loose shears: they fall, roll and get pushed, and cut any rope they touch.', he: '✂️ מספריים חופשיים: הם נופלים, מתגלגלים ונדחפים, וחותכים כל חבל שהם נוגעים בו.', es: '✂️ Tijeras sueltas: caen, ruedan y se empujan, y cortan cualquier cuerda que toquen.' },
+  scissorsHint: { en: '✂️ They cut a rope that touches their blades. Wired to a button or windmill (🔌), they snap shut when it fires and cut any rope near them.', he: '✂️ הם חותכים חבל שנוגע בלהבים. כשהם מחוברים לכפתור או לטחנת רוח (🔌), הם נסגרים כשזה מופעל וחותכים כל חבל קרוב.', es: '✂️ Cortan una cuerda que toque sus hojas. Conectadas a un botón o molino (🔌), se cierran cuando se activa y cortan cualquier cuerda cercana.' },
   g_balls:     { en: '⚪ Balls', he: '⚪ כדורים', es: '⚪ Bolas' },
   g_goals:     { en: '🎯 Goals', he: '🎯 מטרות', es: '🎯 Metas' },
   p_basket:    { en: 'Basket', he: 'סל', es: 'Cesta' },
@@ -2545,14 +2621,14 @@ const TRAY_GROUPS = [
   { id: 'g_ramps', types: ['barrier', 'plank', 'longplank', 'curve', 'brick'] },
   { id: 'g_bounce', types: ['spring', 'bumper', 'seesaw', 'pin'] },
   { id: 'g_power', types: ['conveyor', 'motor', 'fan', 'magnet', 'trapdoor', 'button'] },
-  { id: 'g_tricks', types: ['rope', 'scissors', 'portal', 'rocket'] },
+  { id: 'g_tricks', types: ['rope', 'wheel', 'scissors', 'shears', 'knife', 'portal', 'rocket'] },
   { id: 'g_fire', types: ['lamp', 'lens', 'candle'] },
   { id: 'g_mech', types: ['gear', 'pulley', 'windmill'] },
   { id: 'g_boom', types: ['cannon', 'dynamite', 'punch'] },
-  { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon'] },
+  { id: 'g_balls', types: ['marble', 'bowling', 'rubber', 'steel', 'balloon', 'bucket'] },
   { id: 'g_goals', types: ['basket', 'bell', 'star', 'target', 'danger', 'timer'] },
 ];
-const WIRABLE = { fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
+const WIRABLE = { scissors: true, fan: true, conveyor: true, magnet: true, trapdoor: true, rope: true, rocket: true, lamp: true, motor: true, cannon: true, dynamite: true, punch: true };
 const BELT_SOURCES = { motor: true, windmill: true, gear: true };
 const BELT_TARGETS = { conveyor: true, gear: true, pulley: true };
 const SLEEPY = { fan: true, conveyor: true, magnet: true, motor: true };
@@ -2573,7 +2649,7 @@ const b36 = (n, w) => Math.max(0, Math.round(n)).toString(36).padStart(w, '0');
 const CODE_TYPES = ['plank', 'longplank', 'spring', 'conveyor', 'fan', 'seesaw', 'pin', 'bumper', 'curve', 'brick', 'magnet',
   'trapdoor', 'rope', 'scissors', 'portal', 'basket', 'bell', 'star', 'target', 'danger', 'timer', 'button',
   'marble', 'bowling', 'rubber', 'steel', 'balloon', 'rocket', 'lamp', 'lens', 'candle', 'motor',
-  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier'];
+  'gear', 'pulley', 'cannon', 'dynamite', 'windmill', 'punch', 'barrier', 'wheel', 'knife', 'bucket', 'shears'];
 // One character per part type: base 36 for the first 36 types (so older links keep their meaning),
 // then capital letters, which leaves room for 62 types.
 // the pieces a brick breaks into, along its mortar lines: centre x, y, width, height
@@ -2844,6 +2920,7 @@ const PartShape = {
       const t = this.time, c = this.it.candle; if (!c || c.litT < 0) return 0;
       return Math.min(1, Math.max(0, (t - Math.max(0, c.litT)) / 6));
     },
+    wheelTurn() { this.time; const h = this.it.wheel; return h ? h.turn * 180 / Math.PI : 0; },
     candleBurnt() { this.time; const c = this.it.candle; return c ? c.burnt || 0 : 0; },
     candleLit() { this.time; return this.it.candle ? this.it.candle.lit : !!this.it.flip; },
     rocketT() { this.time;
@@ -3256,6 +3333,34 @@ const PartShape = {
       <rect :x="gateHome[0] - 7" :y="gateHome[1] - 7" width="14" height="14" rx="3" fill="#475569" stroke="#1e293b" stroke-width="1.5"/>
       <circle :cx="gateHome[0]" :cy="gateHome[1]" r="2.5" :fill="gateOpen > 0 ? '#a3e635' : '#ef4444'"/>
     </g>
+    <g v-else-if="ty === 'wheel'">
+      <circle r="11" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+      <g :transform="'rotate(' + wheelTurn + ')'"><path d="M-8 0H8M0 -8V8" stroke="#cbd5e1" stroke-width="1.6"/></g>
+      <circle r="2.5" fill="#e2e8f0"/>
+      <rect x="-2" y="-24" width="4" height="13" rx="1.5" fill="#475569"/>
+      <circle class="hit" r="18"/>
+    </g>
+    <g v-else-if="ty === 'knife'" :transform="rot">
+      <rect x="-19" y="-4" width="18" height="8" rx="3" fill="#7c2d12" stroke="#431407" stroke-width="1"/>
+      <circle cx="-14" r="1.2" fill="#fde68a"/><circle cx="-6" r="1.2" fill="#fde68a"/>
+      <path d="M0 -4L30 -2L35 0L30 2L0 3Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+      <path d="M2 -2.5L30 -1.2" stroke="#fff" stroke-width=".8" opacity=".8"/>
+      <rect class="hit" x="-22" y="-12" width="60" height="24"/>
+    </g>
+    <g v-else-if="ty === 'bucket'">
+      <path d="M-13 -11L13 -11L10 13L-10 13Z" fill="#64748b" stroke="#1e293b" stroke-width="1.4"/>
+      <path d="M-13 -11Q0 -26 13 -11" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+      <path d="M-12 -4H12M-11 4H11" stroke="#475569" stroke-width="1.2"/>
+      <circle class="hit" r="20"/>
+    </g>
+    <g v-else-if="ty === 'shears'" :transform="spin">
+      <path d="M-2 -1L22 -6L24 -3L1 2Z" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>
+      <path d="M-2 1L22 6L24 3L1 -2Z" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+      <circle cx="-9" cy="-5" r="5" fill="none" stroke="#f97316" stroke-width="2.6"/>
+      <circle cx="-9" cy="5" r="5" fill="none" stroke="#f97316" stroke-width="2.6"/>
+      <circle r="2" fill="#475569"/>
+      <circle class="hit" r="20"/>
+    </g>
     <g v-else-if="ty === 'balloon'">
       <path :d="'M0 ' + r + 'q-5 8 0 14t0 14'" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
       <path :d="'M-3 ' + (r + 3) + 'L0 ' + (r - 1) + 'L3 ' + (r + 3) + 'Z'" fill="#9f1239"/>
@@ -3616,8 +3721,14 @@ const app = createApp({
       for (const f of world.fans) if (f.on) f.legs.forEach((g, i) => winds.push({ type: 'windleg', key: 'wl' + f.id + '_' + i, g }));
       return [...winds, ...wires, ...world.items.filter(it => !isBall(it.type)), ...meshes];
     }
-    const ropeLines = () => world ? world.ropes.filter(r => r.ball && r.ball.alive && !r.cut)
-      .map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y })) : [];
+    const ropeLines = () => world ? [
+      ...world.ropes.filter(r => r.ball && r.ball.alive && !r.cut).map((r, i) => ({ key: 'r' + i, x1: r.x, y1: r.y, x2: r.ball.x, y2: r.ball.y })),
+      // a wheel's rope leaves its rim on each side
+      ...world.wheels.filter(h => !h.cut && h.a && h.b && h.a.alive && h.b.alive).flatMap((h, i) => [h.a, h.b].map((o, k) => {
+        const d = Math.hypot(o.x - h.x, o.y - h.y) || 1, side = k ? 1 : -1;
+        return { key: 'h' + i + k, x1: h.x + side * 9, y1: h.y, x2: o.x, y2: o.y - (o.kind === 'bucket' ? 14 : 0) };
+      })),
+    ] : [];
     const liveBalls = () => world ? world.balls.filter(b => b.alive) : [];
     const booms = () => world ? world.booms.filter(b => world.t - b.t < 0.6)
       .map(b => ({ x: b.x, y: b.y, f: (world.t - b.t) / 0.6 })) : [];
