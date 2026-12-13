@@ -2466,6 +2466,22 @@ const LEVELS = [
     ],
   },
   {
+    id: 'e5y',
+    name: {en: "Which way?", he: "לאיזה כיוון?", es: "¿Hacia dónde?"},
+    goal: {en: "The conveyor is too far for one belt. Mesh a chain of gears from the motor’s gear and belt the last one to the conveyor. Each gear turns the other way from the one before: make the marble go right.", he: "המסוע רחוק מדי לרצועה אחת. שלבו שרשרת גלגלי שיניים מהגלגל של המנוע וחברו את האחרון ברצועה למסוע. כל גלגל מסתובב הפוך מזה שלפניו: גרמו לגולה לנסוע ימינה.", es: "La cinta está demasiado lejos para una sola correa. Engrana una cadena de ruedas desde la del motor y une la última a la cinta. Cada rueda gira al revés que la anterior: haz que la canica vaya a la derecha."},
+    par: 4, inv: {gear: 4},
+    goals: [{type: "basket", id: "k"}],
+    hint: [{type: "gear", x: 80, y: 100}, {type: "gear", x: 110, y: 120}, {type: "gear", x: 150, y: 140}, {type: "gear", x: 180, y: 160, belt: "cv"}],
+    items: [
+      {type: "motor", id: "mo", x: 30, y: 30},
+      {type: "gear", id: "g0", x: 40, y: 80, drive: "mo"},
+      {type: "conveyor", id: "cv", x: 230, y: 270, idle: true},
+      {type: "marble", id: "m", x: 230, y: 255},
+      {type: "danger", x: 60, y: 485},
+      {type: "basket", id: "k", x: 365, y: 500, w: 64, h: 45},
+    ],
+  },
+  {
     id: 'zdg',
     name: {en: "Gear works", he: "בית מלאכה לגלגלים", es: "Taller de engranajes"},
     goal: {en: "The conveyor stands still. Mesh a gear with the motor’s gear and belt it to the conveyor, then blast, open the gate, bridge the gap and bounce into the basket.", he: "המסוע עומד. שלבו גלגל שיניים עם הגלגל של המנוע וחברו אותו ברצועה למסוע, ואז פוצצו, פתחו את השער, גשרו על הפער והקפיצו לסל.", es: "La cinta está parada. Engrana una rueda con la del motor y únela a la cinta con una correa; luego vuela, abre la puerta, tiende un puente y rebota a la cesta."},
@@ -3322,7 +3338,7 @@ const STRINGS = {
 const LANGS = ['en', 'he', 'es'];
 // levels are shown in worlds of these sizes (later worlds hold fewer, longer levels); levels past the
 // list spill into further worlds of the last size
-const WORLD_SIZES = [10, 10, 6, 6, 7, 9];
+const WORLD_SIZES = [10, 10, 6, 6, 8, 9];
 const worldSize = k => WORLD_SIZES[Math.min(k, WORLD_SIZES.length - 1)];
 const worldStart = k => { let s = 0; for (let j = 0; j < k; j++) s += worldSize(j); return s; };
 const WORLD_INFO = [
