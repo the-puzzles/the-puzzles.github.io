@@ -2426,6 +2426,32 @@ const SHOWCASES = [
       { type: 'bell', id: 'c14', x: 120, y: 70 },
     ],
   },
+  {
+    name: { en: 'Snip, drop and ring', he: 'גזירה, נפילה וצלצול', es: 'Corta, cae y suena' },
+    showcase: true, par: 0, inv: {},
+    goals: [{ type: 'bell', id: 'bl' }, { type: 'pop', ball: 'bn' }],
+    items: [
+      // a marble presses a button wired to scissors, which snap and drop the big shears; they cut one strand
+      // of a rope wheel, so the bucket it held falls onto the bell. Meanwhile a balloon swings up into a knife.
+      { type: 'wall', ax: 20, ay: 60, bx: 130, by: 80 },
+      { type: 'marble', id: 'm1', x: 30, y: 48 },
+      { type: 'wall', ax: 130, ay: 80, bx: 200, by: 80 },
+      { type: 'button', id: 'bt', x: 170, y: 77, link: 'sc' },
+      { type: 'rope', id: 'r1', x: 260, y: 20, rot: 90 },
+      { type: 'shears', id: 'sh', x: 260, y: 130 },
+      { type: 'scissors', id: 'sc', x: 292, y: 60, rot: 180 },
+      { type: 'wheel', id: 'wh', x: 300, y: 170 },
+      { type: 'bucket', id: 'bk', x: 230, y: 300 },
+      { type: 'bowling', id: 'bw', x: 360, y: 281 },
+      { type: 'wall', ax: 340, ay: 297, bx: 395, by: 297 },
+      { type: 'wall', ax: 340, ay: 297, bx: 336, by: 270 },
+      { type: 'bell', id: 'bl', x: 230, y: 440 },
+      { type: 'wall', ax: 230, ay: 426, bx: 230, by: 400, t: 2 },
+      { type: 'rope', id: 'r3', x: 30, y: 400, rot: 0 },
+      { type: 'balloon', id: 'bn', x: 140, y: 400 },
+      { type: 'knife', x: 60, y: 330, rot: 0 },
+    ],
+  },
 ];
 
 const SANDBOX = { sandbox: true, items: [], goals: [], inv: Object.fromEntries(PART_TYPES.map(t => [t, Infinity])) };
