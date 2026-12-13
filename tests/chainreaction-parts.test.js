@@ -27,17 +27,19 @@ test('a knife pops a balloon that floats into its edge', () => {
   assert.ok(run([{ type: 'balloon', id: 'bl', x: 200, y: 300 }, { type: 'knife', x: 180, y: 200, rot: 0 }], 3).popped.bl);
 });
 
-test('big shears cut a rope they fall onto, but not the one they hang from', () => {
-  const w = run([{ type: 'rope', id: 'r1', x: 100, y: 20, rot: 90 }, { type: 'shears', id: 'sh', x: 100, y: 130 }, ...hanging, { type: 'shears', id: 's2', x: 205, y: 0 }], 2);
-  assert.ok(!w.ropes[0].cut, 'the rope the shears hang from is whole');
-  assert.ok(w.ropes[1].cut, 'the rope they fell onto is cut');
+test('big shears close when they land hard, cutting a rope in their jaws but not the one they hang from', () => {
+  const shelf = { type: 'wall', ax: 150, ay: 312, bx: 192, by: 312 }, rope = [{ type: 'rope', id: 'r2', x: 200, y: 280, rot: 90 }, { type: 'steel', id: 'st', x: 200, y: 390 }];
+  const w = run([shelf, ...rope, { type: 'shears', id: 'sh', x: 180, y: 100, rot: 0 }], 2);
+  assert.ok(ball(w, 'sh').snapT > 0 && w.ropes[0].cut, 'they land on the shelf with the rope between their blades and cut it');
+  const hung = run([{ type: 'rope', id: 'r1', x: 100, y: 20, rot: 90 }, { type: 'shears', id: 'sh', x: 100, y: 130 }, { type: 'marble', id: 'm', x: 105, y: 60 }], 2);
+  assert.ok(!hung.ropes[0].cut, 'a ball hitting them does not cut the rope they hang from');
 });
 
-test('electric shears stay open until their button is pressed, then cut a rope near their blades', () => {
+test('electric shears stay open until their button is pressed, then cut a rope in their jaws', () => {
   const rope = [{ type: 'rope', id: 'r', x: 100, y: 40, rot: 90 }, { type: 'steel', id: 'st', x: 100, y: 140 }];
   // the rope runs right between the open blades, but nothing has powered them
-  assert.ok(!run([...rope, { type: 'eshears', id: 'es', x: 120, y: 90, rot: 180 }], 2).ropes[0].cut, 'unpowered, they do not cut');
-  const w = run([...rope, { type: 'eshears', id: 'es', x: 120, y: 90, rot: 180 },
+  assert.ok(!run([...rope, { type: 'eshears', id: 'es', x: 115, y: 90, rot: 180 }], 2).ropes[0].cut, 'unpowered, they do not cut');
+  const w = run([...rope, { type: 'eshears', id: 'es', x: 115, y: 90, rot: 180 },
     { type: 'button', id: 'bt', x: 300, y: 497, link: 'es' }, { type: 'marble', id: 'm', x: 300, y: 300 }], 2);
   assert.ok(w.buttons[0].pressed && w.ropes[0].cut, 'the button powers them and they cut');
 });
@@ -72,12 +74,17 @@ test('rope wheels tied to each other run one rope over both', () => {
   assert.ok(cut.wheels[0].run.cut && ball(cut, 'bk').y > 400, 'a knife across the stretch between the wheels cuts the run');
 });
 
+test('big shears hang from a rope by their rings, blades down', () => {
+  const w = run([{ type: 'rope', id: 'r', x: 100, y: 20, rot: 90 }, { type: 'shears', id: 'sh', x: 115, y: 130, rot: 0 }], 2);
+  assert.ok(Math.abs(ball(w, 'sh').ang - Math.atan2(ball(w, 'sh').y - 20, ball(w, 'sh').x - 100)) < 1e-9, 'they line up with the rope');
+});
+
 test('a ball hitting the big shears snaps them shut on a rope their blades point at', () => {
-  const base = [{ type: 'wall', ax: 140, ay: 215, bx: 200, by: 215 }, { type: 'rope', id: 'r', x: 205, y: 100, rot: 90 }, { type: 'steel', id: 'st', x: 205, y: 210 }];
-  const drop = { type: 'marble', id: 'm', x: 175, y: 60 };
-  assert.ok(!run([...base, { type: 'shears', id: 'sh', x: 180, y: 200, rot: 0 }], 1).ropes[0].cut, 'lying still they cut nothing');
-  assert.ok(run([...base, { type: 'shears', id: 'sh', x: 180, y: 200, rot: 0 }, drop], 1.5).ropes[0].cut, 'hit, they cut the rope they point at');
-  assert.ok(!run([...base, { type: 'shears', id: 'sh', x: 180, y: 200, rot: 180 }, drop], 1.5).ropes[0].cut, 'turned away, they miss it');
+  const base = [{ type: 'wall', ax: 140, ay: 215, bx: 188, by: 215 }, { type: 'rope', id: 'r', x: 200, y: 120, rot: 90 }, { type: 'steel', id: 'st', x: 200, y: 230 }];
+  const drop = { type: 'marble', id: 'm', x: 170, y: 60 };
+  assert.ok(!run([...base, { type: 'shears', id: 'sh', x: 178, y: 200, rot: 0 }], 1).ropes[0].cut, 'open, with the rope between their blades, they cut nothing');
+  assert.ok(run([...base, { type: 'shears', id: 'sh', x: 178, y: 200, rot: 0 }, drop], 1.5).ropes[0].cut, 'hit, they cut the rope they point at');
+  assert.ok(!run([...base, { type: 'shears', id: 'sh', x: 178, y: 200, rot: 180 }, drop], 1.5).ropes[0].cut, 'turned away, they miss it');
 });
 
 test('a rope tied over a rope wheel hangs what it holds from the wheel, and any stretch can be cut', () => {
