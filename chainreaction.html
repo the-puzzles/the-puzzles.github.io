@@ -389,6 +389,13 @@ h1 {
       <rect width="400" height="500" fill="url(#cr-grid)"/>
       <rect x="0" y="500" width="400" height="8" fill="#334155"/>
       <g :data-f="frame">
+        <g v-for="helper in watcherPoses" :key="helper.key" class="helper watcher" pointer-events="none">
+          <ellipse :cx="helper.x - helper.face * (PERSON.cx - .45) * PERSON.w" :cy="helper.ground + (PERSON.feet - PERSON.cy) * PERSON.h" rx="28" ry="5" fill="#000" :opacity="helper.ground - helper.y > 6 ? .15 : .3"></ellipse>
+          <g :transform="'translate(' + helper.x + ' ' + helper.y + ') scale(' + helper.face + ' ' + helper.sq + ')'">
+            <use :href="'#cr-' + helper.who" :clip-path="'url(#cr-frame' + helper.frame + ')'"
+                 :transform="'translate(' + (-PERSON.cx * PERSON.w) + ' ' + (-PERSON.cy * PERSON.h) + ') scale(' + PERSON.w / 135 + ') translate(' + (-(helper.frame % 4) * 135) + ' ' + (-Math.floor(helper.frame / 4) * 144) + ')'"></use>
+          </g>
+        </g>
         <g v-for="it in drawItems()" :key="it.key" class="item"
            :class="{movable: it.part && !running && !picking, out: isOut(it), locked: isLocked(it), picked: picking && it.part && it.part.solve, pickable: picking && canPick(it.part)}"
            :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')' + blast(it) + popIn(it)"
@@ -541,6 +548,14 @@ h1 {
           </g>
         </g>
         </template>
+        <g v-for="helper in watcherPoses" :key="helper.key + 'b'" pointer-events="none">
+          <g v-if="helper.bubble" :transform="'translate(' + Math.max(30, Math.min(370, helper.x - helper.face * 12)) + ' ' + Math.max(20, helper.y - PERSON.cy * PERSON.h - 8) + ')'">
+            <rect :x="-T(helper.bubble).length * 3.1 - 8" :width="T(helper.bubble).length * 6.2 + 16" y="-15" height="17" rx="8" fill="#fff" stroke="#1e293b" stroke-width="1.2"></rect>
+            <path d="M-3 2l3 5l3 -5" fill="#fff" stroke="#1e293b" stroke-width="1.2" stroke-linejoin="round"></path>
+            <path d="M-2.4 1.4h4.8" stroke="#fff" stroke-width="1.6"></path>
+            <text y="-3" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e293b">{{ T(helper.bubble) }}</text>
+          </g>
+        </g>
         <rect v-if="setup" x="-50" y="-50" width="500" height="600" fill="transparent" @pointerdown.stop="setupTap"></rect>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
@@ -3454,6 +3469,9 @@ const STRINGS = {
   helpersTip:  { en: 'Helpers who set up each room', he: 'עוזרים שמסדרים כל חדר', es: 'Ayudantes que preparan cada sala' },
   tada:        { en: 'Ta-da!', he: 'טה-דה!', es: '¡Tachán!' },
   allSet:      { en: 'All set!', he: 'מוכן!', es: '¡Listo!' },
+  cheerWell:   { en: 'Well done!', he: 'כל הכבוד!', es: '¡Bien hecho!' },
+  cheerBravo:  { en: 'Bravo!', he: 'בראבו!', es: '¡Bravo!' },
+  soClose:     { en: 'So close!', he: 'כמעט!', es: '¡Casi!' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
   guideLevelIntro: { en: 'The parts in this level. Tap a part to see it work.', he: 'החלקים בשלב הזה. הקישו על חלק כדי לראות אותו פועל.', es: 'Las piezas de este nivel. Toca una pieza para verla en acción.' },
   guideAllBtn: { en: 'All parts', he: 'כל החלקים', es: 'Todas las piezas' },
@@ -4746,7 +4764,7 @@ const app = createApp({
         last = now;
         const t = now - t0;
         while (ticked < cues.length && t >= cues[ticked].t) Sound.play(cues[ticked++].sound);
-        if (t > end) { setup.value = null; return; }
+        if (t > end) { finishSetup(); return; }
         setup.value = { ...setup.value, t };
         setupRaf = requestAnimationFrame(tick);
       };
@@ -4759,9 +4777,11 @@ const app = createApp({
     function startPeople(pts) {
       const two = pts.length > HELPER_SOLO, half = Math.ceil(pts.length / 2), first = levelIdx.value % 2 ? 'oded' : 'guy';
       const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, left = { x: -50, y: ground }, right = { x: 450, y: ground };
-      const crew = two ? [{ who: 'guy', pts: pts.slice(0, half), from: left, to: left, delay: 0, say: 'tada' },
-                          { who: 'oded', pts: pts.slice(half).reverse(), from: right, to: right, delay: 700, say: 'allSet' }]
-                       : [{ who: first, pts, from: left, to: right, delay: 0, say: 'tada' }];
+      // each ends up watching from a bottom corner: Guy on the left, Oded on the right
+      const spot = who => ({ x: who === 'guy' ? 45 : 355, y: ground });
+      const crew = two ? [{ who: 'guy', pts: pts.slice(0, half), from: left, to: spot('guy'), delay: 0, say: 'tada' },
+                          { who: 'oded', pts: pts.slice(half).reverse(), from: right, to: spot('oded'), delay: 700, say: 'allSet' }]
+                       : [{ who: first, pts, from: left, to: spot(first), delay: 0, say: 'tada' }];
       const appear = {}, cues = [];
       const open = Math.max(420, Math.min(PERSON.open, 3200 / crew[0].pts.length));
       let end = 0;
@@ -4780,7 +4800,8 @@ const app = createApp({
         });
         segs.push({ type: 'jump', t, dur: PERSON.jump, a: at, b: at }); cues.push({ t: t + PERSON.jump * 0.2, sound: 'spring' }); t += PERSON.jump;
         segs.push({ type: 'wave', t, dur: PERSON.wave, a: at, b: at }); t += PERSON.wave;
-        segs.push({ type: 'walk', t, dur: PERSON.exit, a: at, b: h.to }); t += PERSON.exit;
+        const walk = Math.max(600, Math.hypot(h.to.x - at.x, h.to.y - at.y) / PERSON.walk);
+        segs.push({ type: 'walk', t, dur: walk, a: at, b: h.to }); t += walk;
         h.segs = segs; h.end = t; end = Math.max(end, t);
       }
       runSetup({ t: 0, people: true, crew, appear }, cues, end);
@@ -4808,6 +4829,57 @@ const app = createApp({
       y = Math.max(y, (PERSON.cy - 0.06) * PERSON.h + lift);
       return { key: 'person' + i, person: true, who: h.who, x, y: y - lift, ground: y, face, frame, sq, bubble };
     }
+    // Guy and Oded stay to watch the level from the side; a win sends them jumping for joy and off into the next room
+    const watchers = ref([]), watchT = ref(0);
+    let watchRaf = 0;
+    function finishSetup() {
+      const s = setup.value;
+      endSetup();
+      if (s && s.people && helpersOn.value && helperStyle.value === 'people') watchers.value = s.crew.map(h => ({ who: h.who, x: h.to.x, y: h.to.y, since: performance.now() }));
+      if (watchers.value.length && !watchRaf) watchLoop();
+    }
+    function watchLoop() {
+      if (!watchers.value.length) { watchRaf = 0; return; }
+      watchT.value = performance.now();
+      const cheer = watchers.value[0].cheer;
+      if (cheer && watchT.value - cheer > WATCH.leave) { watchers.value = []; watchRaf = 0; return; }
+      // standing and watching needs only a few updates a second; cheering and walking off, every frame
+      watchRaf = cheer ? requestAnimationFrame(watchLoop) : setTimeout(watchLoop, 170);
+    }
+    const WATCH = { jump: 850, leave: 850 * 2 + 1700, bubble: 2000 };
+    watch(result, r => {
+      if (!watchers.value.length) return;
+      clearTimeout(watchRaf); cancelAnimationFrame(watchRaf); watchRaf = 0;
+      const now = performance.now();
+      if (r === 'win') { watchers.value = watchers.value.map(w => ({ ...w, cheer: now })); Sound.play('spring'); setTimeout(() => watchers.value.length && Sound.play('spring'), WATCH.jump); }
+      else if (r === 'fail') watchers.value = watchers.value.map(w => ({ ...w, sorry: now }));
+      watchLoop();
+    });
+    const watcherPoses = computed(() => {
+      const now = watchT.value, out = [];
+      watchers.value.forEach((w, i) => {
+        let x = w.x, y = w.y, lift = 0, frame = 1, face = w.x < 200 ? 1 : -1, bubble = null;
+        if (w.cheer) {
+          const t = now - w.cheer, j = t % WATCH.jump / WATCH.jump;
+          if (t < 2 * WATCH.jump) {
+            frame = j < 0.18 ? 12 : j < 0.4 ? 13 : j < 0.8 ? 14 : 15;
+            lift = 30 * Math.sin(Math.PI * Math.min(1, Math.max(0, (j - 0.15) / 0.7)));
+            bubble = i % 2 ? 'cheerBravo' : 'cheerWell';
+          } else {
+            // off through the far side, the way the next room is
+            const u = Math.min(1, (t - 2 * WATCH.jump) / (WATCH.leave - 2 * WATCH.jump)), to = lang.value === 'he' ? -80 : 480;
+            x = w.x + (to - w.x) * u; face = to > w.x ? 1 : -1; frame = Math.floor(t / 95) % 4;
+            lift = Math.abs(Math.sin(t / 95 * Math.PI / 2)) * 2.5;
+          }
+        } else {
+          if (w.sorry && now - w.sorry < WATCH.bubble) bubble = 'soClose';
+          // now and then, while nothing is running, a little wave
+          else if (!running.value && (now - w.since) % 7000 > 6200) frame = 16 + [0, 1, 2, 1][Math.floor((now - w.since) / 170) % 4];
+        }
+        out.push({ key: 'watch' + i, person: true, who: w.who, x, y: y - lift, ground: y, face, frame, sq: 1, bubble });
+      });
+      return out;
+    });
     function endSetup() { cancelAnimationFrame(setupRaf); setup.value = null; }
     // an object waits hidden until the helper reaches it, then pops up a little larger and settles
     function popIn(it) {
@@ -4849,7 +4921,13 @@ const app = createApp({
         };
       });
     });
-    watch(running, v => { if (v) endSetup(); });
+    // skipping puts Guy and Oded straight at their spots to watch
+    function skipSetup() {
+      const s = setup.value;
+      if (s && s.people) s.t = Infinity;
+      finishSetup();
+    }
+    watch(running, v => { if (v) skipSetup(); });
     // a tap skips the rest of the way
     function endTravel() {
       transTimers.forEach(clearTimeout); transTimers = []; cancelAnimationFrame(transRaf);
@@ -4857,7 +4935,7 @@ const app = createApp({
       trans.value = null;
     }
     // the helpers have a switch of their own
-    function toggleHelpers() { helpersOn.value = !helpersOn.value; if (!helpersOn.value) endSetup(); persist(); }
+    function toggleHelpers() { helpersOn.value = !helpersOn.value; if (!helpersOn.value) { endSetup(); watchers.value = []; } persist(); }
     // a secret: tapping a helper three times while it works swaps the crew for Guy and Oded (and back), there and
     // then. Each tap startles it still for a moment, so the next one is easy; a tap well away from every helper
     // skips the setting up, one near a helper never does.
@@ -4866,7 +4944,7 @@ const app = createApp({
       const p = toWorld(e), d = Math.min(...helpers.value.map(h => h.person
         ? Math.hypot(p.x - (h.x - h.face * 0.2 * PERSON.w), p.y - (h.y - 0.35 * PERSON.h)) - 0.3 * PERSON.h
         : Math.hypot(p.x - h.x, p.y - h.y)));
-      if (d > 90) { helperTaps = []; endSetup(); return; }
+      if (d > 90) { helperTaps = []; skipSetup(); return; }
       if (d > 45) return;
       const now = Date.now();
       helperTaps = helperTaps.filter(t => now - t < 3000).concat(now);
@@ -4877,6 +4955,7 @@ const app = createApp({
       swapCrew();
     }
     function swapCrew() {
+      watchers.value = [];
       helperStyle.value = helperStyle.value === 'people' ? 'creatures' : 'people';
       helpersOn.value = true;
       persist();
@@ -5823,6 +5902,7 @@ const app = createApp({
     }
 
     function goLevel(i) {
+      watchers.value = [];
       fails.value = 0;
       hintsShown.value = i >= 0 ? hinted.value[i] || 0 : 0;
       lastTrySig = null;
@@ -5904,7 +5984,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, crewWiggle, crewDown, crewUp, crewClick, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, watcherPoses, crewWiggle, crewDown, crewUp, crewClick, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
