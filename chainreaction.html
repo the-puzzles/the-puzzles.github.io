@@ -389,7 +389,7 @@ h1 {
       <rect width="400" height="500" fill="url(#cr-grid)"/>
       <rect x="0" y="500" width="400" height="8" fill="#334155"/>
       <g :data-f="frame">
-        <g v-for="helper in watcherPoses" :key="helper.key" class="helper watcher" pointer-events="none">
+        <g v-for="helper in watchersBehind" :key="helper.key" class="helper watcher" pointer-events="none">
           <ellipse :cx="helper.x - helper.face * (PERSON.cx - .45) * PERSON.w" :cy="helper.ground + (PERSON.feet - PERSON.cy) * PERSON.h" rx="28" ry="5" fill="#000" :opacity="helper.ground - helper.y > 6 ? .15 : .3"></ellipse>
           <g :transform="'translate(' + helper.x + ' ' + helper.y + ') scale(' + helper.face + ' ' + helper.sq + ')'">
             <use :href="'#cr-' + helper.who" :clip-path="'url(#cr-frame' + helper.frame + ')'"
@@ -548,6 +548,13 @@ h1 {
           </g>
         </g>
         </template>
+        <g v-for="helper in watchersFront" :key="helper.key + 'f'" class="helper watcher" pointer-events="none">
+          <ellipse :cx="helper.x - helper.face * (PERSON.cx - .45) * PERSON.w" :cy="helper.ground + (PERSON.feet - PERSON.cy) * PERSON.h" rx="28" ry="5" fill="#000" :opacity="helper.ground - helper.y > 6 ? .15 : .3"></ellipse>
+          <g :transform="'translate(' + helper.x + ' ' + helper.y + ') scale(' + helper.face + ' ' + helper.sq + ')'">
+            <use :href="'#cr-' + helper.who" :clip-path="'url(#cr-frame' + helper.frame + ')'"
+                 :transform="'translate(' + (-PERSON.cx * PERSON.w) + ' ' + (-PERSON.cy * PERSON.h) + ') scale(' + PERSON.w / 135 + ') translate(' + (-(helper.frame % 4) * 135) + ' ' + (-Math.floor(helper.frame / 4) * 144) + ')'"></use>
+          </g>
+        </g>
         <g v-for="helper in watcherPoses" :key="helper.key + 'b'" pointer-events="none">
           <g v-if="helper.bubble" :transform="'translate(' + Math.max(30, Math.min(370, helper.x - helper.face * 12)) + ' ' + Math.max(20, helper.y - PERSON.cy * PERSON.h - 8) + ')'">
             <rect :x="-T(helper.bubble).length * 3.1 - 8" :width="T(helper.bubble).length * 6.2 + 16" y="-15" height="17" rx="8" fill="#fff" stroke="#1e293b" stroke-width="1.2"></rect>
@@ -4930,10 +4937,13 @@ const app = createApp({
           // now and then, while nothing is running, a little wave
           else if (!running.value && (now - w.since) % 7000 > 6200) frame = 16 + [0, 1, 2, 1][Math.floor((now - w.since) / 170) % 4];
         }
-        out.push({ key: 'watch' + i, person: true, who: w.who, x, y: y - lift, ground: y, face, frame, sq: 1, bubble });
+        out.push({ key: 'watch' + i, person: true, who: w.who, x, y: y - lift, ground: y, face, frame, sq: 1, bubble, front: !!w.cheer });
       });
       return out;
     });
+    // watching, they stand behind everything; celebrating and leaving, they come out in front
+    const watchersBehind = computed(() => watcherPoses.value.filter(p => !p.front));
+    const watchersFront = computed(() => watcherPoses.value.filter(p => p.front));
     function endSetup() { cancelAnimationFrame(setupRaf); setup.value = null; }
     // an object waits hidden until the helper reaches it, then pops up a little larger and settles
     function popIn(it) {
@@ -6038,7 +6048,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, watcherPoses, crewWiggle, crewDown, crewUp, crewClick, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, watcherPoses, watchersBehind, watchersFront, crewWiggle, crewDown, crewUp, crewClick, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
