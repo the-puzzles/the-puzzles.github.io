@@ -462,7 +462,7 @@ h1 {
         </g>
         <template v-for="helper in helpers" :key="helper.key">
         <g v-if="helper.person" class="helper" pointer-events="none">
-          <ellipse :cx="helper.x - helper.face * (PERSON.cx - .45) * PERSON.w" :cy="helper.ground + (PERSON.feet - PERSON.cy) * PERSON.h" rx="20" ry="4" fill="#000" :opacity="helper.ground - helper.y > 6 ? .15 : .3"></ellipse>
+          <ellipse :cx="helper.x - helper.face * (PERSON.cx - .45) * PERSON.w" :cy="helper.ground + (PERSON.feet - PERSON.cy) * PERSON.h" rx="28" ry="5" fill="#000" :opacity="helper.ground - helper.y > 6 ? .15 : .3"></ellipse>
           <g :transform="'translate(' + helper.x + ' ' + helper.y + ') scale(' + helper.face + ' ' + helper.sq + ')'">
             <use :href="'#cr-' + helper.who" :clip-path="'url(#cr-frame' + helper.frame + ')'"
                  :transform="'translate(' + (-PERSON.cx * PERSON.w) + ' ' + (-PERSON.cy * PERSON.h) + ') scale(' + PERSON.w / 135 + ') translate(' + (-(helper.frame % 4) * 135) + ' ' + (-Math.floor(helper.frame / 4) * 144) + ')'"></use>
@@ -4750,7 +4750,7 @@ const app = createApp({
     // Guy and Oded each carry a crate to every object: they walk over (hopping when it's higher or lower), put the
     // crate down, kneel, open it, and out springs the object; now and then a little happy hop. At the end a leap for
     // joy with a 'Ta-da!', a wave, and off they walk. A busy room gets both of them, from either side.
-    const PERSON = { w: 71.25, h: 76, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
+    const PERSON = { w: 103.125, h: 110, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
     function startPeople(pts) {
       const two = pts.length > HELPER_SOLO, half = Math.ceil(pts.length / 2), first = levelIdx.value % 2 ? 'oded' : 'guy';
       const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, left = { x: -50, y: ground }, right = { x: 450, y: ground };
@@ -4799,6 +4799,8 @@ const app = createApp({
       } else { frame = 16 + [0, 1, 2, 1][Math.floor((t - s.t) / 170) % 4]; bubble = u < 0.5 ? h.say : null; }
       // facing the way it goes; standing still, facing the middle of the board
       const face = s.a === s.b ? (s.a.x < 200 ? 1 : -1) : s.b.x < s.a.x ? -1 : 1;
+      // near the top of the board they stand a little lower, so their heads stay in view
+      y = Math.max(y, (PERSON.cy - 0.06) * PERSON.h + lift);
       return { key: 'person' + i, person: true, who: h.who, x, y: y - lift, ground: y, face, frame, sq, bubble };
     }
     function endSetup() { cancelAnimationFrame(setupRaf); setup.value = null; }
