@@ -4781,7 +4781,7 @@ const app = createApp({
     // Guy and Oded each carry a crate to every object: they walk over (hopping when it's higher or lower), put the
     // crate down, kneel, open it, and out springs the object; now and then a little happy hop. At the end a leap for
     // joy with a 'Ta-da!', a wave, and off they walk. A busy room gets both of them, from either side.
-    const PERSON = { w: 103.125, h: 110, stride: 21, leap: 0.42, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
+    const PERSON = { w: 103.125, h: 110, stride: 16, leap: 0.42, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.13, open: 620, jump: 900, wave: 1300, exit: 1100 };
     function travel(segs, t, a, b, ground, carry) {
       const onFloor = p => Math.abs(p.y - ground) < 25, walk = carry ? 'carry' : 'walk';
       const go = (type, from, to) => {
@@ -4828,16 +4828,21 @@ const app = createApp({
       }
       runSetup({ t: 0, people: true, crew, appear }, cues, end);
     }
+    // walking, frame by frame: while a frame shows the person stands still (so the planted foot stays put), and moves
+    // on a whole stride as the next one comes, rising a little in each step
+    function stepAlong(a, b, ms, base) {
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, gone = Math.min(len, ms * PERSON.walk), n = Math.floor(gone / PERSON.stride);
+      const q = gone >= len ? 1 : n * PERSON.stride / len, frac = gone / PERSON.stride - n;
+      return { x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, frame: base + n % 4, lift: gone >= len ? 0 : 3 * Math.sin(Math.PI * frac) };
+    }
     function personPose(h, i, t) {
       const s = h.segs.find(g => t < g.t + g.dur) || h.segs[h.segs.length - 1];
       const u = Math.min(1, Math.max(0, (t - s.t) / s.dur)), cyc = (n, ms, from) => from + Math.floor((t - s.t) / ms) % n;
       let x = s.a.x + (s.b.x - s.a.x) * u, y = s.a.y + (s.b.y - s.a.y) * u, frame, lift = 0, sq = 1, bubble = null;
       const dy = s.b.y - s.a.y;
       if (s.type === 'carry' || s.type === 'walk') {
-        const steps = Math.hypot(x - s.a.x, (y - s.a.y) * 0.3) / PERSON.stride;
-        frame = (s.type === 'walk' ? 0 : 4) + Math.floor(steps) % 4;
-        // a bounce in every step (and a small step up or down, where the next spot is a little higher or lower)
-        lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5 + (Math.abs(dy) > 6 ? 10 * Math.sin(Math.PI * u) : 0);
+        ({ x, y, frame, lift } = stepAlong(s.a, s.b, t - s.t, s.type === 'walk' ? 0 : 4));
+        if (Math.abs(dy) > 6) lift += 10 * Math.sin(Math.PI * u);
       } else if (s.type === 'leap') {
         // a real jump: crouch, take off, fly over in an arc that clears the higher end, land
         const air = Math.min(1, Math.max(0, (u - 0.12) / 0.76));
@@ -4945,9 +4950,9 @@ const app = createApp({
             lift = 30 * Math.sin(Math.PI * Math.min(1, Math.max(0, (j - 0.15) / 0.7)));
             bubble = i % 2 ? 'cheerBravo' : 'cheerWell';
           } else {
-            const to = leaveTo(), steps = Math.min(Math.abs(to - w.x), (t - 2 * WATCH.jump) * PERSON.walk) / PERSON.stride;
-            x = w.x + Math.sign(to - w.x) * steps * PERSON.stride; face = to > w.x ? 1 : -1; frame = Math.floor(steps) % 4;
-            lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5;
+            const to = leaveTo();
+            ({ x, frame, lift } = stepAlong({ x: w.x, y }, { x: to, y }, t - 2 * WATCH.jump, 0));
+            face = to > w.x ? 1 : -1;
           }
         } else if (w.dodge && now - w.dodge.t < WATCH.dodge) {
           const u = (now - w.dodge.t) / WATCH.dodge;
