@@ -695,7 +695,7 @@ const PART = {
   curve:     { step: 90 },
   brick:     { step: 45 },
   magnet:    {},
-  trapdoor:  { len: 90, step: 15 },
+  trapdoor:  { len: 90, step: 15, flip: true },
   gate:      { len: 80, step: 15 },
   rope:      { step: 15 },
   scissors:  { step: 45 },
@@ -820,14 +820,16 @@ function buildWorld(level, placed) {
         it.gate = seg(...ends(x, y, PART.trapdoor.len, rot), 5, { open: false, openT: -9 });
         w.gates[it.id] = it.gate;
         // a ring near its free end: a rope wheel tied to it lifts the door on its hinge
-        it.gate.hinge = { x: x - 45 * Math.cos(a), y: y - 45 * Math.sin(a), a };
+        // flipped, it is the mirror image: hinge on the right, ring and latch on the left
+        const sx = it.flip ? -1 : 1;
+        it.gate.hinge = { x: x - sx * 45 * Math.cos(a), y: y - sx * 45 * Math.sin(a), a, sx };
         it.gate.ring = { ring: true, alive: true, id: it.id, gate: it.gate, vx: 0, vy: 0, m: TRAP_M };
         it.gate.theta = 0;
         placeRing(it.gate, 0);
         w.trapRings = w.trapRings || {}; w.trapRings[it.id] = it.gate.ring;
         // a latch on the frame just past the free end holds the door shut; its pull ring stands up from it
         const lc = Math.cos(a), ls = Math.sin(a);
-        it.gate.latch = { latch: true, alive: true, id: it.id, gate: it.gate, frame: { x, y, c: lc, s: ls } };
+        it.gate.latch = { latch: true, alive: true, id: it.id, gate: it.gate, frame: { x, y, c: lc, s: ls, sx } };
         placeLatch(it.gate.latch, 0);
         w.trapRings[it.id + ':latch'] = it.gate.latch;
         break;
@@ -1289,7 +1291,7 @@ function ropeSegs(r) {
 // a released latch's lever flips over in 0.15 s; its pull ring (and a rope tied to it) turns with it
 const latchSwing = t => Math.max(0, Math.min(1, t / 0.15)) * 70;
 function placeLatch(l, deg) {
-  const a = deg * Math.PI / 180, lx = 62 + 11.5 * Math.sin(a), ly = -3 - 11.5 * Math.cos(a), f = l.frame;
+  const a = deg * Math.PI / 180, f = l.frame, lx = (f.sx || 1) * (62 + 11.5 * Math.sin(a)), ly = -3 - 11.5 * Math.cos(a);
   l.x = f.x + lx * f.c - ly * f.s; l.y = f.y + lx * f.s + ly * f.c;
 }
 // a pulled latch's pin comes LATCH_TRAVEL out along the rope over LATCH_T seconds before the door drops
@@ -1299,20 +1301,21 @@ const TRAP_M = 3, LATCH_PULL = 3, RING_X = 81, RING_Y = -8, TRAP_UP = -80 * Math
 // how far an opened trapdoor has swung, in degrees: down past 90 and settling back, like a door on a hinge
 const trapSwing = t => 90 - 90 * Math.exp(-7 * t) * Math.cos(13 * t);
 // the door turned by theta (radians, negative is up) about its hinge: its floor and its ring move with it
+// (a flipped door is mirrored: its points sit at -x, and it turns the other way)
 function placeRing(g, theta) {
-  const a = g.hinge.a + theta, c = Math.cos(a), s = Math.sin(a);
-  g.ring.x = g.hinge.x + RING_X * c - RING_Y * s; g.ring.y = g.hinge.y + RING_X * s + RING_Y * c;
-  g.ax = g.hinge.x; g.ay = g.hinge.y; g.bx = g.hinge.x + 90 * c; g.by = g.hinge.y + 90 * s;
+  const sx = g.hinge.sx || 1, a = g.hinge.a + sx * theta, c = Math.cos(a), s = Math.sin(a);
+  g.ring.x = g.hinge.x + sx * RING_X * c - RING_Y * s; g.ring.y = g.hinge.y + sx * RING_X * s + RING_Y * c;
+  g.ax = g.hinge.x; g.ay = g.hinge.y; g.bx = g.hinge.x + sx * 90 * c; g.by = g.hinge.y + sx * 90 * s;
 }
 // keep a pulled ring on the circle it turns on, between shut and fully lifted, moving only along that circle
 function projectRing(g) {
-  const r = g.ring, h = g.hinge;
-  let th = Math.atan2(r.y - h.y, r.x - h.x) - h.a - Math.atan2(RING_Y, RING_X);
+  const r = g.ring, h = g.hinge, sx = h.sx || 1;
+  let th = sx * (Math.atan2(r.y - h.y, r.x - h.x) - h.a - Math.atan2(RING_Y, sx * RING_X));
   th = Math.atan2(Math.sin(th), Math.cos(th));
   const clamped = th > 0 || th < TRAP_UP;
   th = Math.max(TRAP_UP, Math.min(0, th));
   g.theta = th; placeRing(g, th);
-  const a = h.a + th, R = Math.hypot(RING_X, RING_Y), tx = -(RING_X * Math.sin(a) + RING_Y * Math.cos(a)) / R, ty = (RING_X * Math.cos(a) - RING_Y * Math.sin(a)) / R;
+  const a = h.a + sx * th, R = Math.hypot(RING_X, RING_Y), tx = -(sx * RING_X * Math.sin(a) + RING_Y * Math.cos(a)) / R, ty = (sx * RING_X * Math.cos(a) - RING_Y * Math.sin(a)) / R;
   const vt = clamped ? 0 : r.vx * tx + r.vy * ty;
   r.vx = vt * tx; r.vy = vt * ty;
 }
@@ -4121,6 +4124,7 @@ const PartShape = {
       <circle class="hit" r="16"/>
     </g>
     <g v-else-if="ty === 'trapdoor'" :transform="rot">
+     <g :transform="it.flip ? 'scale(-1 1)' : ''">
       <g :transform="'rotate(' + trapAng + ' -45 0)'">
         <rect x="-45" y="-5" width="90" height="10" rx="2" fill="url(#cr-wood)" stroke="#5b3a1a" stroke-width="1.2"/>
         <path d="M-15 -5V5M15 -5V5" stroke="#5b3a1a" stroke-width="1" opacity=".8"/>
@@ -4140,6 +4144,7 @@ const PartShape = {
         <path d="M55 -1H41" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" :opacity="it.gate && it.gate.open ? 0 : 1"/>
         <circle class="hit" data-latch="1" cx="62" cy="-10" r="9"/>
       </g>
+     </g>
       <rect class="hit" x="-46" y="-15" width="92" height="30"/>
     </g>
     <g v-else-if="ty === 'basket'">
