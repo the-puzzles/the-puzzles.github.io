@@ -3472,6 +3472,7 @@ const STRINGS = {
   cheerWell:   { en: 'Well done!', he: 'כל הכבוד!', es: '¡Bien hecho!' },
   cheerBravo:  { en: 'Bravo!', he: 'בראבו!', es: '¡Bravo!' },
   soClose:     { en: 'So close!', he: 'כמעט!', es: '¡Casi!' },
+  whoa:        { en: 'Whoa!', he: 'אוי!', es: '¡Uy!' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
   guideLevelIntro: { en: 'The parts in this level. Tap a part to see it work.', he: 'החלקים בשלב הזה. הקישו על חלק כדי לראות אותו פועל.', es: 'Las piezas de este nivel. Toca una pieza para verla en acción.' },
   guideAllBtn: { en: 'All parts', he: 'כל החלקים', es: 'Todas las piezas' },
@@ -4777,8 +4778,9 @@ const app = createApp({
     function startPeople(pts) {
       const two = pts.length > HELPER_SOLO, half = Math.ceil(pts.length / 2), first = levelIdx.value % 2 ? 'oded' : 'guy';
       const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, left = { x: -50, y: ground }, right = { x: 450, y: ground };
-      // each ends up watching from a bottom corner: Guy on the left, Oded on the right
-      const spot = who => ({ x: who === 'guy' ? 45 : 355, y: ground });
+      // each ends up watching from the clearest spot on the floor, Guy towards the left and Oded towards the right
+      const path = ballPath(), taken = [];
+      const spot = who => { const x = bestSpot(who === 'guy' ? 45 : 355, path, taken); taken.push(x); return { x, y: ground }; };
       const crew = two ? [{ who: 'guy', pts: pts.slice(0, half), from: left, to: spot('guy'), delay: 0, say: 'tada' },
                           { who: 'oded', pts: pts.slice(half).reverse(), from: right, to: spot('oded'), delay: 700, say: 'allSet' }]
                        : [{ who: first, pts, from: left, to: spot(first), delay: 0, say: 'tada' }];
@@ -4829,6 +4831,52 @@ const app = createApp({
       y = Math.max(y, (PERSON.cy - 0.06) * PERSON.h + lift);
       return { key: 'person' + i, person: true, who: h.who, x, y: y - lift, ground: y, face, frame, sq, bubble };
     }
+    // where a watcher can stand without being in the way: spots along the floor, scored by the walls and parts in
+    // the person's outline, where the balls went in a quick trial run, and how far it is from their own corner
+    const WATCH_SPOTS = Array.from({ length: 17 }, (_, k) => 40 + k * 20);
+    function personBox(x, face) {
+      const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, w = 0.55 * PERSON.w;
+      return { x1: face > 0 ? x - w : x, x2: face > 0 ? x : x + w, y1: ground - 0.75 * PERSON.h, y2: ground + 0.16 * PERSON.h };
+    }
+    const inBox = (b, x, y, pad = 0) => x > b.x1 - pad && x < b.x2 + pad && y > b.y1 - pad && y < b.y2 + pad;
+    function ballPath() {
+      const pts = [];
+      try {
+        const w = buildWorld(level.value, placed.value);
+        for (let i = 0; i < 240 * 5 && !w.over; i++) { step(w); w.events.length = 0; if (i % 4 === 0) for (const b of w.balls) if (b.alive) pts.push([b.x, b.y]); }
+      } catch (e) {}
+      return pts;
+    }
+    function spotScore(x, path, home, taken) {
+      const face = x < 200 ? 1 : -1, b = personBox(x, face);
+      let s = Math.abs(x - home) / 150;
+      for (const t of taken) if (Math.abs(t - x) < PERSON.w * 0.7) s += 50;
+      if (world) {
+        for (const g of world.segs) if (!g.open) {
+          for (let k = 0; k <= 8; k++) { const px = g.ax + (g.bx - g.ax) * k / 8, py = g.ay + (g.by - g.ay) * k / 8; if (py < 495 && inBox(b, px, py, 4)) { s += 6; break; } }
+        }
+        for (const it of world.items) if (it.x !== undefined && it.type !== 'wall' && inBox(b, it.x, it.y, 10)) s += 4;
+        for (const o of world.balls) if (o.alive && inBox(b, o.x, o.y, 12)) s += 4;
+      }
+      for (const [px, py] of path) if (inBox(b, px, py, 14)) s += 1;
+      return s;
+    }
+    const bestSpot = (home, path, taken = []) => WATCH_SPOTS.reduce((best, x) => spotScore(x, path, home, taken) < spotScore(best, path, home, taken) ? x : best, WATCH_SPOTS[0]);
+    // a ball heading for a watcher: they hop out of the way, to the clearest spot from where every ball is about to be
+    function dodgeBalls(now) {
+      if (!world || !running.value) return;
+      const soon = world.balls.filter(o => o.alive).map(o => [o.x + o.vx * 0.25, o.y + o.vy * 0.25]).concat(world.balls.filter(o => o.alive).map(o => [o.x, o.y]));
+      watchers.value.forEach((w, i) => {
+        if (w.cheer || (w.dodge && now - w.dodge.t < WATCH.dodge)) return;
+        const b = personBox(w.x, w.x < 200 ? 1 : -1);
+        if (!soon.some(([x, y]) => inBox(b, x, y, 16))) return;
+        const others = watchers.value.filter((o, k) => k !== i).map(o => o.x);
+        const to = bestSpot(w.x, soon.flatMap(p => Array(8).fill(p)), others);
+        if (to === w.x) return;
+        watchers.value = watchers.value.map((o, k) => k === i ? { ...o, x: to, dodge: { t: now, from: o.x } } : o);
+        Sound.play('spring');
+      });
+    }
     // Guy and Oded stay to watch the level from the side; a win sends them jumping for joy and off into the next room
     const watchers = ref([]), watchT = ref(0);
     let watchRaf = 0;
@@ -4841,12 +4889,13 @@ const app = createApp({
     function watchLoop() {
       if (!watchers.value.length) { watchRaf = 0; return; }
       watchT.value = performance.now();
+      dodgeBalls(watchT.value);
       const cheer = watchers.value[0].cheer;
       if (cheer && watchT.value - cheer > WATCH.leave) { watchers.value = []; watchRaf = 0; return; }
       // standing and watching needs only a few updates a second; cheering and walking off, every frame
-      watchRaf = cheer ? requestAnimationFrame(watchLoop) : setTimeout(watchLoop, 170);
+      watchRaf = cheer || running.value || watchers.value.some(w => w.dodge && watchT.value - w.dodge.t < WATCH.dodge) ? requestAnimationFrame(watchLoop) : setTimeout(watchLoop, 170);
     }
-    const WATCH = { jump: 850, leave: 850 * 2 + 1700, bubble: 2000 };
+    const WATCH = { jump: 850, leave: 850 * 2 + 1700, bubble: 2000, dodge: 520 };
     watch(result, r => {
       if (!watchers.value.length) return;
       clearTimeout(watchRaf); cancelAnimationFrame(watchRaf); watchRaf = 0;
@@ -4871,8 +4920,13 @@ const app = createApp({
             x = w.x + (to - w.x) * u; face = to > w.x ? 1 : -1; frame = Math.floor(t / 95) % 4;
             lift = Math.abs(Math.sin(t / 95 * Math.PI / 2)) * 2.5;
           }
+        } else if (w.dodge && now - w.dodge.t < WATCH.dodge) {
+          const u = (now - w.dodge.t) / WATCH.dodge;
+          x = w.dodge.from + (w.x - w.dodge.from) * u; lift = (22 + Math.abs(w.x - w.dodge.from) * 0.15) * Math.sin(Math.PI * u);
+          frame = u < 0.15 ? 12 : u < 0.85 ? 14 : 15; face = w.x > w.dodge.from ? 1 : -1; bubble = 'whoa';
         } else {
-          if (w.sorry && now - w.sorry < WATCH.bubble) bubble = 'soClose';
+          if (w.dodge && now - w.dodge.t < WATCH.dodge + 700) bubble = 'whoa';
+          else if (w.sorry && now - w.sorry < WATCH.bubble) bubble = 'soClose';
           // now and then, while nothing is running, a little wave
           else if (!running.value && (now - w.since) % 7000 > 6200) frame = 16 + [0, 1, 2, 1][Math.floor((now - w.since) / 170) % 4];
         }
@@ -4927,7 +4981,7 @@ const app = createApp({
       if (s && s.people) s.t = Infinity;
       finishSetup();
     }
-    watch(running, v => { if (v) skipSetup(); });
+    watch(running, v => { if (v) { skipSetup(); if (watchers.value.length) { clearTimeout(watchRaf); cancelAnimationFrame(watchRaf); watchRaf = 0; watchLoop(); } } });
     // a tap skips the rest of the way
     function endTravel() {
       transTimers.forEach(clearTimeout); transTimers = []; cancelAnimationFrame(transRaf);
