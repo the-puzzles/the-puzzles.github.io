@@ -81,6 +81,8 @@ h1 {
 /* moving between levels: walking into the next room */
 .board-wrap.traveling { overflow: hidden; }
 .lang-btn.off { opacity: .4; }
+.lang-btn.wiggle { animation: crew-wiggle .7s ease; }
+@keyframes crew-wiggle { 20% { transform: rotate(-18deg) scale(1.3); } 40% { transform: rotate(14deg) scale(1.3); } 60% { transform: rotate(-8deg) scale(1.15); } 80% { transform: rotate(4deg); } }
 @keyframes room-in-fwd { from { transform: scale(.75); opacity: 0; } }
 .board.travel-boom-out { animation: room-shake .8s linear; }
 .board.travel-boom-out line, .board.travel-boom-out polyline { opacity: 0; transition: opacity .15s; }
@@ -316,7 +318,8 @@ h1 {
     <div class="lang-toggle">
       <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
       <button class="lang-btn" :class="{ off: !roomFx }" :title="T('rooms')" @click="toggleRooms">🚪</button>
-      <button class="lang-btn" :class="{ off: !helpersOn || !roomFx }" :title="T('helpersTip')" @click="toggleHelpers">🐹</button>
+      <button class="lang-btn" :class="{ off: !helpersOn || !roomFx, wiggle: crewWiggle }" :title="T('helpersTip')"
+              @pointerdown="crewDown" @pointerup="crewUp" @pointerleave="crewUp" @pointercancel="crewUp" @click="crewClick" @contextmenu.prevent>🐹</button>
       <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
       <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
       <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
@@ -4733,13 +4736,15 @@ const app = createApp({
       runSetup({ t: 0, step, crew, appear }, ticks.map(t => ({ t, sound: 'place' })), end);
     }
     function runSetup(state, cues, end) {
-      const t0 = performance.now();
-      let ticked = 0;
+      let t0 = performance.now(), last = t0, ticked = 0;
       cues.sort((p, q) => p.t - q.t);
       setup.value = state;
       const tick = () => {
         if (!setup.value) return;
-        const t = performance.now() - t0;
+        const now = performance.now();
+        if (now < startled) t0 += now - last;
+        last = now;
+        const t = now - t0;
         while (ticked < cues.length && t >= cues[ticked].t) Sound.play(cues[ticked++].sound);
         if (t > end) { setup.value = null; return; }
         setup.value = { ...setup.value, t };
@@ -4854,22 +4859,38 @@ const app = createApp({
     // the helpers have a switch of their own
     function toggleHelpers() { helpersOn.value = !helpersOn.value; if (!helpersOn.value) endSetup(); persist(); }
     // a secret: tapping a helper three times while it works swaps the crew for Guy and Oded (and back), there and
-    // then; a tap anywhere else skips the setting up
-    let helperTaps = [];
+    // then. Each tap startles it still for a moment, so the next one is easy; a tap well away from every helper
+    // skips the setting up, one near a helper never does.
+    let helperTaps = [], startled = 0;
     function setupTap(e) {
-      const p = toWorld(e), hit = helpers.value.some(h => h.person
-        ? Math.hypot(p.x - (h.x - h.face * 0.2 * PERSON.w), p.y - (h.y - 0.35 * PERSON.h)) < 30
-        : Math.hypot(p.x - h.x, p.y - h.y) < 30);
-      if (!hit) { helperTaps = []; endSetup(); return; }
+      const p = toWorld(e), d = Math.min(...helpers.value.map(h => h.person
+        ? Math.hypot(p.x - (h.x - h.face * 0.2 * PERSON.w), p.y - (h.y - 0.35 * PERSON.h)) - 0.3 * PERSON.h
+        : Math.hypot(p.x - h.x, p.y - h.y)));
+      if (d > 90) { helperTaps = []; endSetup(); return; }
+      if (d > 45) return;
       const now = Date.now();
-      helperTaps = helperTaps.filter(t => now - t < 1500).concat(now);
+      helperTaps = helperTaps.filter(t => now - t < 3000).concat(now);
+      startled = performance.now() + 450;
+      Sound.play('pin');
       if (helperTaps.length < 3) return;
       helperTaps = [];
+      swapCrew();
+    }
+    function swapCrew() {
       helperStyle.value = helperStyle.value === 'people' ? 'creatures' : 'people';
+      helpersOn.value = true;
       persist();
       Sound.play('star');
-      startSetup();
+      crewWiggle.value = true; setTimeout(() => { crewWiggle.value = false; }, 700);
+      if (setup.value) startSetup();
     }
+    // the easy way to the secret: hold 🐹 for 2 s (like holding a page title for the Design Lab); a plain tap
+    // still turns the helpers on and off
+    const crewWiggle = ref(false);
+    let crewHold = 0, crewHeld = false;
+    function crewDown() { crewHeld = false; clearTimeout(crewHold); crewHold = setTimeout(() => { crewHeld = true; swapCrew(); }, 2000); }
+    function crewUp() { clearTimeout(crewHold); }
+    function crewClick() { if (crewHeld) { crewHeld = false; return; } toggleHelpers(); }
     function toggleRooms() { roomFx.value = !roomFx.value; if (!roomFx.value) endTravel(); persist(); }
     const travelClass = () => trans.value ? 'travel-' + trans.value.kind + '-' + trans.value.stage + (trans.value.dir > 0 ? ' fwd' : ' back') : '';
     // a WOW machine flying apart: every part thrown out from below the middle, spinning, and falling
@@ -5883,7 +5904,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, setupTap, crewWiggle, crewDown, crewUp, crewClick, PEOPLE_SHEETS, PERSON, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
