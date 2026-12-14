@@ -81,15 +81,7 @@ h1 {
 /* moving between levels: walking into the next room */
 .board-wrap.traveling { overflow: hidden; }
 .lang-btn.off { opacity: .4; }
-/* walking forward into the next room: the room grows past you and a doorway rushes through; backwards is the reverse */
-.board.travel-slide-out.fwd { animation: room-out-fwd .26s ease-in forwards; }
-.board.travel-slide-out.back { animation: room-out-back .26s ease-in forwards; }
-.board.travel-slide-in.fwd { animation: room-in-fwd .34s ease-out; }
-.board.travel-slide-in.back { animation: room-in-back .34s ease-out; }
-@keyframes room-out-fwd { to { transform: scale(1.6); opacity: 0; } }
-@keyframes room-out-back { to { transform: scale(.7); opacity: 0; } }
 @keyframes room-in-fwd { from { transform: scale(.75); opacity: 0; } }
-@keyframes room-in-back { from { transform: scale(1.4); opacity: 0; } }
 .board.travel-boom-out { animation: room-shake .8s linear; }
 .board.travel-boom-out line, .board.travel-boom-out polyline { opacity: 0; transition: opacity .15s; }
 .board.travel-boom-in { animation: room-appear .42s ease-out; }
@@ -97,11 +89,17 @@ h1 {
 @keyframes room-shake { 0%, 100% { transform: none; } 6% { transform: translate(-7px, 4px); } 14% { transform: translate(6px, -5px); } 24% { transform: translate(-5px, -3px); } 36% { transform: translate(4px, 4px); } 50% { transform: translate(-2px, 2px); } 66% { transform: translate(1px, -1px); } }
 @keyframes room-appear { from { opacity: 0; transform: scale(.9); } }
 .travel { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
-.travel .doorway { position: absolute; left: 27%; width: 46%; top: 18%; height: 82%; border: 12px solid #a36b33; border-bottom: none; border-radius: 50% 50% 0 0 / 30% 30% 0 0;
-  box-shadow: 0 0 0 4px #5b3a1a, inset 0 0 0 3px #5b3a1a; animation: doorway-pass .6s ease-in forwards; }
-.travel.back .doorway { animation: doorway-pass-back .6s ease-out forwards; }
-@keyframes doorway-pass { 0% { transform: scale(.3); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(3.6); opacity: 0; } }
-@keyframes doorway-pass-back { 0% { transform: scale(3.6); opacity: 0; } 65% { opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
+/* the whirlwind: tiles of the old room spin into the middle, then the new room spins out */
+.travel .twist { position: absolute; }
+.tw-tile { position: absolute; overflow: hidden; background: #0c1624; animation: twister-out .62s cubic-bezier(.55, 0, .85, .45) forwards; }
+.tw-shot { position: absolute; }
+.tw-shot > svg { display: block; width: 100%; height: 100%; }
+@keyframes twister-out { 60% { opacity: 1; } to { transform: rotate(var(--a)) scale(.04); opacity: 0; } }
+.board.travel-twist-out { opacity: 0; }
+.board.travel-twist-in.fwd { animation: twister-in-cw .52s cubic-bezier(.15, .6, .3, 1); }
+.board.travel-twist-in.back { animation: twister-in-ccw .52s cubic-bezier(.15, .6, .3, 1); }
+@keyframes twister-in-cw { from { transform: rotate(-240deg) scale(.08); opacity: 0; } 40% { opacity: 1; } }
+@keyframes twister-in-ccw { from { transform: rotate(240deg) scale(.08); opacity: 0; } 40% { opacity: 1; } }
 .travel-doors .leaf { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #8b5a2b 0 22px, #6f4520 22px 24px); box-shadow: inset 0 0 0 5px #5b3a1a, inset 0 0 0 9px #a36b33; }
 .travel-doors .leaf.l { left: 0; transform-origin: left center; }
 .travel-doors .leaf.r { right: 0; transform-origin: right center; }
@@ -460,7 +458,12 @@ h1 {
       </g>
     </svg>
     <div v-if="trans" class="travel" :class="['travel-' + trans.kind, trans.stage, trans.dir > 0 ? 'fwd' : 'back']" @pointerdown.stop="endTravel">
-      <div v-if="trans.kind === 'slide'" class="doorway"></div>
+      <div v-if="trans.kind === 'twist'" class="twist" :style="{ left: trans.box.x + 'px', top: trans.box.y + 'px', width: trans.box.w + 'px', height: trans.box.h + 'px' }">
+        <div v-if="trans.stage === 'out'" v-for="t in trans.tiles" :key="t.k" class="tw-tile"
+             :style="{ left: t.x + 'px', top: t.y + 'px', width: t.w + 'px', height: t.h + 'px', '--a': t.a + 'deg', transformOrigin: t.ox + 'px ' + t.oy + 'px' }">
+          <div class="tw-shot" :style="{ left: -t.x + 'px', top: -t.y + 'px', width: trans.box.w + 'px', height: trans.box.h + 'px' }" v-html="trans.shot"></div>
+        </div>
+      </div>
       <template v-if="trans.kind === 'doors'">
         <div class="leaf l"></div><div class="leaf r"></div>
         <div v-if="trans.stage === 'in' && trans.title" class="world-name">{{ trans.title }}</div>
@@ -4554,25 +4557,26 @@ const app = createApp({
       return Array.from({ length: Math.min(worldSize(worldView.value), LEVELS.length - from) }, (_, k) => from + k);
     };
     const soundOn  = ref(true);
-    // going to another level is like walking into the next room: through a doorway within a world, through
-    // big doors into a new world, and a WOW machine blows apart for the next one. It can be turned off, and
+    // going to another level is a moment of travel: within a world a whirlwind twists the room away,
+    // big doors open onto a new world, and a WOW machine blows apart for the next one. It can be turned off, and
     // starts off for anyone whose device asks for less motion.
     const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const roomFx = ref(!reducedMotion);
     const trans = ref(null);
-    const ROOM_MS = { slide: [260, 340], doors: [330, 760], boom: [800, 420] };
+    const ROOM_MS = { doors: [330, 760], boom: [800, 420] }, TWIST = { cols: 4, rows: 5, out: 620, in: 520 };
     let transTimers = [], transRaf = 0, transNext = null;
     function goRoom(i, before) {
       endTravel();
       const from = levelIdx.value;
       const kind = !roomFx.value ? null
         : from === -3 && i === -3 ? 'boom'
-        : from >= 0 && i >= 0 && i !== from ? (worldOf(i) === worldOf(from) ? 'slide' : 'doors') : null;
+        : from >= 0 && i >= 0 && i !== from ? (worldOf(i) === worldOf(from) ? 'twist' : 'doors') : null;
       if (!kind) { if (before) before(); goLevel(i); return; }
+      const dir = (i >= from ? 1 : -1) * (lang.value === 'he' ? -1 : 1);
+      if (kind === 'twist') { twist(i, dir); return; }
       const info = WORLD_INFO[worldOf(i)];
-      trans.value = { kind, stage: 'out', f: 0, dir: (i >= from ? 1 : -1) * (lang.value === 'he' ? -1 : 1),
-        title: kind === 'doors' && info ? info.icon + ' ' + L(info.name) : '' };
-      Sound.play(kind === 'boom' ? 'boom' : kind === 'doors' ? 'trap' : 'warp');
+      trans.value = { kind, stage: 'out', f: 0, dir, title: kind === 'doors' && info ? info.icon + ' ' + L(info.name) : '' };
+      Sound.play(kind === 'boom' ? 'boom' : 'trap');
       const [out, inn] = ROOM_MS[kind], t0 = performance.now();
       transNext = () => {
         transNext = null;
@@ -4586,6 +4590,25 @@ const app = createApp({
         tick();
       }
       transTimers = [setTimeout(() => transNext && transNext(), out), setTimeout(() => { trans.value = null; }, out + inn)];
+    }
+    // a whirlwind: the room you leave, cut into tiles, spins into the middle (the middle fastest, like a twister),
+    // then the new room spins back out of it
+    function twist(i, dir) {
+      const svg = svgEl.value;
+      if (!svg) { goLevel(i); return; }
+      const wrap = svg.parentElement.getBoundingClientRect(), r = svg.getBoundingClientRect(), shot = svg.outerHTML;
+      const { cols, rows } = TWIST, tw = r.width / cols, th = r.height / rows, cx = r.width / 2, cy = r.height / 2, R = Math.hypot(cx, cy), tiles = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const px = Math.floor(x * tw), py = Math.floor(y * th), d = Math.hypot(px + tw / 2 - cx, py + th / 2 - cy) / R;
+        tiles.push({ k: x + '_' + y, x: px, y: py, w: Math.ceil(tw) + 1, h: Math.ceil(th) + 1, a: Math.round(dir * (200 + (1 - d) * 520)), ox: cx - px, oy: cy - py });
+      }
+      goLevel(i);
+      trans.value = { kind: 'twist', stage: 'out', dir, tiles, shot, box: { x: r.left - wrap.left, y: r.top - wrap.top, w: r.width, h: r.height } };
+      Sound.play('warp');
+      transTimers = [
+        setTimeout(() => { if (trans.value) { trans.value = { ...trans.value, stage: 'in' }; Sound.play('warp'); } }, TWIST.out),
+        setTimeout(() => { trans.value = null; }, TWIST.out + TWIST.in),
+      ];
     }
     // a tap skips the rest of the way
     function endTravel() {
