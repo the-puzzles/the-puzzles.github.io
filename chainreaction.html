@@ -81,25 +81,27 @@ h1 {
 /* moving between levels: walking into the next room */
 .board-wrap.traveling { overflow: hidden; }
 .lang-btn.off { opacity: .4; }
-.board.travel-slide-out.fwd { animation: room-out-l .26s ease-in forwards; }
-.board.travel-slide-out.back { animation: room-out-r .26s ease-in forwards; }
-.board.travel-slide-in.fwd { animation: room-in-r .34s ease-out; }
-.board.travel-slide-in.back { animation: room-in-l .34s ease-out; }
-@keyframes room-out-l { to { transform: translateX(-105%); } }
-@keyframes room-out-r { to { transform: translateX(105%); } }
-@keyframes room-in-r { from { transform: translateX(105%); } }
-@keyframes room-in-l { from { transform: translateX(-105%); } }
+/* walking forward into the next room: the room grows past you and a doorway rushes through; backwards is the reverse */
+.board.travel-slide-out.fwd { animation: room-out-fwd .26s ease-in forwards; }
+.board.travel-slide-out.back { animation: room-out-back .26s ease-in forwards; }
+.board.travel-slide-in.fwd { animation: room-in-fwd .34s ease-out; }
+.board.travel-slide-in.back { animation: room-in-back .34s ease-out; }
+@keyframes room-out-fwd { to { transform: scale(1.6); opacity: 0; } }
+@keyframes room-out-back { to { transform: scale(.7); opacity: 0; } }
+@keyframes room-in-fwd { from { transform: scale(.75); opacity: 0; } }
+@keyframes room-in-back { from { transform: scale(1.4); opacity: 0; } }
 .board.travel-boom-out { animation: room-shake .8s linear; }
 .board.travel-boom-out line, .board.travel-boom-out polyline { opacity: 0; transition: opacity .15s; }
 .board.travel-boom-in { animation: room-appear .42s ease-out; }
+.board.travel-doors-in { animation: room-in-fwd .5s ease-out .3s both; }
 @keyframes room-shake { 0%, 100% { transform: none; } 6% { transform: translate(-7px, 4px); } 14% { transform: translate(6px, -5px); } 24% { transform: translate(-5px, -3px); } 36% { transform: translate(4px, 4px); } 50% { transform: translate(-2px, 2px); } 66% { transform: translate(1px, -1px); } }
 @keyframes room-appear { from { opacity: 0; transform: scale(.9); } }
 .travel { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
-.travel .doorway { position: absolute; top: 0; bottom: 0; left: 38%; width: 24%; background: #1f2733; box-shadow: inset 3px 0 0 #30363d, inset -3px 0 0 #30363d; animation: doorway-pass .6s linear forwards; }
-.travel.back .doorway { animation-name: doorway-pass-back; }
-.travel .doorway i { position: absolute; left: 16%; right: 16%; top: 30%; bottom: 0; background: #0d1117; border: 6px solid #a36b33; border-bottom: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; }
-@keyframes doorway-pass { from { transform: translateX(260%); } to { transform: translateX(-260%); } }
-@keyframes doorway-pass-back { from { transform: translateX(-260%); } to { transform: translateX(260%); } }
+.travel .doorway { position: absolute; left: 27%; width: 46%; top: 18%; height: 82%; border: 12px solid #a36b33; border-bottom: none; border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+  box-shadow: 0 0 0 4px #5b3a1a, inset 0 0 0 3px #5b3a1a; animation: doorway-pass .6s ease-in forwards; }
+.travel.back .doorway { animation: doorway-pass-back .6s ease-out forwards; }
+@keyframes doorway-pass { 0% { transform: scale(.3); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(3.6); opacity: 0; } }
+@keyframes doorway-pass-back { 0% { transform: scale(3.6); opacity: 0; } 65% { opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
 .travel-doors .leaf { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #8b5a2b 0 22px, #6f4520 22px 24px); box-shadow: inset 0 0 0 5px #5b3a1a, inset 0 0 0 9px #a36b33; }
 .travel-doors .leaf.l { left: 0; transform-origin: left center; }
 .travel-doors .leaf.r { right: 0; transform-origin: right center; }
@@ -458,7 +460,7 @@ h1 {
       </g>
     </svg>
     <div v-if="trans" class="travel" :class="['travel-' + trans.kind, trans.stage, trans.dir > 0 ? 'fwd' : 'back']" @pointerdown.stop="endTravel">
-      <div v-if="trans.kind === 'slide'" class="doorway"><i></i></div>
+      <div v-if="trans.kind === 'slide'" class="doorway"></div>
       <template v-if="trans.kind === 'doors'">
         <div class="leaf l"></div><div class="leaf r"></div>
         <div v-if="trans.stage === 'in' && trans.title" class="world-name">{{ trans.title }}</div>
