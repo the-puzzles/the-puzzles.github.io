@@ -167,3 +167,15 @@ test('a plank can be made longer, and links keep its length', () => {
   const lv = A.decodeChallenge(A.encodeChallenge([at({ uid: 1, type: 'plank', len: 240 }), at({ uid: 2, type: 'marble', y: 100 }), at({ uid: 3, type: 'basket', y: 480 })], [], 0));
   assert.strictEqual(lv.items[0].len, 240);
 });
+
+test('a flipped trapdoor is the mirror image: hinge on the right, opening the same way', () => {
+  const floor = { type: 'wall', ax: 0, ay: 480, bx: 400, by: 480 };
+  const door = (flip, rot) => A.buildWorld({ items: [floor, { type: 'trapdoor', id: 'td', x: 200, y: 200, rot, flip }], balls: [], goals: [], inv: {} }, []).gates.td;
+  const a = door(false, 0), b = door(true, 0);
+  for (const k of ['hinge', 'ring', 'latch']) { assert.ok(Math.abs(b[k].x - (400 - a[k].x)) < 0.01, k); assert.ok(Math.abs(b[k].y - a[k].y) < 0.01, k); }
+  const w = run([floor, { type: 'trapdoor', id: 'td', x: 200, y: 200, rot: 0, flip: true }, { type: 'button', id: 'b', x: 60, y: 477, link: 'td' },
+    { type: 'marble', x: 60, y: 300 }, { type: 'steel', id: 's', x: 180, y: 186 }], 3);
+  const g = w.gates.td;
+  assert.ok(g.open && Math.abs(g.ax - 245) < 0.5 && Math.abs(g.bx - 245) < 2 && g.by > 280, 'it hangs down from its right-hand hinge');
+  assert.ok(ball(w, 's').y > 400, 'what stood on it fell through');
+});
