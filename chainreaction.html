@@ -4998,7 +4998,7 @@ const app = createApp({
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value < 0 ? levelIdx.value : LEVELS[levelIdx.value].id,
-          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value, rooms: roomFx.value, helpers: helpersOn.value, helperStyle: helperStyle.value,
+          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value, rooms: roomFx.value, helpers: helpersOn.value, secretCrew: helperStyle.value === 'people',
           challenge: challenge.value ? challenge.value.code + nameTail(challenge.value.name, challenge.value.title) : null,
           name: shareName.value }));
       } catch (e) {}
@@ -5017,7 +5017,8 @@ const app = createApp({
         soundOn.value = s.sound !== false;
         if (typeof s.rooms === 'boolean') roomFx.value = s.rooms;
         if (typeof s.helpers === 'boolean') helpersOn.value = s.helpers;
-        if (s.helperStyle === 'people' || s.helperStyle === 'creatures') helperStyle.value = s.helperStyle;
+        // (an earlier version saved 'helperStyle' with Guy and Oded as everyone's default; only the secret sets this)
+        if (s.secretCrew === true) helperStyle.value = 'people';
         Sound.set(soundOn.value);
         if (s.challenge) challenge.value = decodeChallenge(s.challenge);
         if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
