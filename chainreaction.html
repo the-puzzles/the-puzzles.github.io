@@ -379,7 +379,7 @@ h1 {
       <g :data-f="frame">
         <g v-for="it in drawItems()" :key="it.key" class="item"
            :class="{movable: it.part && !running && !picking, out: isOut(it), locked: isLocked(it), picked: picking && it.part && it.part.solve, pickable: picking && canPick(it.part)}"
-           :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')' + blast(it)"
+           :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')' + blast(it) + popIn(it)"
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
           <g v-if="tying && ringMark(it)" pointer-events="none" :transform="'translate(' + (it.gate.ring.x - it.x) + ' ' + (it.gate.ring.y - it.y) + ')'">
@@ -405,7 +405,7 @@ h1 {
         </g>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
            :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item), passthru: belting}"
-           :transform="'translate(' + b.x + ' ' + b.y + ')' + blast(b)"
+           :transform="'translate(' + b.x + ' ' + b.y + ')' + blast(b) + popIn(b.item)"
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
           <g v-if="netted(b)" pointer-events="none" fill="none" stroke="#d6a26a" stroke-width="1.1" opacity=".9">
@@ -451,6 +451,21 @@ h1 {
           <circle cx="200" cy="330" :r="15 + trans.f * 240" fill="#fde047" :opacity=".85 * (1 - trans.f)"></circle>
           <rect x="-50" y="-50" width="500" height="600" fill="#fff7ed" :opacity="Math.max(0, .55 - trans.f * 3)"></rect>
         </g>
+        <g v-if="helper()" class="helper" pointer-events="none" :transform="'translate(' + helper().x + ' ' + helper().y + ') scale(' + helper().face + ' ' + helper().squash + ')'">
+          <ellipse cy="13" rx="11" ry="3" fill="#000" opacity=".25"></ellipse>
+          <path d="M-6 9v4M6 9v4" stroke="#065f46" stroke-width="3" stroke-linecap="round"></path>
+          <path d="M0 -11V-19" stroke="#065f46" stroke-width="1.6"></path>
+          <circle cy="-21" r="3.2" fill="#fde047" stroke="#ca8a04" stroke-width=".8"></circle>
+          <ellipse rx="13" ry="11.5" fill="#34d399" stroke="#065f46" stroke-width="1.4"></ellipse>
+          <ellipse cy="4" rx="8" ry="5" fill="#a7f3d0"></ellipse>
+          <ellipse v-if="!helper().blink" cx="2" cy="-3" rx="5.6" ry="6" fill="#fff" stroke="#065f46" stroke-width=".8"></ellipse>
+          <circle v-if="!helper().blink" cx="3.6" cy="-2.5" r="2.6" fill="#0f172a"></circle>
+          <circle v-if="!helper().blink" cx="4.6" cy="-3.6" r=".9" fill="#fff"></circle>
+          <path v-if="helper().blink" d="M-3 -3h10" stroke="#065f46" stroke-width="1.6" stroke-linecap="round"></path>
+          <path d="M-2 5q4 3 8 0" fill="none" stroke="#065f46" stroke-width="1.3" stroke-linecap="round"></path>
+          <circle cx="-7" cy="2" r="1.8" fill="#f9a8d4" opacity=".8"></circle>
+        </g>
+        <rect v-if="setup" x="-50" y="-50" width="500" height="600" fill="transparent" @pointerdown.stop="endSetup"></rect>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
                 stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
@@ -4589,7 +4604,7 @@ const app = createApp({
         const tick = () => { if (!trans.value || trans.value.stage !== 'out') return; trans.value = { ...trans.value, f: Math.min(1, (performance.now() - t0) / out) }; transRaf = requestAnimationFrame(tick); };
         tick();
       }
-      transTimers = [setTimeout(() => transNext && transNext(), out), setTimeout(() => { trans.value = null; }, out + inn)];
+      transTimers = [setTimeout(() => transNext && transNext(), out), setTimeout(() => { trans.value = null; if (kind === 'doors') startSetup(); }, out + inn)];
     }
     // a whirlwind: the room you leave, cut into tiles, spins into the middle (the middle fastest, like a twister),
     // then the new room spins back out of it
@@ -4607,9 +4622,56 @@ const app = createApp({
       Sound.play('warp');
       transTimers = [
         setTimeout(() => { if (trans.value) { trans.value = { ...trans.value, stage: 'in' }; Sound.play('warp'); } }, TWIST.out),
-        setTimeout(() => { trans.value = null; }, TWIST.out + TWIST.in),
+        setTimeout(() => { trans.value = null; startSetup(); }, TWIST.out + TWIST.in),
       ];
     }
+    // a little helper sets up each new room: it hops in, from object to object (each pops into place as it
+    // lands), and off the other side
+    const setup = ref(null), HELPER_EXIT = 900, HELPER_POP = 380;
+    let setupRaf = 0;
+    function startSetup() {
+      endSetup();
+      if (!roomFx.value || levelIdx.value < 0 || !world || running.value) return;
+      const pts = [...drawItems().filter(it => it.x !== undefined && it.key && !/^(wire|windleg|windhit|latchpin)$/.test(it.type)),
+        ...liveBalls().map(b => ({ x: b.x, y: b.y, key: b.item.key }))].sort((p, q) => p.x - q.x || p.y - q.y);
+      if (!pts.length) return;
+      const step = Math.max(380, Math.min(650, 5200 / pts.length)), t0 = performance.now();
+      let ticked = 0;
+      setup.value = { t: 0, step, pts, order: Object.fromEntries(pts.map((p, k) => [p.key, k])) };
+      const tick = () => {
+        if (!setup.value) return;
+        const t = performance.now() - t0;
+        while (ticked < pts.length && t >= (ticked + 1) * step) { ticked++; Sound.play('place'); }
+        if (t > (pts.length + 1) * step + HELPER_EXIT) { setup.value = null; return; }
+        setup.value = { ...setup.value, t };
+        setupRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    function endSetup() { cancelAnimationFrame(setupRaf); setup.value = null; }
+    // an object waits hidden until the helper reaches it, then pops up a little larger and settles
+    function popIn(it) {
+      const s = setup.value;
+      if (!s) return '';
+      // a cable shows once both things it joins are in place
+      if (it.type === 'wire') return [it.src, it.dst].some(o => o && o.key in s.order && s.t < (s.order[o.key] + 1) * s.step) ? ' scale(0.001)' : '';
+      const key = it.key;
+      if (!(key in s.order)) return '';
+      const f = (s.t - (s.order[key] + 1) * s.step) / HELPER_POP;
+      if (f < 0) return ' scale(0.001)';
+      if (f >= 1) return '';
+      return ' scale(' + (f < 0.6 ? f / 0.6 * 1.2 : 1.2 - (f - 0.6) / 0.4 * 0.2).toFixed(3) + ')';
+    }
+    // where the helper is: hopping from just off the left edge, over each object in turn, to off the right edge
+    function helper() {
+      const s = setup.value;
+      if (!s) return null;
+      const n = s.pts.length, leg = Math.floor(s.t / s.step), last = leg >= n, u = last ? Math.min(1, (s.t - n * s.step) / HELPER_EXIT) : s.t / s.step - leg;
+      const at = k => k < 0 ? { x: -30, y: 470 } : k >= n ? { x: 430, y: 470 } : { x: s.pts[k].x, y: s.pts[k].y - 26 };
+      const a = at(leg - 1), b = at(last ? n : leg), x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - (30 + Math.min(50, Math.hypot(b.x - a.x, b.y - a.y) / 5)) * Math.sin(Math.PI * u);
+      return { x, y, face: b.x < a.x ? -1 : 1, squash: u < 0.15 || u > 0.92 ? 0.82 : 1, blink: Math.floor(s.t / 700) % 4 === 3 };
+    }
+    watch(running, v => { if (v) endSetup(); });
     // a tap skips the rest of the way
     function endTravel() {
       transTimers.forEach(clearTimeout); transTimers = []; cancelAnimationFrame(transRaf);
@@ -5626,7 +5688,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, goRoom, endTravel, trans, travelClass, blast, roomFx, toggleRooms, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helper, trans, travelClass, blast, roomFx, toggleRooms, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
