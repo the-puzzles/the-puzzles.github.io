@@ -308,6 +308,7 @@ h1 {
     <div class="lang-toggle">
       <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
       <button class="lang-btn" :class="{ off: !roomFx }" :title="T('rooms')" @click="toggleRooms">🚪</button>
+      <button class="lang-btn" :class="{ off: !helpersOn || !roomFx }" :title="T('helpersTip')" @click="toggleHelpers">🐹</button>
       <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
       <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
       <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
@@ -3424,6 +3425,7 @@ const STRINGS = {
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
   rooms:       { en: 'Room transitions', he: 'מעברים בין חדרים', es: 'Transiciones entre salas' },
+  helpersTip:  { en: 'Helpers who set up each room', he: 'עוזרים שמסדרים כל חדר', es: 'Ayudantes que preparan cada sala' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
   guideLevelIntro: { en: 'The parts in this level. Tap a part to see it work.', he: 'החלקים בשלב הזה. הקישו על חלק כדי לראות אותו פועל.', es: 'Las piezas de este nivel. Toca una pieza para verla en acción.' },
   guideAllBtn: { en: 'All parts', he: 'כל החלקים', es: 'Todas las piezas' },
@@ -4625,7 +4627,7 @@ const app = createApp({
     // big doors open onto a new world, and a WOW machine blows apart for the next one. It can be turned off, and
     // starts off for anyone whose device asks for less motion.
     const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const roomFx = ref(!reducedMotion);
+    const roomFx = ref(!reducedMotion), helpersOn = ref(!reducedMotion);
     const trans = ref(null);
     const ROOM_MS = { doors: [330, 760], boom: [800, 420] }, TWIST = { cols: 4, rows: 5, out: 620, in: 520 };
     let transTimers = [], transRaf = 0, transNext = null;
@@ -4683,7 +4685,7 @@ const app = createApp({
     let setupRaf = 0;
     function startSetup() {
       endSetup();
-      if (!roomFx.value || levelIdx.value < 0 || !world || running.value) return;
+      if (!roomFx.value || !helpersOn.value || levelIdx.value < 0 || !world || running.value) return;
       const pts = [...drawItems().filter(it => it.x !== undefined && it.key && !/^(wire|windleg|windhit|latchpin)$/.test(it.type)),
         ...liveBalls().map(b => ({ x: b.x, y: b.y, key: b.item.key }))].sort((p, q) => p.x - q.x || p.y - q.y);
       if (!pts.length) return;
@@ -4754,6 +4756,8 @@ const app = createApp({
       if (transNext) transNext();
       trans.value = null;
     }
+    // the helpers have a switch of their own
+    function toggleHelpers() { helpersOn.value = !helpersOn.value; if (!helpersOn.value) endSetup(); persist(); }
     function toggleRooms() { roomFx.value = !roomFx.value; if (!roomFx.value) endTravel(); persist(); }
     const travelClass = () => trans.value ? 'travel-' + trans.value.kind + '-' + trans.value.stage + (trans.value.dir > 0 ? ' fwd' : ' back') : '';
     // a WOW machine flying apart: every part thrown out from below the middle, spinning, and falling
@@ -4882,7 +4886,7 @@ const app = createApp({
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value < 0 ? levelIdx.value : LEVELS[levelIdx.value].id,
-          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value, rooms: roomFx.value,
+          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value, rooms: roomFx.value, helpers: helpersOn.value,
           challenge: challenge.value ? challenge.value.code + nameTail(challenge.value.name, challenge.value.title) : null,
           name: shareName.value }));
       } catch (e) {}
@@ -4900,6 +4904,7 @@ const app = createApp({
         shareName.value = s.name || '';
         soundOn.value = s.sound !== false;
         if (typeof s.rooms === 'boolean') roomFx.value = s.rooms;
+        if (typeof s.helpers === 'boolean') helpersOn.value = s.helpers;
         Sound.set(soundOn.value);
         if (s.challenge) challenge.value = decodeChallenge(s.challenge);
         if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
@@ -5764,7 +5769,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, setup, endSetup, popIn, helpers, trans, travelClass, blast, roomFx, toggleRooms, helpersOn, toggleHelpers, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
