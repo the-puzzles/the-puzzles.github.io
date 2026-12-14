@@ -4781,7 +4781,7 @@ const app = createApp({
     // Guy and Oded each carry a crate to every object: they walk over (hopping when it's higher or lower), put the
     // crate down, kneel, open it, and out springs the object; now and then a little happy hop. At the end a leap for
     // joy with a 'Ta-da!', a wave, and off they walk. A busy room gets both of them, from either side.
-    const PERSON = { w: 103.125, h: 110, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
+    const PERSON = { w: 103.125, h: 110, stride: 21, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
     function startPeople(pts) {
       const two = pts.length > HELPER_SOLO, half = Math.ceil(pts.length / 2), first = levelIdx.value % 2 ? 'oded' : 'guy';
       const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, left = { x: -50, y: ground }, right = { x: 450, y: ground };
@@ -4800,7 +4800,7 @@ const app = createApp({
         let t = h.delay, at = h.from;
         h.pts.forEach((p, k) => {
           const to = { x: p.x, y: p.y + 4 }, d = Math.hypot(to.x - at.x, to.y - at.y);
-          segs.push({ type: 'carry', t, dur: Math.max(450, Math.min(1300, d / PERSON.walk)), a: at, b: to }); t += segs[segs.length - 1].dur;
+          segs.push({ type: 'carry', t, dur: Math.max(300, d / PERSON.walk), a: at, b: to }); t += segs[segs.length - 1].dur;
           segs.push({ type: 'open', t, dur: open, a: to, b: to });
           cues.push({ t: t + open * 0.35, sound: 'hinge' }, { t: t + open * 0.62, sound: 'place' });
           appear[p.key] = t + open * 0.62; t += open;
@@ -4809,7 +4809,7 @@ const app = createApp({
         });
         segs.push({ type: 'jump', t, dur: PERSON.jump, a: at, b: at }); cues.push({ t: t + PERSON.jump * 0.2, sound: 'spring' }); t += PERSON.jump;
         segs.push({ type: 'wave', t, dur: PERSON.wave, a: at, b: at }); t += PERSON.wave;
-        const walk = Math.max(600, Math.hypot(h.to.x - at.x, h.to.y - at.y) / PERSON.walk);
+        const walk = Math.max(300, Math.hypot(h.to.x - at.x, h.to.y - at.y) / PERSON.walk);
         segs.push({ type: 'walk', t, dur: walk, a: at, b: h.to }); t += walk;
         h.segs = segs; h.end = t; end = Math.max(end, t);
       }
@@ -4821,9 +4821,10 @@ const app = createApp({
       let x = s.a.x + (s.b.x - s.a.x) * u, y = s.a.y + (s.b.y - s.a.y) * u, frame, lift = 0, sq = 1, bubble = null;
       const dy = s.b.y - s.a.y;
       if (s.type === 'carry' || s.type === 'walk') {
-        frame = cyc(4, s.type === 'walk' ? 95 : 120, s.type === 'walk' ? 0 : 4);
+        const steps = Math.hypot(x - s.a.x, (y - s.a.y) * 0.3) / PERSON.stride;
+        frame = (s.type === 'walk' ? 0 : 4) + Math.floor(steps) % 4;
         // a bounce in every step, and a hop when the next object is higher or lower
-        lift = Math.abs(Math.sin((t - s.t) / (s.type === 'walk' ? 95 : 120) * Math.PI / 2)) * 2.5 + (Math.abs(dy) > 8 ? (18 + Math.abs(dy) * 0.35) * Math.sin(Math.PI * u) : 0);
+        lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5 + (Math.abs(dy) > 8 ? (18 + Math.abs(dy) * 0.35) * Math.sin(Math.PI * u) : 0);
       } else if (s.type === 'open') frame = 8 + Math.min(3, Math.floor(u / 0.2));
       else if (s.type === 'hop') { frame = u < 0.25 ? 12 : u < 0.75 ? 13 : 15; lift = 16 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.2) / 0.6))); }
       else if (s.type === 'jump') {
@@ -4898,11 +4899,13 @@ const app = createApp({
       watchT.value = performance.now();
       dodgeBalls(watchT.value);
       const cheer = watchers.value[0].cheer;
-      if (cheer && watchT.value - cheer > WATCH.leave) { watchers.value = []; watchRaf = 0; return; }
+      if (cheer && watchers.value.every(w => watchT.value - cheer > 2 * WATCH.jump + Math.abs(leaveTo() - w.x) / PERSON.walk)) { watchers.value = []; watchRaf = 0; return; }
       // standing and watching needs only a few updates a second; cheering and walking off, every frame
       watchRaf = cheer || running.value || watchers.value.some(w => w.dodge && watchT.value - w.dodge.t < WATCH.dodge) ? requestAnimationFrame(watchLoop) : setTimeout(watchLoop, 170);
     }
-    const WATCH = { jump: 850, leave: 850 * 2 + 1700, bubble: 2000, dodge: 520 };
+    const WATCH = { jump: 850, bubble: 2000, dodge: 520 };
+    // off through the far side, the way the next room is
+    const leaveTo = () => lang.value === 'he' ? -80 : 480;
     watch(result, r => {
       if (!watchers.value.length) return;
       clearTimeout(watchRaf); cancelAnimationFrame(watchRaf); watchRaf = 0;
@@ -4922,10 +4925,9 @@ const app = createApp({
             lift = 30 * Math.sin(Math.PI * Math.min(1, Math.max(0, (j - 0.15) / 0.7)));
             bubble = i % 2 ? 'cheerBravo' : 'cheerWell';
           } else {
-            // off through the far side, the way the next room is
-            const u = Math.min(1, (t - 2 * WATCH.jump) / (WATCH.leave - 2 * WATCH.jump)), to = lang.value === 'he' ? -80 : 480;
-            x = w.x + (to - w.x) * u; face = to > w.x ? 1 : -1; frame = Math.floor(t / 95) % 4;
-            lift = Math.abs(Math.sin(t / 95 * Math.PI / 2)) * 2.5;
+            const to = leaveTo(), steps = Math.min(Math.abs(to - w.x), (t - 2 * WATCH.jump) * PERSON.walk) / PERSON.stride;
+            x = w.x + Math.sign(to - w.x) * steps * PERSON.stride; face = to > w.x ? 1 : -1; frame = Math.floor(steps) % 4;
+            lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5;
           }
         } else if (w.dodge && now - w.dodge.t < WATCH.dodge) {
           const u = (now - w.dodge.t) / WATCH.dodge;
