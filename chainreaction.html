@@ -4781,7 +4781,21 @@ const app = createApp({
     // Guy and Oded each carry a crate to every object: they walk over (hopping when it's higher or lower), put the
     // crate down, kneel, open it, and out springs the object; now and then a little happy hop. At the end a leap for
     // joy with a 'Ta-da!', a wave, and off they walk. A busy room gets both of them, from either side.
-    const PERSON = { w: 103.125, h: 110, stride: 21, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
+    const PERSON = { w: 103.125, h: 110, stride: 21, leap: 0.42, cx: 0.66, cy: 0.80, feet: 0.963, walk: 0.24, open: 620, jump: 900, wave: 1300, exit: 1100 };
+    function travel(segs, t, a, b, ground, carry) {
+      const onFloor = p => Math.abs(p.y - ground) < 25, walk = carry ? 'carry' : 'walk';
+      const go = (type, from, to) => {
+        const d = Math.hypot(to.x - from.x, to.y - from.y);
+        if (d < 1) return;
+        const dur = type === 'leap' ? Math.max(560, d / PERSON.leap) : Math.max(250, d / PERSON.walk);
+        segs.push({ type, t, dur, a: from, b: to, carry }); t += dur;
+      };
+      if (Math.abs(b.y - a.y) <= 20) go(walk, a, b);
+      else if (onFloor(a)) { const under = { x: b.x - Math.sign(b.x - a.x || 1) * 50, y: a.y }; if (Math.abs(under.x - a.x) > 30 && Math.sign(under.x - a.x) === Math.sign(b.x - a.x)) { go(walk, a, under); go('leap', under, b); } else go('leap', a, b); }
+      else if (onFloor(b)) { const land = { x: a.x + Math.sign(b.x - a.x || 1) * 50, y: b.y }; if (Math.abs(b.x - land.x) > 30 && Math.sign(b.x - land.x) === Math.sign(b.x - a.x)) { go('leap', a, land); go(walk, land, b); } else go('leap', a, b); }
+      else go('leap', a, b);
+      return t;
+    }
     function startPeople(pts) {
       const two = pts.length > HELPER_SOLO, half = Math.ceil(pts.length / 2), first = levelIdx.value % 2 ? 'oded' : 'guy';
       const ground = 500 - (PERSON.feet - PERSON.cy) * PERSON.h, left = { x: -50, y: ground }, right = { x: 450, y: ground };
@@ -4799,8 +4813,8 @@ const app = createApp({
         const segs = [];
         let t = h.delay, at = h.from;
         h.pts.forEach((p, k) => {
-          const to = { x: p.x, y: p.y + 4 }, d = Math.hypot(to.x - at.x, to.y - at.y);
-          segs.push({ type: 'carry', t, dur: Math.max(300, d / PERSON.walk), a: at, b: to }); t += segs[segs.length - 1].dur;
+          const to = { x: p.x, y: p.y + 4 };
+          t = travel(segs, t, at, to, ground, true);
           segs.push({ type: 'open', t, dur: open, a: to, b: to });
           cues.push({ t: t + open * 0.35, sound: 'hinge' }, { t: t + open * 0.62, sound: 'place' });
           appear[p.key] = t + open * 0.62; t += open;
@@ -4809,8 +4823,7 @@ const app = createApp({
         });
         segs.push({ type: 'jump', t, dur: PERSON.jump, a: at, b: at }); cues.push({ t: t + PERSON.jump * 0.2, sound: 'spring' }); t += PERSON.jump;
         segs.push({ type: 'wave', t, dur: PERSON.wave, a: at, b: at }); t += PERSON.wave;
-        const walk = Math.max(300, Math.hypot(h.to.x - at.x, h.to.y - at.y) / PERSON.walk);
-        segs.push({ type: 'walk', t, dur: walk, a: at, b: h.to }); t += walk;
+        t = travel(segs, t, at, h.to, ground, false);
         h.segs = segs; h.end = t; end = Math.max(end, t);
       }
       runSetup({ t: 0, people: true, crew, appear }, cues, end);
@@ -4823,8 +4836,15 @@ const app = createApp({
       if (s.type === 'carry' || s.type === 'walk') {
         const steps = Math.hypot(x - s.a.x, (y - s.a.y) * 0.3) / PERSON.stride;
         frame = (s.type === 'walk' ? 0 : 4) + Math.floor(steps) % 4;
-        // a bounce in every step, and a hop when the next object is higher or lower
-        lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5 + (Math.abs(dy) > 8 ? (18 + Math.abs(dy) * 0.35) * Math.sin(Math.PI * u) : 0);
+        // a bounce in every step (and a small step up or down, where the next spot is a little higher or lower)
+        lift = Math.abs(Math.sin(steps * Math.PI / 2)) * 2.5 + (Math.abs(dy) > 6 ? 10 * Math.sin(Math.PI * u) : 0);
+      } else if (s.type === 'leap') {
+        // a real jump: crouch, take off, fly over in an arc that clears the higher end, land
+        const air = Math.min(1, Math.max(0, (u - 0.12) / 0.76));
+        x = s.a.x + (s.b.x - s.a.x) * air; y = s.a.y + (s.b.y - s.a.y) * air;
+        lift = (28 + Math.abs(s.b.x - s.a.x) * 0.12 + Math.max(0, s.a.y - s.b.y) * 0.25) * Math.sin(Math.PI * air);
+        frame = u < 0.12 ? 12 : u < 0.5 ? 13 : u < 0.88 ? 14 : 15;
+        sq = u < 0.12 || u > 0.88 ? 0.92 : 1.03;
       } else if (s.type === 'open') frame = 8 + Math.min(3, Math.floor(u / 0.2));
       else if (s.type === 'hop') { frame = u < 0.25 ? 12 : u < 0.75 ? 13 : 15; lift = 16 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.2) / 0.6))); }
       else if (s.type === 'jump') {
