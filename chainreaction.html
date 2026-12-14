@@ -78,6 +78,40 @@ h1 {
 .goal-card, .status { order: -1; }
 .side > :not(.goal-card):not(.status) { order: 1; }
 .board-wrap { position: relative; width: min(400px, calc(100vw - 32px)); }
+/* moving between levels: walking into the next room */
+.board-wrap.traveling { overflow: hidden; }
+.lang-btn.off { opacity: .4; }
+.board.travel-slide-out.fwd { animation: room-out-l .26s ease-in forwards; }
+.board.travel-slide-out.back { animation: room-out-r .26s ease-in forwards; }
+.board.travel-slide-in.fwd { animation: room-in-r .34s ease-out; }
+.board.travel-slide-in.back { animation: room-in-l .34s ease-out; }
+@keyframes room-out-l { to { transform: translateX(-105%); } }
+@keyframes room-out-r { to { transform: translateX(105%); } }
+@keyframes room-in-r { from { transform: translateX(105%); } }
+@keyframes room-in-l { from { transform: translateX(-105%); } }
+.board.travel-boom-out { animation: room-shake .8s linear; }
+.board.travel-boom-out line, .board.travel-boom-out polyline { opacity: 0; transition: opacity .15s; }
+.board.travel-boom-in { animation: room-appear .42s ease-out; }
+@keyframes room-shake { 0%, 100% { transform: none; } 6% { transform: translate(-7px, 4px); } 14% { transform: translate(6px, -5px); } 24% { transform: translate(-5px, -3px); } 36% { transform: translate(4px, 4px); } 50% { transform: translate(-2px, 2px); } 66% { transform: translate(1px, -1px); } }
+@keyframes room-appear { from { opacity: 0; transform: scale(.9); } }
+.travel { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
+.travel .doorway { position: absolute; top: 0; bottom: 0; left: 38%; width: 24%; background: #1f2733; box-shadow: inset 3px 0 0 #30363d, inset -3px 0 0 #30363d; animation: doorway-pass .6s linear forwards; }
+.travel.back .doorway { animation-name: doorway-pass-back; }
+.travel .doorway i { position: absolute; left: 16%; right: 16%; top: 30%; bottom: 0; background: #0d1117; border: 6px solid #a36b33; border-bottom: none; border-radius: 50% 50% 0 0 / 22% 22% 0 0; }
+@keyframes doorway-pass { from { transform: translateX(260%); } to { transform: translateX(-260%); } }
+@keyframes doorway-pass-back { from { transform: translateX(-260%); } to { transform: translateX(260%); } }
+.travel-doors .leaf { position: absolute; top: 0; bottom: 0; width: 50%; background: repeating-linear-gradient(90deg, #8b5a2b 0 22px, #6f4520 22px 24px); box-shadow: inset 0 0 0 5px #5b3a1a, inset 0 0 0 9px #a36b33; }
+.travel-doors .leaf.l { left: 0; transform-origin: left center; }
+.travel-doors .leaf.r { right: 0; transform-origin: right center; }
+.travel-doors .leaf::after { content: ''; position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 2px #5b3a1a; }
+.travel-doors .leaf.l::after { right: 14px; }
+.travel-doors .leaf.r::after { left: 14px; }
+.travel-doors.out .leaf { animation: leaf-close .33s ease-in forwards; }
+.travel-doors.in .leaf { animation: leaf-open .4s ease-out .36s both; }
+@keyframes leaf-close { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes leaf-open { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.travel .world-name { position: absolute; left: 50%; top: 50%; background: #0d1117e6; color: #fbbf24; font-weight: 800; font-size: 1.3rem; padding: 10px 18px; border-radius: 12px; white-space: nowrap; animation: name-pop .76s ease both; }
+@keyframes name-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } 20%, 55% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%); } }
 @media (min-width: 900px) {
   .top-bar { max-width: 1100px; }
   .play { flex-direction: row; align-items: flex-start; justify-content: center; gap: 28px; }
@@ -273,6 +307,7 @@ h1 {
     <a class="back-link" href="index.html">{{ T('back') }}</a>
     <div class="lang-toggle">
       <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
+      <button class="lang-btn" :class="{ off: !roomFx }" :title="T('rooms')" @click="toggleRooms">🚪</button>
       <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
       <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
       <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
@@ -295,15 +330,15 @@ h1 {
     </button>
   </div>
   <div class="levels">
-    <button v-for="i in worldLevels()" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goLevel(i)">
+    <button v-for="i in worldLevels()" :key="i" class="lv-btn" :class="{active: levelIdx === i}" @click="goRoom(i)">
       <b>{{ i + 1 }}</b><small>{{ '★'.repeat(stars[i] || 0) }}</small>
       <i v-if="hinted[i]" class="hinted" :title="T('hint')">💡</i>
     </button>
   </div>
 
   <div class="play">
-  <div class="board-wrap">
-    <svg ref="svgEl" class="board" :class="{ zapped: zap }" viewBox="0 0 400 500" @pointerdown="boardDown" @wheel="onWheel">
+  <div class="board-wrap" :class="{ traveling: trans }">
+    <svg ref="svgEl" class="board" :class="[{ zapped: zap }, travelClass()]" viewBox="0 0 400 500" @pointerdown="boardDown" @wheel="onWheel">
       <defs>
         <pattern id="cr-grid" width="20" height="20" patternUnits="userSpaceOnUse">
           <path d="M20 0H0V20" fill="none" stroke="#16263b" stroke-width="1"/>
@@ -344,7 +379,7 @@ h1 {
       <g :data-f="frame">
         <g v-for="it in drawItems()" :key="it.key" class="item"
            :class="{movable: it.part && !running && !picking, out: isOut(it), locked: isLocked(it), picked: picking && it.part && it.part.solve, pickable: picking && canPick(it.part)}"
-           :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')'"
+           :transform="'translate(' + (it.x || 0) + ' ' + (it.y || 0) + ')' + blast(it)"
            @pointerdown="partDown(it, $event)">
           <g is="vue:part-shape" :it="it" :time="now()"></g>
           <g v-if="tying && ringMark(it)" pointer-events="none" :transform="'translate(' + (it.gate.ring.x - it.x) + ' ' + (it.gate.ring.y - it.y) + ')'">
@@ -370,7 +405,7 @@ h1 {
         </g>
         <g v-for="b in liveBalls()" :key="b.item.key" class="item"
            :class="{movable: b.item.part && !running, out: isOut(b.item), locked: isLocked(b.item), passthru: belting}"
-           :transform="'translate(' + b.x + ' ' + b.y + ')'"
+           :transform="'translate(' + b.x + ' ' + b.y + ')' + blast(b)"
            @pointerdown="partDown(b.item, $event)">
           <g is="vue:part-shape" :it="b" :time="now()"></g>
           <g v-if="netted(b)" pointer-events="none" fill="none" stroke="#d6a26a" stroke-width="1.1" opacity=".9">
@@ -411,13 +446,25 @@ h1 {
           </g>
         </g>
         <circle v-for="(d, i) in dusts()" :key="'dust' + i" :cx="d.x" :cy="d.y" :r="d.r" fill="#a8a29e" :opacity="d.o" pointer-events="none"></circle>
+        <g v-if="trans && trans.kind === 'boom' && trans.stage === 'out'" pointer-events="none">
+          <circle cx="200" cy="330" :r="30 + trans.f * 420" fill="#fb923c" :opacity=".6 * (1 - trans.f)"></circle>
+          <circle cx="200" cy="330" :r="15 + trans.f * 240" fill="#fde047" :opacity=".85 * (1 - trans.f)"></circle>
+          <rect x="-50" y="-50" width="500" height="600" fill="#fff7ed" :opacity="Math.max(0, .55 - trans.f * 3)"></rect>
+        </g>
         <g v-for="(p, i) in pops()" :key="'pop' + i" :transform="'translate(' + p.x + ' ' + p.y + ')'" :opacity="p.o">
           <path v-for="k in 8" :key="k" :transform="'rotate(' + k * 45 + ')'" :d="'M0 ' + (-8 - p.s) + 'L0 ' + (-18 - p.s * 2)"
                 stroke="#fecdd3" stroke-width="3" stroke-linecap="round"></path>
         </g>
       </g>
     </svg>
-    <div v-if="result === 'win' && bannerShown" class="win-panel">
+    <div v-if="trans" class="travel" :class="['travel-' + trans.kind, trans.stage, trans.dir > 0 ? 'fwd' : 'back']" @pointerdown.stop="endTravel">
+      <div v-if="trans.kind === 'slide'" class="doorway"><i></i></div>
+      <template v-if="trans.kind === 'doors'">
+        <div class="leaf l"></div><div class="leaf r"></div>
+        <div v-if="trans.stage === 'in' && trans.title" class="world-name">{{ trans.title }}</div>
+      </template>
+    </div>
+    <div v-if="result === 'win' && bannerShown && !trans" class="win-panel">
       <div v-if="level.showcase" class="stars">🤩</div>
       <div v-else-if="level.sandbox || watching" class="stars">🎉</div>
       <div v-else class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
@@ -442,7 +489,7 @@ h1 {
         <button class="btn ghost" @click="stop">{{ T('cancel') }}</button>
       </template>
       <button v-else-if="level.challenge" class="btn" @click="goLevel(-1)">🛠️ {{ T('sandbox') }}</button>
-      <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goLevel(levelIdx + 1)">{{ T('next') }}</button>
+      <button v-else-if="levelIdx < LEVELS.length - 1" class="btn" @click="goRoom(levelIdx + 1)">{{ T('next') }}</button>
       <button v-else class="btn" @click="goLevel(-1)">{{ T('sandbox') }}</button>
     </div>
   </div>
@@ -3307,6 +3354,7 @@ const STRINGS = {
   share:       { en: 'Share as challenge', he: 'שתפו כאתגר', es: 'Compartir como reto' },
   shareHint:   { en: 'Build a machine that reaches every 🎯 goal and press Start. When it works, Share lets you pick the parts your friend has to place.', he: 'בנו מכונה שמגיעה לכל 🎯 מטרה ולחצו על התחלה. כשהיא עובדת, שיתוף מאפשר לבחור את החלקים שהחבר/ה צריך/ה להציב.', es: 'Construye una máquina que llegue a cada 🎯 meta y pulsa Empezar. Cuando funcione, Compartir te deja elegir las piezas que tu amigo/a debe colocar.' },
   beltFar:     { en: 'Too far for a belt. Put the gear closer.', he: 'רחוק מדי לרצועה. קרבו את הגלגל.', es: 'Demasiado lejos para una correa. Acerca el engranaje.' },
+  rooms:       { en: 'Room transitions', he: 'מעברים בין חדרים', es: 'Transiciones entre salas' },
   guideTitle:  { en: 'Parts', he: 'חלקים', es: 'Piezas' },
   guideLevelIntro: { en: 'The parts in this level. Tap a part to see it work.', he: 'החלקים בשלב הזה. הקישו על חלק כדי לראות אותו פועל.', es: 'Las piezas de este nivel. Toca una pieza para verla en acción.' },
   guideAllBtn: { en: 'All parts', he: 'כל החלקים', es: 'Todas las piezas' },
@@ -4475,14 +4523,16 @@ const app = createApp({
     const svgEl    = ref(null);
     const wowIdx   = ref(0);
     function goWow() {
+      const was = wowIdx.value;
       // a different machine each time, so pressing WOW again shows something new
       if (SHOWCASES.length > 1) {
         let k = wowIdx.value;
         while (k === wowIdx.value) k = Math.floor(Math.random() * SHOWCASES.length);
         wowIdx.value = k;
       }
-      layouts[-3] = [];
-      goLevel(-3);
+      const k = wowIdx.value;
+      wowIdx.value = was;
+      goRoom(-3, () => { wowIdx.value = k; layouts[-3] = []; });
     }
     const worldView = ref(0);
     const worldOf = i => { let k = 0; while (worldStart(k + 1) <= i) k++; return k; };
@@ -4502,6 +4552,58 @@ const app = createApp({
       return Array.from({ length: Math.min(worldSize(worldView.value), LEVELS.length - from) }, (_, k) => from + k);
     };
     const soundOn  = ref(true);
+    // going to another level is like walking into the next room: through a doorway within a world, through
+    // big doors into a new world, and a WOW machine blows apart for the next one. It can be turned off, and
+    // starts off for anyone whose device asks for less motion.
+    const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const roomFx = ref(!reducedMotion);
+    const trans = ref(null);
+    const ROOM_MS = { slide: [260, 340], doors: [330, 760], boom: [800, 420] };
+    let transTimers = [], transRaf = 0, transNext = null;
+    function goRoom(i, before) {
+      endTravel();
+      const from = levelIdx.value;
+      const kind = !roomFx.value ? null
+        : from === -3 && i === -3 ? 'boom'
+        : from >= 0 && i >= 0 && i !== from ? (worldOf(i) === worldOf(from) ? 'slide' : 'doors') : null;
+      if (!kind) { if (before) before(); goLevel(i); return; }
+      const info = WORLD_INFO[worldOf(i)];
+      trans.value = { kind, stage: 'out', f: 0, dir: (i >= from ? 1 : -1) * (lang.value === 'he' ? -1 : 1),
+        title: kind === 'doors' && info ? info.icon + ' ' + L(info.name) : '' };
+      Sound.play(kind === 'boom' ? 'boom' : kind === 'doors' ? 'trap' : 'warp');
+      const [out, inn] = ROOM_MS[kind], t0 = performance.now();
+      transNext = () => {
+        transNext = null;
+        if (before) before();
+        goLevel(i);
+        trans.value = { ...trans.value, stage: 'in' };
+        if (kind === 'doors') Sound.play('gate');
+      };
+      if (kind === 'boom') {
+        const tick = () => { if (!trans.value || trans.value.stage !== 'out') return; trans.value = { ...trans.value, f: Math.min(1, (performance.now() - t0) / out) }; transRaf = requestAnimationFrame(tick); };
+        tick();
+      }
+      transTimers = [setTimeout(() => transNext && transNext(), out), setTimeout(() => { trans.value = null; }, out + inn)];
+    }
+    // a tap skips the rest of the way
+    function endTravel() {
+      transTimers.forEach(clearTimeout); transTimers = []; cancelAnimationFrame(transRaf);
+      if (transNext) transNext();
+      trans.value = null;
+    }
+    function toggleRooms() { roomFx.value = !roomFx.value; if (!roomFx.value) endTravel(); persist(); }
+    const travelClass = () => trans.value ? 'travel-' + trans.value.kind + '-' + trans.value.stage + (trans.value.dir > 0 ? ' fwd' : ' back') : '';
+    // a WOW machine flying apart: every part thrown out from below the middle, spinning, and falling
+    const keyHash = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h / 9973; };
+    function blast(it) {
+      const t = trans.value;
+      if (!t || t.kind !== 'boom' || t.stage !== 'out') return '';
+      const f = Math.max(0, (t.f - 0.08) / 0.92), own = it.x !== undefined;
+      const cx = own ? it.x : it.ax !== undefined ? (it.ax + it.bx) / 2 : 200, cy = own ? it.y : it.ay !== undefined ? (it.ay + it.by) / 2 : 250;
+      const h = keyHash(it.key || (it.item && it.item.key)), dx = cx - 200, dy = cy - 330, d = Math.hypot(dx, dy) || 1, sp = (240 + h * 360) * f;
+      const x = dx / d * sp, y = dy / d * sp - 280 * f + 700 * f * f, r = (h - 0.5) * 900 * f;
+      return ' translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + r.toFixed(1) + ' ' + (own ? 0 : cx.toFixed(1)) + ' ' + (own ? 0 : cy.toFixed(1)) + ')';
+    }
     const fails    = ref(0);
     const hintsShown = ref(0);
     // how many hints each level has had: they stay revealed, keep costing stars and mark the level
@@ -4617,7 +4719,7 @@ const app = createApp({
       if (!watching.value) layouts[levelIdx.value] = placed.value;
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({ set: LEVEL_SET, level: levelIdx.value < 0 ? levelIdx.value : LEVELS[levelIdx.value].id,
-          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value,
+          stars: toIds(stars.value), hinted: toIds(hinted.value), layouts: toIds(layouts), sound: soundOn.value, rooms: roomFx.value,
           challenge: challenge.value ? challenge.value.code + nameTail(challenge.value.name, challenge.value.title) : null,
           name: shareName.value }));
       } catch (e) {}
@@ -4634,6 +4736,7 @@ const app = createApp({
         for (const parts of Object.values(layouts)) for (const p of parts) uidSeq = Math.max(uidSeq, p.uid + 1);
         shareName.value = s.name || '';
         soundOn.value = s.sound !== false;
+        if (typeof s.rooms === 'boolean') roomFx.value = s.rooms;
         Sound.set(soundOn.value);
         if (s.challenge) challenge.value = decodeChallenge(s.challenge);
         if (s.level === -1 || LEVELS[s.level] || (s.level === -2 && challenge.value)) levelIdx.value = s.level;
@@ -5446,7 +5549,7 @@ const app = createApp({
         worldView.value = k;
         let i = from;
         while (i < to - 1 && stars.value[i]) i++;
-        goLevel(stars.value[i] ? from : i);
+        goRoom(stars.value[i] ? from : i);
         return;
       }
       worldView.value = k;
@@ -5498,7 +5601,7 @@ const app = createApp({
     onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', openChallenge); listen(false); });
 
     return {
-      booms, goWow, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
+      booms, goWow, goRoom, endTravel, trans, travelClass, blast, roomFx, toggleRooms, guideOpen, guideText, demo, DEMOS, boardView, zapBolt, zapAt, guideAll, guideTypes, guideGroups, openGuide, TRAY_GROUPS, ropeFx, ropeChains, bannerShown, POWERS, WIRABLE, connectingFrom, weightOf, weightsOpen, closeWeights, WEIGHT_ROWS, BALL, hintTies, hintWire, belting, startBelt, tying, startTie, tieInfo, tieMark, ringMark, latchMark, SLEEPY, toggleSleep, worldView, worlds, worldLevels, ropeLines, watching, watchTitle, shareSolution, shareWow, endWatching, watchAgain, shareKind, canHint, hintAvailable, hintIn, showHint, hinted, hintHold, holdStart, holdEnd, sum, sumAnswer, sumWrong, checkSum, hintGhosts, hintsShown, hintList, canPick, setSecs, soundOn, toggleSound, extras, showExtras, extraCount, addExtra, EXTRA_TYPES, isLocked, ballNote, farNote, sharePic, picCopied, copyPicture, savePicture, shareTitle, sendPicture, canSendPic, pickable, wsStep, setStep, trayGroups, setLen, worldTap, connecting, startConnect, challenge, picking, shareOpen, shareName, shareLink, qrSvg, copied, canSend, verified,
       startPick, makeLink, copyLink, sendLink,
       LEVELS, PART, lang, T, L, levelIdx, level, placed, frame, running, result, stars, lastStars, svgEl, selPart,
       statusText, statusClass, now, drawItems, liveBalls, netted, pops, dusts, zap, zapBolt, isSel, isOut, selR, trayTypes, trayPage, TRAY_GROUPS, left, handle, handleDown, onWheel,
