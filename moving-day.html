@@ -396,9 +396,11 @@ function step(s, input) {
     const dir = mine && !ch.opening ? (input.right ? 1 : 0) - (input.left ? 1 : 0) : 0;
     // kneeling at a crate, opening it: what was inside comes out at the end
     if (ch.opening && s.t - ch.openT >= OPEN_T) {
-      const c = ch.opening; c.opened = true; ch.opening = null;
+      const c = ch.opening; c.opened = true; c.openedT = s.t; ch.opening = null;
       if (c.holds === 'key') { s.hasKey = true; s.events.push('key'); } else s.events.push('junk');
-      s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t });
+      // what was inside: the key is taken; anything else is tossed onto the floor on the crate's far side and stays
+      const far = ch.x + ch.w / 2 < c.x + c.w / 2 ? 1 : -1;
+      s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t, n: s.found.length, rest: { x: far > 0 ? c.x + c.w + 9 : c.x - 9, y: c.y + c.h } });
     }
     const speed = k.speed * (ch.carry ? 0.85 : 1);
     ch.vx = dir * speed;
@@ -1132,7 +1134,7 @@ function drawFloor(ctx, s, now, sharp, theme) {
   for (const c of loose) {
     const under = loose.find(o => o !== c && Math.abs(o.y - (c.y + c.h)) < 2 && Math.abs(o.x - c.x) < c.w * 0.6);
     sink.set(c, under ? (sink.get(under) || 0) + 0.28 * c.w : 0);
-    drawCrate(ctx, c.x, c.y + sink.get(c), c.w);
+    if (!showingOpen(s, c)) drawCrate(ctx, c.x, c.y + sink.get(c), c.w);
   }
   drawFinds(ctx, s, now);
   for (const b of s.balls) {
@@ -1183,25 +1185,37 @@ function drawMechanics(ctx, s, now) {
     ctx.save(); ctx.translate(d.x + 8, d.y + 5); ctx.rotate(d.rot); ctx.drawImage(im, -9, -6, 18, 12); ctx.restore();
   }
 }
-// in front of the crates: a tag on crates with something inside, the open crate, and what came out of it rising
+// a crate being searched shows open (from the moment someone kneels at it to a little after); then it's closed again
+const showingOpen = (s, c) => !c.held && c.holds && (Object.values(s.chars).some(ch => ch.opening === c) || (c.opened && s.t - c.openedT < 0.7));
+// in front of the crates: a tag on crates with something inside, the open crate, and what came out of it
 function drawFinds(ctx, s, now) {
   for (const c of s.crates) {
     if (c.held || !c.holds) continue;
-    if (!c.opened) {
-      ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h / 2, 6.5, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', c.x + c.w / 2, c.y + c.h / 2 + 0.5); ctx.textBaseline = 'alphabetic';
-    } else if (ready('openCrate')) {
+    if (showingOpen(s, c) && ready('openCrate')) {
       const w = c.w + 6, h = w * IMG.openCrate.naturalHeight / IMG.openCrate.naturalWidth;
       ctx.drawImage(IMG.openCrate, c.x - 3, c.y + c.h - h, w, h);
+    } else if (!c.opened) {
+      ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h / 2, 6.5, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', c.x + c.w / 2, c.y + c.h / 2 + 0.5); ctx.textBaseline = 'alphabetic';
     }
   }
   for (const f of s.found) {
-    const t = s.t - f.t; if (t > 1.8) continue;
-    const y = f.y - 6 - Math.min(1, t * 2) * 26, fade = t < 1.3 ? 1 : 1 - (t - 1.3) / 0.5;
-    ctx.globalAlpha = fade;
-    if (f.what === 'key' && ready('key')) { ctx.save(); ctx.translate(f.x, y); ctx.rotate(Math.sin(t * 6) * 0.2); ctx.drawImage(IMG.key, -11, -11, 22, 22); ctx.restore(); }
-    else { ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(JUNK[Math.floor(f.x) % JUNK.length], f.x, y); }
-    ctx.globalAlpha = 1;
+    const t = s.t - f.t;
+    if (f.what === 'key') {
+      // the key rises out of the crate, sways, and fades as it's taken
+      if (t > 1.8 || !ready('key')) continue;
+      ctx.globalAlpha = t < 1.3 ? 1 : 1 - (t - 1.3) / 0.5;
+      ctx.save(); ctx.translate(f.x, f.y - 6 - Math.min(1, t * 2) * 26); ctx.rotate(Math.sin(t * 6) * 0.2); ctx.drawImage(IMG.key, -11, -11, 22, 22); ctx.restore();
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    // junk: up out of the crate, then over in an arc to the floor beside it, where it stays, tilted
+    const u = Math.min(1, t / 0.9), up = Math.min(1, t / 0.3);
+    const x = f.x + (f.rest.x - f.x) * Math.min(1, Math.max(0, (t - 0.3) / 0.6)), lift = 26 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (t < 0.3 ? up : 1);
+    const y = u < 1 ? (f.y - 4) + (f.rest.y - 6 - (f.y - 4)) * Math.min(1, Math.max(0, (t - 0.3) / 0.6)) - lift : f.rest.y - 6;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(u < 1 ? t * 8 : (f.n % 2 ? 0.35 : -0.3));
+    ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(JUNK[f.n % JUNK.length], 0, 0); ctx.restore();
+    ctx.textBaseline = 'alphabetic';
   }
 }
 // the parts that move or change, from the art: gates rolling up, buttons set into the floor (sinking when pressed),
@@ -1230,7 +1244,7 @@ function drawArtParts(ctx, s, now) {
   }
   const loose = s.crates.filter(c => !c.held).sort((a, b) => b.y - a.y);
   crateSink.clear();
-  for (const c of loose) ctx.drawImage(IMG.crate, c.x - 1, c.y - 1, c.w + 2, c.h + 2);
+  for (const c of loose) if (!showingOpen(s, c)) ctx.drawImage(IMG.crate, c.x - 1, c.y - 1, c.w + 2, c.h + 2);
   for (const b of s.balls) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.drawImage(IMG.ball, -BALL_R - 1, -BALL_R - 1, 2 * BALL_R + 2, 2 * BALL_R + 2); ctx.restore(); }
 }
 // a crate seen the way they hold it: from its front corner, two sides meeting in the middle (the lowest point), the
