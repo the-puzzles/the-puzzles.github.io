@@ -62,3 +62,13 @@ test('standing on a crate, they can walk off either side and across to the next'
   assert.ok(walkFrom(onFirst, 'left') < -20, 'off to the left');
   assert.ok(walkFrom((s, g) => { const a = s.crates[0], b = s.crates[1]; b.x = a.x + a.w + 1; g.x = a.x + 1; g.y = a.y - g.h; }, 'right') > 60, 'across two crates side by side');
 });
+
+test('a crate put down just short of another slides over to it, no gap', () => {
+  // floor 5: Guy carries the first crate to 10 units short of the crate at column 6
+  const s = play(4, [['pick:4']]), g = s.chars.guy, other = s.crates[1];
+  g.x = other.x - 26 - 10 - g.w; g.face = 1;
+  for (let i = 0; i < 30; i++) G.step(s, {});
+  G.act(s);
+  for (let i = 0; i < 60; i++) G.step(s, {});
+  assert.ok(Math.abs(other.x - (s.crates[0].x + s.crates[0].w)) < 0.5);
+});

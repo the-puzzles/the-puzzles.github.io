@@ -292,6 +292,12 @@ function act(s) {
     const under = s.crates.filter(o => o !== c && !o.held && o.x < x0 + CRATE - 6 && o.x + o.w > x0 + 6 && o.y + o.h <= feet + 6 && o.y + o.h >= feet - 2 * TILE - 6
       && !s.crates.some(p => p !== o && p !== c && !p.held && overlap({ x: o.x + 2, y: o.y - 4, w: o.w - 4, h: 4 }, p))).sort((a, b) => a.y - b.y)[0];
     const box = under ? { x: under.x, y: under.y - CRATE - 0.5, w: CRATE, h: CRATE } : { x: x0, y: feet - CRATE - 0.5, w: CRATE, h: CRATE };
+    // a wall or a crate just beyond: slide the crate over to it, so it goes down flush, with no gap
+    if (!under) {
+      const blocked = bx => { const t = { ...box, x: bx }; const cs = [Math.floor(bx / TILE), Math.floor((bx + CRATE - 0.01) / TILE)], rs = [Math.floor(t.y / TILE), Math.floor((t.y + CRATE - 0.01) / TILE)];
+        return cs.some(cc => rs.some(r => solidAt(s, cc, r, false))) || s.crates.some(o => o !== c && !o.held && overlap(t, o)); };
+      for (let d = 1; d <= 16; d++) if (blocked(box.x + ch.face * d)) { box.x += ch.face * (d - 1); break; }
+    }
     const cols = [Math.floor(box.x / TILE), Math.floor((box.x + box.w - 0.01) / TILE)], rows = [Math.floor(box.y / TILE), Math.floor((box.y + box.h - 0.01) / TILE)];
     if (cols.some(cc => rows.some(r => solidAt(s, cc, r, false)))) return s.events.push('nope');
     if (s.crates.some(o => o !== c && !o.held && overlap(box, o)) || charList(s).some(o => overlap(box, o))) return s.events.push('nope');
