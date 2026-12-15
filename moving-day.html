@@ -159,12 +159,13 @@ body.phone-mode { padding: 0; overflow: hidden; }
 // Oded 3); pipes send balls rolling, and a ball that reaches either of them sends everyone back to the start.
 const TILE = 32, COLS = 20, ROWS = 12, W = COLS * TILE, H = ROWS * TILE;
 const GRAV = 2000, STEP = 1 / 120;
-// Guy is light and jumps about 2.8 tiles; Oded is heavy and jumps about 1.7
+// Guy is light and jumps about 2.8 tiles; Oded is heavy and jumps about 1.7. They're about 2.2 tiles tall, so
+// the crate they carry is the size of a crate on the floor.
 const CHAR = {
-  guy:  { speed: 150, jump: 600, w: 18, h: 58, weight: 1 },
-  oded: { speed: 112, jump: 470, w: 22, h: 58, weight: 3 },
+  guy:  { speed: 150, jump: 600, w: 22, h: 70, weight: 1 },
+  oded: { speed: 112, jump: 470, w: 26, h: 70, weight: 3 },
 };
-const CRATE = 30, BALL_R = 9, BALL_V = 140, PIPE_EVERY = 2.6, HEAVY = 3;
+const CRATE = 26, BALL_R = 9, BALL_V = 140, PIPE_EVERY = 2.6, HEAVY = 3;
 // map letters: # wall, - plank (stand on it, jump up through it), G O starts, E exit, C crate, a b d light buttons,
 // w x heavy buttons, A B D W X doors (a button opens the door of its own letter unless the floor's links say
 // otherwise), < > pipes sending balls that way
@@ -184,7 +185,7 @@ function parseFloor(f) {
         s.chars[who] = { who, x: x + TILE / 2 - k.w / 2, y: y + TILE - k.h, w: k.w, h: k.h, vx: 0, vy: 0, ground: true, face: 1,
           carry: null, dist: 0, putT: -9, scaredT: -9, weight: k.weight, startX: x + TILE / 2 - k.w / 2, startY: y + TILE - k.h };
       }
-      if (ch === 'C') s.crates.push({ x: x + 1, y: y + TILE - CRATE, w: CRATE, h: CRATE, vy: 0, held: false, weight: 1 });
+      if (ch === 'C') s.crates.push({ x: x + (TILE - CRATE) / 2, y: y + TILE - CRATE, w: CRATE, h: CRATE, vy: 0, held: false, weight: 1 });
       if (ch === 'E') s.exit = { x, y: y - TILE, w: TILE, h: 2 * TILE };
       if (LIGHT_BTN.includes(ch) || HEAVY_BTN.includes(ch)) s.buttons.push({ id: ch, heavy: HEAVY_BTN.includes(ch), x, y: y + TILE - 6, w: TILE, h: 6, load: 0, down: false });
       if (DOORS.includes(ch)) (s.doors[ch] = s.doors[ch] || { id: ch, cells: [], open: 0 }).cells.push([r, c]);
@@ -273,7 +274,7 @@ function act(s) {
     // the first whole tile column in front of the character
     let col = ch.face > 0 ? Math.floor((ch.x + ch.w + 3) / TILE) : Math.floor((ch.x - 3) / TILE);
     if (ch.face > 0 ? col * TILE < ch.x + ch.w : (col + 1) * TILE > ch.x) col += ch.face;
-    const x = col * TILE + 1;
+    const x = col * TILE + (TILE - CRATE) / 2;
     // dropped from above its head, it falls onto whatever is in that column
     const box = { x, y: ch.y - CRATE - 2, w: CRATE, h: CRATE };
     if (solidAt(s, col, Math.floor(box.y / TILE), false) || solidAt(s, col, Math.floor((box.y + box.h - 1) / TILE), false)) return s.events.push('nope');
@@ -337,7 +338,7 @@ function step(s, input) {
     if (c.ground) { if (!was && c.vy > 250) s.events.push('thud'); c.vy = 0; }
   }
   // the carried crate goes where its carrier goes
-  for (const ch of charList(s)) if (ch.carry) { ch.carry.x = ch.x + ch.w / 2 - CRATE / 2; ch.carry.y = ch.y + 18; }
+  for (const ch of charList(s)) if (ch.carry) { ch.carry.x = ch.x + ch.w / 2 - CRATE / 2; ch.carry.y = ch.y + ch.h * 0.3; }
   // pipes and balls
   for (const p of s.pipes) {
     p.t -= STEP;
@@ -356,7 +357,7 @@ function step(s, input) {
     for (const c of s.crates) if (!c.held && b.vy >= 0 && b.x > c.x && b.x < c.x + c.w && b.y + BALL_R > c.y && b.y < c.y) { b.y = c.y - BALL_R; b.vy = 0; }
     if (b.y > H + 30) b.dead = true;
     // a crate carried in front, facing the ball, takes the hit
-    if (charList(s).some(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + 12, w: CRATE, h: CRATE }))) { b.dead = true; s.events.push('pop'); continue; }
+    if (charList(s).some(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + ch.h * 0.25, w: CRATE, h: CRATE + 10 }))) { b.dead = true; s.events.push('pop'); continue; }
     for (const ch of charList(s)) {
       const near = Math.abs(b.x - (ch.x + ch.w / 2)) < 70 && Math.abs(b.y - (ch.y + ch.h - 20)) < 50 && Math.sign(ch.x + ch.w / 2 - b.x) === Math.sign(b.vx);
       if (near && s.t - ch.scaredT > 0.6) ch.scaredT = s.t;
@@ -365,7 +366,8 @@ function step(s, input) {
   }
   s.balls = s.balls.filter(b => !b.dead);
   // both at the exit, on their feet: the floor is done
-  const at = ch => s.exit && ch.ground && ch.x + ch.w / 2 > s.exit.x - 6 && ch.x + ch.w / 2 < s.exit.x + s.exit.w + 6 && ch.y + ch.h > s.exit.y && ch.y + ch.h <= s.exit.y + s.exit.h + 1;
+  // (standing on the other one's head at the door counts too)
+  const at = ch => s.exit && ch.ground && ch.x + ch.w / 2 > s.exit.x - 6 && ch.x + ch.w / 2 < s.exit.x + s.exit.w + 6 && ch.y + ch.h > s.exit.y + s.exit.h - CHAR.oded.h - 8 && ch.y + ch.h <= s.exit.y + s.exit.h + 1;
   if (charList(s).every(at)) { s.won = true; s.events.push('win'); for (const ch of charList(s)) ch.face = 1; }
 }
 function lose(s, ch) { if (!s.lost) { s.lost = true; s.lostBy = ch.who; ch.scaredT = s.t; s.events.push('ouch'); } }
@@ -511,7 +513,7 @@ const PEOPLE_SHEETS = {
 
 // Guy and Oded's sprite sheets: 7 frames a row, 256 × 256 each, feet on line 487/512 (rows: idle breathing, walk,
 // jump, wave, scared, crate: carry ×2, put down, kneel, open, open, take out)
-const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: 74, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35 };
+const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: 89, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35 };
 const sheets = {};
 for (const [who, src] of Object.entries(PEOPLE_SHEETS)) { const im = new Image(); im.src = src; sheets[who] = im; }
 const MARK = { guy: '#38bdf8', oded: '#f87171' };
@@ -663,11 +665,11 @@ function drawFloor(ctx, s, now) {
   }
   // the exit: an open green door with light pouring out
   if (s.exit) {
-    const e = s.exit, glow = 0.55 + 0.2 * Math.sin(now * 3);
-    outlined(ctx, e.x + 1, e.y + 2, TILE - 2, e.h - 2, '#2f7d32', 3, 2.4);
-    ctx.fillStyle = `rgba(255, 214, 102, ${glow})`; ctx.fillRect(e.x + 6, e.y + 8, TILE - 12, e.h - 8);
-    outlined(ctx, e.x + 1, e.y - 12, TILE - 2, 11, '#4ade80', 2, 2);
-    ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('➜', e.x + TILE / 2, e.y - 3);
+    const e = s.exit, glow = 0.55 + 0.2 * Math.sin(now * 3), top = e.y + e.h - 80;
+    outlined(ctx, e.x - 4, top, TILE + 8, 80, '#2f7d32', 3, 2.4);
+    ctx.fillStyle = `rgba(255, 214, 102, ${glow})`; ctx.fillRect(e.x + 1, top + 6, TILE - 2, 74);
+    outlined(ctx, e.x - 2, top - 13, TILE + 4, 11, '#4ade80', 2, 2);
+    ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('➜', e.x + TILE / 2, top - 4);
   }
   for (const p of s.pipes) {
     outlined(ctx, p.x - TILE / 2, p.y - 9, TILE, 18, '#b87333', 3, 2.2);
@@ -702,9 +704,9 @@ function drawChar(ctx, s, ch, active) {
   const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size;
   let cx = ch.x + ch.w / 2, feet = ch.y + ch.h;
   // the carry has only two frames, so carrying is drawn a stride at a time, feet planted between, rising in each step
-  if (ch.carry && ch.ground && Math.abs(ch.vx) > 1) { const stride = 13, part = ch.dist % stride; cx -= Math.sign(ch.vx) * part; feet -= 2.5 * Math.sin(Math.PI * part / stride); }
+  if (ch.carry && ch.ground && Math.abs(ch.vx) > 1) { const stride = 16, part = ch.dist % stride; cx -= Math.sign(ch.vx) * part; feet -= 2.5 * Math.sin(Math.PI * part / stride); }
   // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, feet + 1, ch.ground ? 14 : 9, 3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, feet + 1, ch.ground ? 17 : 11, 3.5, 0, 0, 7); ctx.fill();
   if (im.complete && im.naturalWidth) {
     ctx.save(); ctx.translate(cx, 0); ctx.scale(ch.face, 1);
     const sx = (f % SHEET.cols) * SHEET.cell, sy = Math.floor(f / SHEET.cols) * SHEET.cell;
