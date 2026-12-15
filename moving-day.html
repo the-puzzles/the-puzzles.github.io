@@ -11,84 +11,144 @@
 <script src="theme.js"></script>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <style>
-body { padding: 16px 16px 40px; user-select: none; -webkit-user-select: none; }
-.top-bar { max-width: 760px; }
-h1 { font-size: 2.4rem; font-weight: 900; letter-spacing: .08em; text-align: center; margin: 4px 0 10px; line-height: 1; }
+body { padding: 10px 16px 14px; user-select: none; -webkit-user-select: none; }
+#app { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.top-bar { max-width: 1100px; }
+h1 { font-size: 1.7rem; font-weight: 900; letter-spacing: .08em; line-height: 1; margin: 0; white-space: nowrap; }
 h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
-.wrap { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.floors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.fl-btn { min-width: 40px; height: 36px; border-radius: 10px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; font-weight: 800; cursor: pointer; }
+.fl-btn { min-width: 36px; height: 32px; border-radius: 9px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; font-weight: 800; cursor: pointer; }
 .fl-btn.done { border-color: #4ade80; color: #4ade80; }
 .fl-btn.active { background: #1f2a3a; border-color: #38bdf8; color: #e6edf3; }
 .fl-btn:disabled { opacity: .35; cursor: default; }
-.score-bar { display: flex; gap: 16px; justify-content: center; font-size: .9rem; color: #8b949e; }
-.score-bar b { color: #e6edf3; }
-.status { height: 2.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; color: #e6edf3; font-size: 1rem; padding: 0 8px; }
-.tip { min-height: 2.6em; text-align: center; color: #8b949e; font-size: .9rem; max-width: 640px; }
-.stage { position: relative; width: 100%; aspect-ratio: 20 / 12; border-radius: 12px; overflow: hidden; border: 1px solid #30363d; background: #0f1620; touch-action: none; }
+.btn { border-radius: 10px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; padding: 7px 13px; font-weight: 700; cursor: pointer; }
+.btn.go { border-color: #4ade80; color: #4ade80; }
+.stage { position: relative; width: 100%; height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid #30363d; background: #0b1018; touch-action: none; }
 .stage canvas { display: block; width: 100%; height: 100%; }
-.who { display: flex; gap: 8px; justify-content: center; }
-.who-btn { border: 2px solid #30363d; background: #161b22; color: #c9d1d9; border-radius: 999px; padding: 4px 14px; font-weight: 800; cursor: pointer; }
+.done-panel { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: max-content; max-width: 90%; background: #0d1117ee; border: 1px solid #4ade80; border-radius: 14px; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 800; color: #4ade80; }
+.who-btn { border: 2px solid #30363d; background: #161b22; color: #c9d1d9; border-radius: 999px; padding: 3px 12px; font-weight: 800; cursor: pointer; }
 .who-btn.guy.on { border-color: #38bdf8; color: #38bdf8; }
 .who-btn.oded.on { border-color: #f87171; color: #f87171; }
-.pad { display: grid; grid-template-columns: repeat(2, 64px) 1fr repeat(3, 64px); gap: 8px; width: 100%; align-items: center; }
-.pad button { height: 58px; border-radius: 14px; border: 1px solid #30363d; background: #161b22; color: #e6edf3; font-size: 1.5rem; touch-action: none; cursor: pointer; }
-.pad button.held { background: #1f2a3a; border-color: #38bdf8; }
-.pad .gap { min-width: 0; }
-.keys { font-size: .78rem; color: #6e7681; text-align: center; }
-/* no keyboard on a phone */
-@media (pointer: coarse) { .keys { display: none; } }
-.controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.btn { border-radius: 10px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; padding: 8px 14px; font-weight: 700; cursor: pointer; }
-.btn.go { border-color: #4ade80; color: #4ade80; }
-.done-panel { position: absolute; inset: auto 0 0 0; margin: 0 auto 12px; width: max-content; max-width: 90%; background: #0d1117ee; border: 1px solid #4ade80; border-radius: 14px; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 800; color: #4ade80; }
-[dir="rtl"] .pad { direction: ltr; }
-@media (max-width: 520px) { h1 { font-size: 1.8rem; } .stage { aspect-ratio: 1 / 1; } .pad { grid-template-columns: repeat(2, 1fr) .8fr repeat(3, 1fr); } .pad button { height: 54px; } }
-.pad button { touch-action: none; -webkit-touch-callout: none; }
+
+/* ── the computer: a slim header, the biggest stage the window allows, the keyboard ── */
+.desk { width: min(1100px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.desk-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+.desk-head .floors { display: flex; gap: 5px; flex-wrap: wrap; }
+.desk-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 2.2rem; }
+.desk-status .status { font-weight: 800; color: #e6edf3; }
+.desk-status .who { display: flex; gap: 6px; }
+.desk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.desk-foot .tip { color: #8b949e; font-size: .9rem; flex: 1 1 360px; }
+.desk-foot .keys { color: #6e7681; font-size: .78rem; }
+.desk-foot .controls { display: flex; gap: 8px; }
+
+/* ── the phone: the game is the whole screen, the controls on top of it ── */
+body.phone-mode { padding: 0; overflow: hidden; }
+.phone { position: fixed; inset: 0; background: #0b1018; }
+.phone .stage { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; }
+.hud { position: absolute; display: flex; gap: 10px; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; align-items: center; justify-content: space-between; }
+.hud-title { color: #e6edf3; font-weight: 800; font-size: .9rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-left { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.pb { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff40; background: #0d1117a0; color: #fff; font-size: 1.6rem; touch-action: none; -webkit-touch-callout: none; display: grid; place-items: center; }
+.pb.small { width: 46px; height: 46px; font-size: 1.2rem; }
+.pb.held { background: #38bdf8a0; border-color: #38bdf8; }
+.pb.guy { border-color: #38bdf8; } .pb.oded { border-color: #f87171; }
+.toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(92vw, 520px); background: #0d1117e0; border: 1px solid #30363d; border-radius: 12px; padding: 8px 12px; color: #c9d1d9; font-size: .85rem; text-align: center; pointer-events: none; }
+.menu { position: absolute; inset: 0; background: #0d1117f2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; overflow: auto; }
+.menu .floors { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 360px; }
+.menu .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.menu .tip { color: #8b949e; font-size: .9rem; text-align: center; max-width: 420px; }
+.menu a { color: #8b949e; }
 </style>
 </head>
 <body>
 <div id="app" v-cloak :dir="isRTL ? 'rtl' : 'ltr'">
-  <div class="top-bar">
-    <a class="back-link" href="index.html">{{ T('back') }}</a>
-    <div class="lang-toggle">
-      <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
-      <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
-      <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
-      <button class="lang-btn" :class="{ active: lang === 'es' }" @click="setLang('es')">ES</button>
-    </div>
-  </div>
-  <div class="wrap">
-    <h1><span class="a">{{ T('title1') }}</span> <span class="b">{{ T('title2') }}</span></h1>
-    <div class="floors">
-      <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i)">{{ i + 1 }}</button>
-    </div>
-    <div class="score-bar"><span>{{ T('floor') }} <b>{{ floor + 1 }}</b> / {{ FLOORS.length }}</span><span>{{ T('doneCount') }} <b>{{ doneCount }}</b></span></div>
-    <div class="status">{{ statusText }}</div>
-    <div class="stage" ref="stageEl">
-      <canvas ref="canvasEl"></canvas>
-      <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
-        <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
-        <span v-else>{{ T('allDone') }}</span>
+  <!-- the computer -->
+  <template v-if="!phone">
+    <div class="top-bar">
+      <a class="back-link" href="index.html">{{ T('back') }}</a>
+      <div class="lang-toggle">
+        <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
+        <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
+        <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
+        <button class="lang-btn" :class="{ active: lang === 'es' }" @click="setLang('es')">ES</button>
       </div>
     </div>
-    <div class="tip">{{ L(FLOORS[floor].tip) }}</div>
-    <div v-if="hasTwo" class="who">
-      <button class="who-btn guy" :class="{ on: active === 'guy' }" @click="pick('guy')">{{ T('guy') }}</button>
-      <button class="who-btn oded" :class="{ on: active === 'oded' }" @click="pick('oded')">{{ T('oded') }}</button>
+    <div class="desk">
+      <div class="desk-head">
+        <h1><span class="a">{{ T('title1') }}</span> <span class="b">{{ T('title2') }}</span></h1>
+        <div class="floors">
+          <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i)">{{ i + 1 }}</button>
+        </div>
+      </div>
+      <div class="desk-status">
+        <span class="status">{{ statusText }}</span>
+        <span v-if="hasTwo" class="who">
+          <button class="who-btn guy" :class="{ on: active === 'guy' }" @click="pick('guy')">{{ T('guy') }}</button>
+          <button class="who-btn oded" :class="{ on: active === 'oded' }" @click="pick('oded')">{{ T('oded') }}</button>
+        </span>
+      </div>
+      <div class="stage" ref="stageEl">
+        <canvas ref="canvasEl"></canvas>
+        <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
+          <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
+          <span v-else>{{ T('allDone') }}</span>
+        </div>
+      </div>
+      <div class="desk-foot">
+        <span class="tip">{{ L(FLOORS[floor].tip) }}</span>
+        <span class="controls">
+          <button class="btn" @click="restart">↺ {{ T('restart') }}</button>
+          <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
+        </span>
+      </div>
+      <div class="desk-foot"><span class="keys">{{ T('keys') }}</span></div>
     </div>
-    <div class="pad">
-      <button :class="{ held: held.left }" @pointerdown.prevent="hold('left', true)" @pointerup="hold('left', false)" @pointerleave="hold('left', false)" @pointercancel="hold('left', false)" :aria-label="T('left')">◀</button>
-      <button :class="{ held: held.right }" @pointerdown.prevent="hold('right', true)" @pointerup="hold('right', false)" @pointerleave="hold('right', false)" @pointercancel="hold('right', false)" :aria-label="T('right')">▶</button>
-      <button :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
-      <button v-if="hasTwo" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button><span v-else></span>
-      <button @pointerdown.prevent="doAct" :aria-label="T('crate')">📦</button>
-      <button @pointerdown.prevent="doJump" :aria-label="T('jump')">⤒</button>
+  </template>
+  <!-- the phone -->
+  <div v-else class="phone">
+    <div class="stage" ref="stageEl">
+      <canvas ref="canvasEl"></canvas>
     </div>
-    <div class="keys">{{ T('keys') }}</div>
-    <div class="controls">
-      <button class="btn" @click="restart">↺ {{ T('restart') }}</button>
-      <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
+    <div class="hud hud-top">
+      <button class="pb small" @click="menuOpen = true" :aria-label="T('menu')">☰</button>
+      <span class="hud-title">{{ floor + 1 }} · {{ statusText }}</span>
+      <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
+    </div>
+    <div v-if="tipShown && !menuOpen" class="toast">{{ L(FLOORS[floor].tip) }}</div>
+    <div class="hud hud-left">
+      <button class="pb" :class="{ held: held.left }" @pointerdown.prevent="hold('left', true)" @pointerup="hold('left', false)" @pointerleave="hold('left', false)" @pointercancel="hold('left', false)" :aria-label="T('left')">◀</button>
+      <button class="pb" :class="{ held: held.right }" @pointerdown.prevent="hold('right', true)" @pointerup="hold('right', false)" @pointerleave="hold('right', false)" @pointercancel="hold('right', false)" :aria-label="T('right')">▶</button>
+    </div>
+    <div class="hud hud-right">
+      <button v-if="hasTwo" class="pb small" :class="active" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button>
+      <button class="pb" @pointerdown.prevent="doAct" :aria-label="T('crate')">📦</button>
+      <button class="pb" @pointerdown.prevent="doJump" :aria-label="T('jump')">⤒</button>
+    </div>
+    <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
+      <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
+      <span v-else>{{ T('allDone') }}</span>
+    </div>
+    <div v-if="menuOpen" class="menu">
+      <h1><span class="a">{{ T('title1') }}</span> <span class="b">{{ T('title2') }}</span></h1>
+      <div class="floors">
+        <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i); menuOpen = false">{{ i + 1 }}</button>
+      </div>
+      <div class="tip">{{ L(FLOORS[floor].name) }}: {{ L(FLOORS[floor].tip) }}</div>
+      <div class="row">
+        <button class="btn" @click="restart(); menuOpen = false">↺ {{ T('restart') }}</button>
+        <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
+      </div>
+      <div class="row">
+        <button class="lang-btn" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
+        <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
+        <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
+        <button class="lang-btn" :class="{ active: lang === 'es' }" @click="setLang('es')">ES</button>
+      </div>
+      <button class="btn go" @click="menuOpen = false">▶ {{ T('play') }}</button>
+      <a href="index.html">{{ T('back') }}</a>
     </div>
   </div>
 </div>
@@ -611,6 +671,8 @@ const STRINGS = {
   crate: { en: 'Pick up or put down a crate', he: 'להרים או להניח ארגז', es: 'Levantar o dejar una caja' },
   switch: { en: 'Switch between Guy and Oded', he: 'להחליף בין גיא לעודד', es: 'Cambiar entre Guy y Oded' },
   keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · R restart', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · R מחדש', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · R reiniciar' },
+  menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
+  play: { en: 'Play', he: 'לשחק', es: 'Jugar' },
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
@@ -626,11 +688,28 @@ createApp({
     const L = o => o[lang.value] || o.en;
     const isRTL = computed(() => lang.value === 'he');
     let s = null, raf = 0, last = 0, acc = 0, lostAt = 0, startedAt = 0;
-    // the camera: z is how far it is zoomed in (1 shows the whole floor's width), x and y its top left corner.
-    // Zoomed in, a character comes out about 140 px tall on the screen (95 on a phone), however wide the stage is.
-    const cam = { x: 0, y: 0, z: 1 };
-    const zoomFor = cssW => Math.max(1.6, Math.min(3, (cssW < 520 ? 95 : 140) * W / (CHAR.guy.h * cssW)));
+    // the camera shows a floor from a little above its highest wall or object down to the ground (the rows above
+    // are empty), as big as the screen allows while keeping at least 9 columns in view (7 on a phone), scrolling
+    // sideways after the one you're moving; the whole floor at the start, and while 👁 is held
+    const cam = { x: 0, y: 0, k: 0 };
+    const topRow = map => { const r = map.findIndex((row, i) => i > 0 && /[^.]/.test(row.slice(1, -1))); return Math.max(0, r - 3); };
+    // the stage's height: what the screen has left around the rest of the page, but no taller than the view needs
+    function fitStage() {
+      const st = stageEl.value; if (!st || phone.value) return;
+      // (the page's own content: the body is at least a screen tall, empty or not)
+      const app = document.getElementById('app'), pad = parseFloat(getComputedStyle(document.body).paddingTop) + parseFloat(getComputedStyle(document.body).paddingBottom);
+      const others = app.offsetHeight + pad - st.offsetHeight, room = window.innerHeight - others - 6;
+      const w = st.clientWidth, viewH = (ROWS - topRow(FLOORS[floor.value].map)) * TILE;
+      const k = Math.min(w / ((w < 520 ? 7 : 9) * TILE), Math.max(200, room) / viewH);
+      st.style.height = Math.round(Math.max(200, Math.min(viewH * k, room > 200 ? room : viewH * k))) + 'px';
+    }
     const overview = ref(false);
+    // two layouts: the computer's (a page around the game) and the phone's (the game is the whole screen);
+    // ?layout=phone or ?layout=computer picks one by hand
+    const asked = new URLSearchParams(location.search).get('layout');
+    const phone = ref(asked ? asked === 'phone' : matchMedia('(pointer: coarse)').matches);
+    const menuOpen = ref(false), tipShown = ref(false);
+    let tipTimer = 0;
     const hasTwo = ref(false);
     const doneCount = computed(() => Object.keys(done.value).length);
     const unlocked = computed(() => Math.min(FLOORS.length - 1, Math.max(0, ...Object.keys(done.value).map(Number).map(n => n + 1), 0)));
@@ -655,7 +734,10 @@ createApp({
     const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: done.value, sound: soundOn.value, floor: floor.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
-      won.value = false; lostKind.value = null; startedAt = performance.now(); cam.z = 1; cam.x = 0; cam.y = 0;
+      won.value = false; lostKind.value = null; startedAt = performance.now(); cam.k = 0;
+      requestAnimationFrame(fitStage);
+      // on a phone, each floor's tip shows for a few seconds
+      tipShown.value = true; clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipShown.value = false; }, 5000);
       active.value = s.active; hasTwo.value = Object.keys(s.chars).length > 1;
     }
     function goFloor(i) { floor.value = i; start(); save(); }
@@ -703,18 +785,22 @@ createApp({
       const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       const ctx = cv.getContext('2d');
-      // follow the one you're moving, zoomed in; show the whole floor for a moment at the start, and while 👁 is held
-      const whole = overview.value || performance.now() - startedAt < 1300, ch = s.chars[s.active];
-      const dt = Math.min(0.05, (now - (draw.last || now))); draw.last = now;
+      const ch = s.chars[s.active], whole = overview.value || performance.now() - startedAt < 1300;
+      const dt = Math.min(0.05, now - (draw.last || now)); draw.last = now;
       const ease = 1 - Math.exp(-dt * 7);
-      cam.z += ((whole ? 1 : zoomFor(r.width)) - cam.z) * ease;
-      // the view keeps the stage's shape; where it's taller than the floor, the floor sits in the middle
-      const vw = W / cam.z, vh = vw * cv.height / cv.width;
-      const fit = (v, size, view) => view >= size ? (size - view) / 2 : Math.max(0, Math.min(size - view, v));
-      const tx = fit(ch.x + ch.w / 2 - vw / 2, W, vw), ty = fit(ch.y + ch.h / 2 - vh * 0.55, H, vh);
+      const top = topRow(FLOORS[floor.value].map) * TILE, viewH = H - top;
+      // on a phone the buttons sit over the bottom of the screen, so the ground stays just above them
+      const below = phone.value ? 92 * cv.height / cv.clientHeight : 0, room = cv.height - below;
+      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE));
+      cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
+      const vw = cv.width / cam.k, vh = cv.height / cam.k;
+      // where the view is bigger than the floor, the floor sits in the middle; otherwise it keeps the ground in view
+      const fit = (v, lo, size, view) => view >= size - lo ? lo + (size - lo - view) / 2 : Math.max(lo, Math.min(size - view, v));
+      const tx = whole ? fit(0, 0, W, vw) : fit(ch.x + ch.w / 2 - vw / 2, 0, W, vw);
+      const ty = phone.value ? H - room / cam.k : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
       cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
-      cam.x = fit(cam.x, W, vw); cam.y = fit(cam.y, H, vh);
-      const k = cam.z * cv.width / W;
+      if (Math.abs(cam.k - kWant) < 0.002) { cam.x = whole ? tx : fit(cam.x, 0, W, vw); }
+      const k = cam.k;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b1018'; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
       ctx.imageSmoothingQuality = 'high';
@@ -724,10 +810,10 @@ createApp({
       for (const ch of order) drawChar(ctx, s, ch, ch.who === s.active && hasTwo.value);
       if (s.won) confetti(ctx, s.wonT);
     }
-    onMounted(() => { load(); start(); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
-    onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
+    onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
+    onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
     return { FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown };
   },
 }).mount('#app');
 
