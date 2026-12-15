@@ -991,8 +991,6 @@ function drawCrate(ctx, x, y, w) {
 function drawChar(ctx, s, ch, active) {
   const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size[ch.who];
   const cx = ch.x + ch.w / 2, feet = ch.y + ch.h + (ch.ground && ch.on ? crateSink.get(ch.on) || 0 : 0);
-  // shadow
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, feet + 1, ch.ground ? 17 : 11, 3.5, 0, 0, 7); ctx.fill();
   if (im.complete && im.naturalWidth) {
     ctx.save(); ctx.translate(cx, 0); ctx.scale(ch.face, 1);
     const sx = (f % SHEET.cols) * SHEET.cell, sy = Math.floor(f / SHEET.cols) * SHEET.cell;
