@@ -93,7 +93,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <div class="stage" ref="stageEl">
         <canvas ref="canvasEl"></canvas>
         <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
-          <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
+          <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜ <small>(Enter)</small></button>
           <span v-else>{{ T('allDone') }}</span>
         </div>
       </div>
@@ -796,7 +796,7 @@ const STRINGS = {
   jump: { en: 'Jump', he: 'קפיצה', es: 'Saltar' },
   crate: { en: 'Pick up or put down a crate', he: 'להרים או להניח ארגז', es: 'Levantar o dejar una caja' },
   switch: { en: 'Switch between Guy and Oded', he: 'להחליף בין גיא לעודד', es: 'Cambiar entre Guy y Oded' },
-  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · R restart', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · R מחדש', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · R reiniciar' },
+  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · R restart · Enter next floor', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · R מחדש · Enter לקומה הבאה', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · R reiniciar · Enter siguiente piso' },
   menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
   play: { en: 'Play', he: 'לשחק', es: 'Jugar' },
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
@@ -888,6 +888,8 @@ createApp({
       if (k === 'ArrowDown' || k === 'x' || k === 'X' || k === 's' || k === 'S' || k === 'e' || k === 'E') doAct();
       if (k === 'Tab' || k === 'q' || k === 'Q' || k === 'c' || k === 'C') doSwitch();
       if (k === 'r' || k === 'R') restart();
+      // a floor done: Enter (or N) goes on to the next one
+      if ((k === 'Enter' || k === 'n' || k === 'N') && won.value && floor.value < FLOORS.length - 1) goFloor(floor.value + 1);
       if (k === 'v' || k === 'V') overview.value = true;
     }
     const kd = e => onKey(e, true), ku = e => onKey(e, false);
