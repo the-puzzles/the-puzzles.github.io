@@ -78,7 +78,6 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="top-bar">
       <a class="back-link" href="index.html">{{ T('back') }}</a>
       <div class="lang-toggle">
-        <button class="lang-btn" :title="T('look_' + theme)" @click="nextTheme">🎨</button>
         <button class="lang-btn" :title="T('sound')" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
         <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
         <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
@@ -156,7 +155,6 @@ body.phone-mode { padding: 0; overflow: hidden; }
         <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
       </div>
       <div class="row">
-        <button class="lang-btn" @click="nextTheme">🎨 {{ T('look_' + theme) }}</button>
         <button class="lang-btn" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
         <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
         <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
@@ -1354,10 +1352,6 @@ const STRINGS = {
   menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
   locked: { en: 'The door is locked. The key is in one of the crates.', he: 'הדלת נעולה. המפתח באחד הארגזים.', es: 'La puerta está cerrada. La llave está en una de las cajas.' },
   gotKey: { en: 'Found the key!', he: 'מצאנו את המפתח!', es: '¡Encontramos la llave!' },
-  look_rooms: { en: 'Look: a room for each floor', he: 'מראה: חדר לכל קומה', es: 'Aspecto: una habitación por piso' },
-  look_evening: { en: 'Look: the rooms at dusk', he: 'מראה: החדרים בערב', es: 'Aspecto: las habitaciones al atardecer' },
-  look_warehouse: { en: 'Look: warehouse', he: 'מראה: מחסן', es: 'Aspecto: almacén' },
-  look_classic: { en: 'Look: classic', he: 'מראה: קלאסי', es: 'Aspecto: clásico' },
   play: { en: 'Play', he: 'לשחק', es: 'Jugar' },
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
@@ -1399,11 +1393,6 @@ createApp({
     const overview = ref(false);
     // a floor with a key: 'locked' until it's found, then 'found' for a moment
     const keyState = ref(null);
-    // the rooms' look: from the art, each floor its own room, by day or at dusk; or drawn in code, a warehouse or the
-    // first one, classic (🎨 goes round them)
-    const THEMES = ['rooms', 'evening', 'warehouse', 'classic'];
-    const theme = ref('rooms');
-    const nextTheme = () => { theme.value = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length]; save(); };
     // two layouts: the computer's (a page around the game) and the phone's (the game is the whole screen);
     // ?layout=phone or ?layout=computer picks one by hand
     const asked = new URLSearchParams(location.search).get('layout');
@@ -1427,15 +1416,13 @@ createApp({
         if (v.done) done.value = v.done;
         if (typeof v.sound === 'boolean') soundOn.value = v.sound;
         if (Number.isInteger(v.floor) && FLOORS[v.floor]) floor.value = v.floor;
-        // (the patterned and striped looks became two of the rooms)
-        if (THEMES.includes(v.theme)) theme.value = v.theme; else if (v.theme === 'patterned' || v.theme === 'striped') theme.value = 'rooms';
       } catch (e) {}
       // the gallery passes its language along
       const q = new URLSearchParams(location.search).get('lang');
       if (STRINGS.back[q]) lang.value = q;
       Sound.set(soundOn.value);
     }
-    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: done.value, sound: soundOn.value, floor: floor.value, theme: theme.value })); } catch (e) {} };
+    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: done.value, sound: soundOn.value, floor: floor.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
       s.room = ROOMS[floor.value % ROOMS.length];
@@ -1543,7 +1530,7 @@ createApp({
       ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
       ctx.imageSmoothingQuality = 'high';
       // sharp enough for where the camera settles, not for the moment it's zooming
-      drawFloor(ctx, s, now, Math.max(k, kWant), theme.value);
+      drawFloor(ctx, s, now, Math.max(k, kWant), 'rooms');
       // the one you're not moving behind, the one you are in front
       const order = Object.values(s.chars).sort((a, b) => (a.who === s.active) - (b.who === s.active));
       for (const ch of order) drawChar(ctx, s, ch, ch.who === s.active && hasTwo.value);
@@ -1552,7 +1539,7 @@ createApp({
     onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
     return { FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, theme, nextTheme, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
