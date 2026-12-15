@@ -977,8 +977,8 @@ createApp({
     }
     const overview = ref(false);
     // the rooms' look: a bright apartment, the same at dusk, a warehouse, or the first one, classic (🎨 goes round them)
-    const THEMES = ['home', 'evening', 'warehouse', 'classic'];
-    const theme = ref('home');
+    const THEMES = ['evening', 'home', 'warehouse', 'classic'];
+    const theme = ref('evening');
     const nextTheme = () => { theme.value = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length]; save(); };
     // two layouts: the computer's (a page around the game) and the phone's (the game is the whole screen);
     // ?layout=phone or ?layout=computer picks one by hand
