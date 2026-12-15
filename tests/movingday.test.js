@@ -11,6 +11,27 @@ const ROUTES = [
   [['switch'], ['to:7'], ['switch'], ['to:6'], ['jump'], ['right', 0.18], ['wait', 0.5], ['jump'], ['right', 0.35], ['wait', 0.4], ['to:8'], ['switch'], ['to:15'], ['switch'], ['jumpto:17'], ['switch'], ['to:17']],
   [['pick:5'], ['put:17'], ['to:15'], ['switch'], ['to:15']],
   [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['put:17'], ['to:15'], ['switch'], ['jumpto:15']],
+  // 9: Guy on the seesaw's low end, Oded jumps onto the high end, Guy flies to the shelf and its button; Oded holds the
+  // heavy one past the gate
+  [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3], ['wait', 0.1], ['who', 'guy'], ['wait', 0.3], ['hold', 'right', 0.35],
+    ['wait', 0.5], ['to', 7.5], ['who', 'oded'], ['hop', 14.5], ['who', 'guy'], ['hop', 17.5], ['who', 'oded'], ['to', 17.5]],
+  // 10: three crates on the heavy button, Oded through the boards, both down and out through the gate
+  [['who', 'guy'], ['hop', 3.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3], ['hop', 13.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3],
+    ['hop', 4.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3], ['hop', 13.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3],
+    ['hop', 9.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3], ['hop', 13.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3], ['wait', 0.5],
+    ['who', 'oded'], ['to', 9], ['wait', 1.5], ['who', 'guy'], ['to', 9.5], ['wait', 1], ['hop', 16.5], ['who', 'oded'], ['hop', 16.5]],
+  // 11: Oded on his platform, Guy puts four crates on the other from the ledge, Oded rides up, Guy jumps across
+  [['who', 'oded'], ['hop', 15.5], ['wait', 0.5], ['who', 'guy'],
+    ...[1.4, 1.4, 2.4, 2.4].flatMap((from, k) => [['to', from], ['wait', 0.2], ['face', 'right'], ['act', 0.3], ['hop', 6.5], ['wait', 0.3], ['to', 7.3], ['face', 'right'], ['act', 0.3], ...(k < 3 ? [['hold', 'left', 1.2], ['wait', 0.6]] : [['wait', 4]])]),
+    ['who', 'oded'], ['to', 13.5], ['who', 'guy'], ['jump', 'right', 0.6], ['wait', 0.3], ['to', 13.5]],
+  // 12: two crates of junk on the floor, the key on the high shelf from Oded's head
+  [['who', 'guy'], ['to', 4.4], ['face', 'right'], ['act', 1.2], ['hop', 10.4], ['wait', 0.2], ['face', 'right'], ['act', 1.2],
+    ['who', 'oded'], ['hop', 6.3], ['who', 'guy'], ['hop', 5.2], ['wait', 0.2], ['jump', 'right', 0.12], ['wait', 0.5], ['jump', 'right', 0.35], ['wait', 0.5],
+    ['to', 7.3], ['face', 'right'], ['act', 1.2], ['hop', 16.5], ['who', 'oded'], ['hop', 16.5]],
+  // 13: open the crates (one has the key), stack three on the boards so they break and fall as a wall against the balls
+  [['who', 'guy'], ...[4, 6, 8].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 1.2]]),
+    ...[8, 6, 4].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 0.3], ['hop', 8.5], ['wait', 0.2], ['face', 'right'], ['act', 0.5]]), ['wait', 1.5],
+    ['hop', 9.5], ['wait', 1], ['to', 16.5], ['who', 'oded'], ['hop', 9], ['to', 9.7], ['wait', 1], ['to', 16.5]],
 ];
 const SHORTCUTS = [
   [1, 'Oded straight to the step, no crate', [['jumpto:17']]],
@@ -20,6 +41,11 @@ const SHORTCUTS = [
   [4, 'one crate: Guy up, Oded can’t follow', [['pick:4'], ['put:13'], ['jumpto:15'], ['switch'], ['jumpto:15']]],
   [5, 'Guy alone, no shoulders', [['jumpto:17']]],
   [6, 'just walk through the balls', [['jumpto:15'], ['switch'], ['jumpto:15']]],
+  [8, 'Guy jumps to the shelf from Oded\u2019s head', [['who', 'oded'], ['to', 4.6], ['who', 'guy'], ['hop', 4.6], ['wait', 0.3], ['jump', 'right', 0.6], ['wait', 0.5], ['to', 7.5], ['who', 'oded'], ['hop', 14.5], ['who', 'guy'], ['hop', 17.5], ['who', 'oded'], ['to', 17.5]]],
+  [10, 'Oded climbs Guy\u2019s side', [['who', 'oded'], ['hop', 3], ['hop', 13.5]]],
+  [10, 'Guy alone sinks the lift', [['who', 'guy'], ['hop', 6.5], ['wait', 0.3], ['to', 8.5], ['wait', 3], ['who', 'oded'], ['hop', 15.5], ['wait', 4], ['to', 13.5]]],
+  [11, 'straight to the locked door', [['who', 'guy'], ['hop', 16.5], ['who', 'oded'], ['hop', 16.5]]],
+  [12, 'Oded straight down, no crates to stop the balls', [['who', 'guy'], ...[4, 6, 8].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 1.2]]), ['who', 'oded'], ['hop', 9], ['to', 9.7], ['wait', 1], ['to', 16.5]]],
   [7, 'Guy holds the light button himself', [['switch'], ['jumpto:6'], ['switch'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
 ];
 

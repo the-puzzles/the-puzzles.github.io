@@ -27,8 +27,21 @@ function play(fi, moves) {
     }
     run(0.4, {});
   };
-  for (const [cmd, arg] of moves) {
+  for (const [cmd, arg, arg2] of moves) {
     if (s.won || s.lost) break;
+    // the newer form, a number for the column: ['who', name], ['to', col] / ['hop', col] (walk till its middle is at
+    // col, hopping over what blocks), ['hold', dir, secs], ['face', dir], ['jump', dir, secs], ['act', secs]
+    if (['who', 'to', 'hop', 'hold', 'face'].includes(cmd) || (cmd === 'jump' && arg) || (cmd === 'act' && arg)) {
+      if (cmd === 'who') s.active = arg;
+      else if (cmd === 'to' || cmd === 'hop') {
+        for (let i = 0; i < 2000 && Math.abs(mid() - arg) > 0.1 && !s.won && !s.lost; i++) { const d = mid() < arg ? 'right' : 'left'; if (cmd === 'hop' && me().ground && me().hitWall) G.jump(s); G.step(s, { [d]: true }); }
+        run(0.3, {});
+      } else if (cmd === 'hold') run(arg2, { [arg]: true });
+      else if (cmd === 'face') run(0.02, { [arg]: true });
+      else if (cmd === 'jump') { G.jump(s); run(arg2 || 0.4, { [arg]: true }); }
+      else if (cmd === 'act') { G.act(s); run(arg, {}); }
+      continue;
+    }
     const [name, n] = cmd.split(':');
     if (name === 'right' || name === 'left') run(arg, { [name]: true });
     else if (name === 'wait') run(arg, {});
