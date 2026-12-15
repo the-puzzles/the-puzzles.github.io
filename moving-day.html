@@ -36,12 +36,15 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
 .pad button.held { background: #1f2a3a; border-color: #38bdf8; }
 .pad .gap { min-width: 0; }
 .keys { font-size: .78rem; color: #6e7681; text-align: center; }
+/* no keyboard on a phone */
+@media (pointer: coarse) { .keys { display: none; } }
 .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .btn { border-radius: 10px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; padding: 8px 14px; font-weight: 700; cursor: pointer; }
 .btn.go { border-color: #4ade80; color: #4ade80; }
 .done-panel { position: absolute; inset: auto 0 0 0; margin: 0 auto 12px; width: max-content; max-width: 90%; background: #0d1117ee; border: 1px solid #4ade80; border-radius: 14px; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 800; color: #4ade80; }
 [dir="rtl"] .pad { direction: ltr; }
-@media (max-width: 520px) { h1 { font-size: 1.8rem; } .pad { grid-template-columns: repeat(2, 54px) 1fr repeat(3, 54px); } .pad button { height: 52px; } }
+@media (max-width: 520px) { h1 { font-size: 1.8rem; } .pad { grid-template-columns: repeat(2, 1fr) .8fr repeat(3, 1fr); } .pad button { height: 54px; } }
+.pad button { touch-action: none; -webkit-touch-callout: none; }
 </style>
 </head>
 <body>
@@ -77,7 +80,7 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
     <div class="pad">
       <button :class="{ held: held.left }" @pointerdown.prevent="hold('left', true)" @pointerup="hold('left', false)" @pointerleave="hold('left', false)" @pointercancel="hold('left', false)" :aria-label="T('left')">◀</button>
       <button :class="{ held: held.right }" @pointerdown.prevent="hold('right', true)" @pointerup="hold('right', false)" @pointerleave="hold('right', false)" @pointercancel="hold('right', false)" :aria-label="T('right')">▶</button>
-      <span class="gap"></span>
+      <button :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
       <button v-if="hasTwo" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button><span v-else></span>
       <button @pointerdown.prevent="doAct" :aria-label="T('crate')">📦</button>
       <button @pointerdown.prevent="doJump" :aria-label="T('jump')">⤒</button>
@@ -607,7 +610,8 @@ const STRINGS = {
   jump: { en: 'Jump', he: 'קפיצה', es: 'Saltar' },
   crate: { en: 'Pick up or put down a crate', he: 'להרים או להניח ארגז', es: 'Levantar o dejar una caja' },
   switch: { en: 'Switch between Guy and Oded', he: 'להחליף בין גיא לעודד', es: 'Cambiar entre Guy y Oded' },
-  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · R restart', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · R מחדש', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · R reiniciar' },
+  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · R restart', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · R מחדש', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · R reiniciar' },
+  look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
   playing: { en: 'Moving {who}', he: 'זז עכשיו: {who}', es: 'Moviendo a {who}' },
@@ -621,7 +625,10 @@ createApp({
     const T = k => STRINGS[k][lang.value] || STRINGS[k].en;
     const L = o => o[lang.value] || o.en;
     const isRTL = computed(() => lang.value === 'he');
-    let s = null, raf = 0, last = 0, acc = 0, lostAt = 0;
+    let s = null, raf = 0, last = 0, acc = 0, lostAt = 0, startedAt = 0;
+    // the camera: z is how far it is zoomed in (1 shows the whole floor), x and y its top left corner
+    const ZOOM = 1.7, cam = { x: 0, y: 0, z: 1 };
+    const overview = ref(false);
     const hasTwo = ref(false);
     const doneCount = computed(() => Object.keys(done.value).length);
     const unlocked = computed(() => Math.min(FLOORS.length - 1, Math.max(0, ...Object.keys(done.value).map(Number).map(n => n + 1), 0)));
@@ -646,7 +653,7 @@ createApp({
     const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: done.value, sound: soundOn.value, floor: floor.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
-      won.value = false; lostKind.value = null;
+      won.value = false; lostKind.value = null; startedAt = performance.now(); cam.z = 1; cam.x = 0; cam.y = 0;
       active.value = s.active; hasTwo.value = Object.keys(s.chars).length > 1;
     }
     function goFloor(i) { floor.value = i; start(); save(); }
@@ -665,11 +672,13 @@ createApp({
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Tab'].includes(k)) e.preventDefault();
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = down;
       if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = down;
+      if ((k === 'v' || k === 'V') && !down) overview.value = false;
       if (!down || e.repeat) return;
       if (k === 'ArrowUp' || k === ' ' || k === 'w' || k === 'W') doJump();
       if (k === 'ArrowDown' || k === 'x' || k === 'X' || k === 's' || k === 'S' || k === 'e' || k === 'E') doAct();
       if (k === 'Tab' || k === 'q' || k === 'Q' || k === 'c' || k === 'C') doSwitch();
       if (k === 'r' || k === 'R') restart();
+      if (k === 'v' || k === 'V') overview.value = true;
     }
     const kd = e => onKey(e, true), ku = e => onKey(e, false);
     function frame(ts) {
@@ -692,7 +701,17 @@ createApp({
       const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       const ctx = cv.getContext('2d');
-      ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+      // follow the one you're moving, zoomed in; show the whole floor for a moment at the start, and while 👁 is held
+      const whole = overview.value || performance.now() - startedAt < 1300, ch = s.chars[s.active];
+      const dt = Math.min(0.05, (now - (draw.last || now))); draw.last = now;
+      const ease = 1 - Math.exp(-dt * 7);
+      cam.z += ((whole ? 1 : ZOOM) - cam.z) * ease;
+      const vw = W / cam.z, vh = H / cam.z;
+      const tx = Math.max(0, Math.min(W - vw, ch.x + ch.w / 2 - vw / 2)), ty = Math.max(0, Math.min(H - vh, ch.y + ch.h / 2 - vh * 0.55));
+      cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
+      cam.x = Math.max(0, Math.min(W - vw, cam.x)); cam.y = Math.max(0, Math.min(H - vh, cam.y));
+      const k = cam.z * cv.width / W;
+      ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
       ctx.imageSmoothingQuality = 'high';
       drawFloor(ctx, s, now);
       // the one you're not moving behind, the one you are in front
@@ -703,7 +722,7 @@ createApp({
     onMounted(() => { load(); start(); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
     return { FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview };
   },
 }).mount('#app');
 
