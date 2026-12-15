@@ -32,6 +32,31 @@ const ROUTES = [
   [['who', 'guy'], ...[4, 6, 8].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 1.2]]),
     ...[8, 6, 4].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 0.3], ['hop', 8.5], ['wait', 0.2], ['face', 'right'], ['act', 0.5]]), ['wait', 1.5],
     ['hop', 9.5], ['wait', 1], ['to', 16.5], ['who', 'oded'], ['hop', 9], ['to', 9.7], ['wait', 1], ['to', 16.5]],
+  // 14: Guy jumps onto the mattress, is thrown up to the ledge, puts its crate on the button
+  [['who', 'guy'], ['to', 6.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 3.6], ['face', 'left'], ['act', 0.3],
+    ['to', 4.4], ['face', 'right'], ['act', 0.5], ['hop', 17.5], ['who', 'oded'], ['to', 17.5]],
+  // 15: the box fan lifts Guy to the shelf, its crate goes on the button; Guy carries the other crate into the wind
+  [['who', 'guy'], ['hop', 4.5], ['wait', 0.6], ['hold', 'right', 0.4], ['wait', 0.5], ['face', 'right'], ['act', 0.3], ['to', 7.4], ['face', 'right'], ['act', 0.5],
+    ['to', 5.4], ['jump', 'left', 0.8], ['wait', 0.5], ['to', 2.3], ['face', 'left'], ['act', 0.3], ['to', 16.5], ['who', 'oded'], ['to', 16.5]],
+  // 16: the crate opened from the left: the sock lands on the button, the cat leaves the passage to sit on it; the
+  // crate is Oded's step up to the exit
+  [['who', 'guy'], ['to', 6.4], ['face', 'right'], ['act', 1.2], ['wait', 3], ['face', 'right'], ['act', 0.3], ['hop', 15.4], ['face', 'right'], ['act', 0.5],
+    ['who', 'oded'], ['hop', 18.5], ['who', 'guy'], ['hop', 18.5]],
+  // 17: a crate on the hand truck, pushed through the low gap: it rolls on onto the button
+  [['who', 'guy'], ['to', 12.4], ['face', 'left'], ['act', 0.3], ['to', 10.8], ['face', 'left'], ['act', 0.4], ['hold', 'left', 3.5], ['wait', 1.5],
+    ['to', 17.5], ['who', 'oded'], ['to', 17.5]],
+  // 18: the crate on the button, then both carry the sofa to the van
+  [['who', 'guy'], ['face', 'right'], ['act', 0.3], ['face', 'left'], ['act', 0.4], ['to', 4.6], ['face', 'right'], ['who', 'oded'], ['to', 8.5],
+    ['who', 'guy'], ['act', 0.3], ['hold', 'right', 4], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 17]],
+  // 19: 3 off the stack and aside, 1 into the van, Guy up to the shelf from Oded's head for 2, then 3
+  [['who', 'guy'], ['to', 5.4], ['face', 'right'], ['act', 0.3], ['hop', 12.4], ['face', 'right'], ['act', 0.4], ['to', 7.4], ['face', 'left'], ['act', 0.3], ['hop', 15.6], ['face', 'right'], ['act', 0.8],
+    ['who', 'oded'], ['hop', 8.4], ['who', 'guy'], ['hop', 8.4], ['jump'], ['wait', 0.7], ['jump', 'right', 0.5], ['wait', 0.4], ['to', 9.6], ['face', 'right'], ['act', 0.3], ['hop', 15.6], ['face', 'right'], ['act', 0.8],
+    ['to', 14.4], ['face', 'left'], ['act', 0.3], ['to', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]],
+  // 20: lights on, Guy bounces up to the fragile box and jumps down with it, Oded opens the crate so the cat leaves
+  // the van, the box goes in
+  [['who', 'guy'], ['face', 'left'], ['act', 0.2], ['to', 5.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 4.4], ['face', 'left'], ['act', 0.3], ['jump', 'right', 0.9], ['wait', 0.8],
+    ['who', 'oded'], ['to', 6.4], ['jump', 'right', 0.6], ['wait', 0.3], ['to', 9.4], ['face', 'right'], ['act', 1.2], ['wait', 3],
+    ['who', 'guy'], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]],
 ];
 const SHORTCUTS = [
   [1, 'Oded straight to the step, no crate', [['jumpto:17']]],
@@ -46,6 +71,13 @@ const SHORTCUTS = [
   [10, 'Guy alone sinks the lift', [['who', 'guy'], ['hop', 6.5], ['wait', 0.3], ['to', 8.5], ['wait', 3], ['who', 'oded'], ['hop', 15.5], ['wait', 4], ['to', 13.5]]],
   [11, 'straight to the locked door', [['who', 'guy'], ['hop', 16.5], ['who', 'oded'], ['hop', 16.5]]],
   [12, 'Oded straight down, no crates to stop the balls', [['who', 'guy'], ...[4, 6, 8].flatMap(c => [['hop', c - 0.6], ['wait', 0.2], ['face', 'right'], ['act', 1.2]]), ['who', 'oded'], ['hop', 9], ['to', 9.7], ['wait', 1], ['to', 16.5]]],
+  [13, 'Guy holds the button on the ledge himself', [['who', 'guy'], ['to', 6.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 5.5], ['who', 'oded'], ['to', 17.5], ['who', 'guy'], ['hop', 17.5]]],
+  [14, 'Guy walks into the wind without a crate', [['who', 'guy'], ['hop', 4.5], ['wait', 0.6], ['hold', 'right', 0.4], ['wait', 0.5], ['face', 'right'], ['act', 0.3], ['to', 7.4], ['face', 'right'], ['act', 0.5], ['to', 5.4], ['jump', 'right', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 16.5]]],
+  [15, 'the crate opened from the wrong side', [['who', 'guy'], ['hop', 8.4], ['face', 'left'], ['act', 1.2], ['wait', 3], ['face', 'left'], ['act', 0.3], ['hop', 15.4], ['face', 'right'], ['act', 0.5], ['who', 'oded'], ['hop', 18.5], ['who', 'guy'], ['hop', 18.5]]],
+  [16, 'the truck pushed through with nothing on it', [['who', 'guy'], ['hop', 10.8], ['hold', 'left', 3.5], ['wait', 1.5], ['to', 17.5], ['who', 'oded'], ['to', 17.5]]],
+  [17, 'Guy carries the sofa alone', [['who', 'guy'], ['face', 'right'], ['act', 0.3], ['face', 'left'], ['act', 0.4], ['to', 4.6], ['face', 'right'], ['act', 0.3], ['hold', 'right', 4], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 17]]],
+  [18, 'box 3 first', [['who', 'guy'], ['to', 5.4], ['face', 'right'], ['act', 0.3], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]]],
+  [19, 'the fragile box loaded with the cat still in the van', [['who', 'guy'], ['face', 'left'], ['act', 0.2], ['to', 5.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 4.4], ['face', 'left'], ['act', 0.3], ['jump', 'right', 0.9], ['wait', 0.8], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 6.4], ['jump', 'right', 0.6], ['hop', 17]]],
   [7, 'Guy holds the light button himself', [['switch'], ['jumpto:6'], ['switch'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
 ];
 
@@ -132,6 +164,29 @@ test('a crate carried toward the balls shields all the way down', () => {
     for (let i = 0; i < 120 * 10 && !s.lost; i++) G.step(s, {});
     assert.ok(!s.lost, who + ' stays safe');
   }
+});
+
+test('a fragile box breaks when it falls, but not onto the mattress', () => {
+  // floor 20: the fragile box dropped from the shelf's height onto the floor, then onto the mattress
+  for (const [x, breaks] of [[9, true], [5.1, false]]) {
+    const s = G.parseFloor(G.FLOORS[19]), f = s.crates.find(c => c.fragile);
+    f.x = x * G.TILE; f.y = 4 * G.TILE; f.ground = false;
+    for (let i = 0; i < 120 * 1.5 && !s.lost; i++) G.step(s, {});
+    assert.strictEqual(!!f.broken, breaks, x + '');
+  }
+});
+
+test('the van takes nothing while the cat is in it, and boxes only in order', () => {
+  const s = G.parseFloor(G.FLOORS[19]), f = s.crates.find(c => c.fragile), v = s.van;
+  f.x = v.x + 10; f.y = v.floor - f.h - 1; f.ground = false;
+  for (let i = 0; i < 60; i++) G.step(s, {});
+  assert.strictEqual(v.loaded.length, 0);
+  assert.strictEqual(s.say.what, 'cat');
+  const o = G.parseFloor(G.FLOORS[18]), three = o.crates.find(c => c.num === 3);
+  three.x = o.van.x + 10; three.y = o.van.floor - three.h - 1; three.ground = false;
+  for (let i = 0; i < 60; i++) G.step(o, {});
+  assert.strictEqual(o.van.loaded.length, 0);
+  assert.deepStrictEqual([o.say.what, o.say.n], ['order', 1]);
 });
 
 test('the seesaw hands control to whoever it throws', () => {
