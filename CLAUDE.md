@@ -98,6 +98,7 @@ Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `
 | Roman Numerals  | `roman-save` |
 | Chess           | `chess-save` |
 | Chain Reaction  | `chainreaction-save` |
+| Moving Day      | `movingday-save` |
 
 New games: use `<gamename>-save`.
 
