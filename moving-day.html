@@ -492,6 +492,9 @@ function seesawLand(s, body, vy) {
   for (const o of down) o.y += drop;
   const v = mine >= 3 ? SEE_LAUNCH : SEE_NUDGE;
   for (const o of onOther) { o.y = other.y - o.h; o.vy = -v; o.ground = false; o.on = null; }
+  // whoever is thrown is the one to steer now (on a phone there'd be no time to switch by hand)
+  const flying = onOther.find(o => o.who);
+  if (flying && s.active !== flying.who) { s.active = flying.who; s.events.push('switch'); }
   s.events.push(onOther.length ? 'boing' : 'seesaw');
 }
 function lose(s, ch) { if (!s.lost) { s.lost = true; s.lostBy = ch.who; ch.scaredT = s.t; s.events.push('ouch'); } }

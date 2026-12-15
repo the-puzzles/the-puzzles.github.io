@@ -13,7 +13,7 @@ const ROUTES = [
   [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['put:17'], ['to:15'], ['switch'], ['jumpto:15']],
   // 9: Guy on the seesaw's low end, Oded jumps onto the high end, Guy flies to the shelf and its button; Oded holds the
   // heavy one past the gate
-  [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3], ['wait', 0.1], ['who', 'guy'], ['wait', 0.3], ['hold', 'right', 0.35],
+  [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3], ['wait', 0.1], ['wait', 0.3], ['hold', 'right', 0.35],
     ['wait', 0.5], ['to', 7.5], ['who', 'oded'], ['hop', 14.5], ['who', 'guy'], ['hop', 17.5], ['who', 'oded'], ['to', 17.5]],
   // 10: three crates on the heavy button, Oded through the boards, both down and out through the gate
   [['who', 'guy'], ['hop', 3.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3], ['hop', 13.4], ['wait', 0.3], ['face', 'right'], ['act', 0.3],
@@ -107,4 +107,9 @@ test('a crate carried toward the balls shields all the way down', () => {
     for (let i = 0; i < 120 * 10 && !s.lost; i++) G.step(s, {});
     assert.ok(!s.lost, who + ' stays safe');
   }
+});
+
+test('the seesaw hands control to whoever it throws', () => {
+  const s = play(8, [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3]]);
+  assert.strictEqual(s.active, 'guy');
 });
