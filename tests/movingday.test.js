@@ -72,3 +72,13 @@ test('a crate put down just short of another slides over to it, no gap', () => {
   for (let i = 0; i < 60; i++) G.step(s, {});
   assert.ok(Math.abs(other.x - (s.crates[0].x + s.crates[0].w)) < 0.5);
 });
+
+test('a crate carried toward the balls shields all the way down', () => {
+  // floor 7: each of them holds the crate facing the pipe while balls roll at them
+  for (const who of ['guy', 'oded']) {
+    const s = G.parseFloor(G.FLOORS[6]), ch = s.chars[who], c = s.crates[0];
+    s.active = who; c.held = true; ch.carry = c; ch.face = 1; ch.x = 12 * G.TILE;
+    for (let i = 0; i < 120 * 10 && !s.lost; i++) G.step(s, {});
+    assert.ok(!s.lost, who + ' stays safe');
+  }
+});

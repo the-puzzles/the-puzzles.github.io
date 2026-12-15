@@ -380,8 +380,8 @@ function step(s, input) {
     if (b.vy > 0 && cols.some(c => solidAt(s, c, below, true))) { b.y = below * TILE - BALL_R; b.vy = 0; }
     for (const c of s.crates) if (!c.held && b.vy >= 0 && b.x > c.x && b.x < c.x + c.w && b.y + BALL_R > c.y && b.y < c.y) { b.y = c.y - BALL_R; b.vy = 0; }
     if (b.y > H + 30) b.dead = true;
-    // a crate carried in front, facing the ball, takes the hit
-    if (charList(s).some(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + ch.h * 0.25, w: CRATE, h: CRATE + 10 }))) { b.dead = true; s.events.push('pop'); continue; }
+    // a crate carried in front, facing the ball, takes the hit (all the way down: balls roll along the floor)
+    if (charList(s).some(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + ch.h * 0.25, w: CRATE, h: ch.h * 0.75 }))) { b.dead = true; s.events.push('pop'); continue; }
     for (const ch of charList(s)) {
       const near = Math.abs(b.x - (ch.x + ch.w / 2)) < 70 && Math.abs(b.y - (ch.y + ch.h - 20)) < 50 && Math.sign(ch.x + ch.w / 2 - b.x) === Math.sign(b.vx);
       if (near && s.t - ch.scaredT > 0.6) ch.scaredT = s.t;
