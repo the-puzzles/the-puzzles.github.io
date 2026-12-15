@@ -1,4 +1,4 @@
-CATEGORIES.find(c=>c.label==="Education").games.push({
+CATEGORIES.find(c=>c.label==="Coming Soon").games.push({
   "id": "movingday",
   "title": "MOVING DAY",
   "title_he": "יום מעבר דירה",
