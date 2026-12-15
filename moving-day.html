@@ -51,11 +51,14 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .hud-title { color: #e6edf3; font-weight: 800; font-size: .9rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-left { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
 .hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
-.movepad { position: relative; width: 168px; height: 76px; border-radius: 38px; border: 2px solid #ffffff40; background: #0d1117a0; touch-action: none; -webkit-touch-callout: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; color: #ffffffb0; font-size: 1.5rem; }
+.movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff40; background: #0d1117a0; touch-action: none; -webkit-touch-callout: none; color: #ffffffb0; font-size: 1.4rem; }
+.movepad .arrow { position: absolute; top: calc(50% - .7em); line-height: 1.4; } .movepad .arrow.l { left: 16px; } .movepad .arrow.r { right: 16px; }
+.movepad .arrow.u { top: 6px; left: calc(50% - .5em); width: 1em; text-align: center; font-size: 1.1rem; }
 .movepad.on { border-color: #38bdf8; }
 .movepad .arrow.lit { color: #38bdf8; }
 .movepad .knob { position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 50%; background: #ffffff30; border: 2px solid #ffffff60; pointer-events: none; }
 .hud-right { align-items: flex-end; gap: 12px; }
+.pb.crate-btn { width: 84px; height: 84px; font-size: 2rem; }
 .side-btns { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .pb.big { width: 88px; height: 88px; font-size: 2.1rem; }
 .pb.mid { width: 60px; height: 60px; }
@@ -123,22 +126,22 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="hud hud-top">
       <button class="pb small" @click="menuOpen = true" :aria-label="T('menu')">☰</button>
       <span class="hud-title">{{ floor + 1 }} · {{ statusText }}</span>
-      <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
     </div>
     <div v-if="tipShown && !menuOpen" class="toast">{{ L(FLOORS[floor].tip) }}</div>
-    <!-- a pad for the left thumb: slide left or right to walk, without lifting it to change direction -->
+    <!-- a stick for the left thumb: slide left or right to walk, without lifting it to change direction; flick up to jump -->
     <div class="hud hud-left">
-      <div class="movepad" :class="{ on: pad.on }" @pointerdown.prevent="padDown" @pointermove="padMove" @pointerup="padUp" @pointercancel="padUp" :aria-label="T('left') + ' / ' + T('right')">
+      <div class="movepad" :class="{ on: pad.on }" @pointerdown.prevent="padDown" @pointermove="padMove" @pointerup="padUp" @pointercancel="padUp" :aria-label="T('left') + ' / ' + T('right') + ' / ' + T('jump')">
+        <span class="arrow u" :class="{ lit: pad.up }">▲</span>
         <span class="arrow l" :class="{ lit: held.left }">◀</span><span class="arrow r" :class="{ lit: held.right }">▶</span>
-        <span class="knob" :style="{ transform: 'translateX(' + pad.dx + 'px)' }"></span>
+        <span class="knob" :style="{ transform: 'translate(' + pad.dx + 'px,' + pad.dy + 'px)' }"></span>
       </div>
     </div>
     <div class="hud hud-right">
       <div class="side-btns">
-        <button v-if="hasTwo" class="pb small" :class="active" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button>
-        <button class="pb mid" @pointerdown.prevent="doAct" :aria-label="T('crate')">📦</button>
+        <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
+        <button v-if="hasTwo" class="pb mid" :class="active" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button>
       </div>
-      <button class="pb big" @pointerdown.prevent="doJump" :aria-label="T('jump')">⤒</button>
+      <button class="pb crate-btn" @pointerdown.prevent="doAct" :aria-label="T('crate')">📦</button>
     </div>
     <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
       <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
@@ -1441,23 +1444,34 @@ createApp({
     const hold = (k, v) => { held.value = { ...held.value, [k]: v }; };
     // the phone's movement pad: where the thumb first lands sets the way (left or right of the pad's middle), and
     // sliding it past where it landed turns that way; the knob follows the thumb a little
-    const pad = ref({ on: false, dx: 0 });
-    let padX0 = 0, padMid = 0;
+    const pad = ref({ on: false, dx: 0, dy: 0, up: false });
+    // the stick also jumps: a flick up jumps once, and the thumb has to come back down a little before the next one,
+    // measured from its lowest point so a thumb resting high on the pad still gets a full flick
+    let padX0 = 0, padMid = 0, padMidY = 0, padLow = 0, padArmed = true;
+    const padShow = e => ({ on: true, dx: Math.max(-50, Math.min(50, e.clientX - padMid)), dy: Math.max(-34, Math.min(14, e.clientY - padMidY)), up: !padArmed });
     const padDir = dir => { held.value = { left: dir < 0, right: dir > 0 }; };
     function padDown(e) {
       e.currentTarget.setPointerCapture && e.currentTarget.setPointerCapture(e.pointerId);
       const r = e.currentTarget.getBoundingClientRect();
-      padMid = r.left + r.width / 2; padX0 = e.clientX;
-      pad.value = { on: true, dx: Math.max(-50, Math.min(50, e.clientX - padMid)) };
-      padDir(e.clientX < padMid ? -1 : 1); buzz();
+      padMid = r.left + r.width / 2; padMidY = r.top + r.height / 2; padX0 = e.clientX; padLow = e.clientY; padArmed = true;
+      pad.value = padShow(e);
+      // a touch near the middle stands still, so a flick up from there jumps straight up, and up and to a side jumps that way
+      padDir(Math.abs(e.clientX - padMid) < 22 ? 0 : e.clientX < padMid ? -1 : 1); buzz();
     }
     function padMove(e) {
       if (!pad.value.on) return;
       const dx = e.clientX - padX0;
-      pad.value = { on: true, dx: Math.max(-50, Math.min(50, e.clientX - padMid)) };
       if (Math.abs(dx) > 12) { padDir(Math.sign(dx)); padX0 = e.clientX - Math.sign(dx) * 12; }
+      if (padArmed) {
+        padLow = Math.max(padLow, e.clientY);
+        if (padLow - e.clientY > 26) { padArmed = false; padLow = e.clientY; doJump(); buzz(); }
+      } else {
+        padLow = Math.min(padLow, e.clientY);
+        if (e.clientY - padLow > 16) { padArmed = true; padLow = e.clientY; }
+      }
+      pad.value = padShow(e);
     }
-    function padUp() { pad.value = { on: false, dx: 0 }; padDir(0); }
+    function padUp() { pad.value = { on: false, dx: 0, dy: 0, up: false }; padDir(0); }
     // a short buzz where the phone can, so a tap is felt
     const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} };
     // tapping Guy or Oded on the stage makes them the one you move
@@ -1511,7 +1525,7 @@ createApp({
       const ease = 1 - Math.exp(-dt * 7);
       const top = topRow(FLOORS[floor.value].map) * TILE, viewH = H - top;
       // on a phone the buttons sit over the bottom of the screen, so the ground stays just above them
-      const below = phone.value ? 92 * cv.height / cv.clientHeight : 0, room = cv.height - below;
+      const below = phone.value ? 112 * cv.height / cv.clientHeight : 0, room = cv.height - below;
       const kWant = whole ? Math.min(cv.width / W, room / H) : Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
       const vw = cv.width / cam.k, vh = cv.height / cam.k;
