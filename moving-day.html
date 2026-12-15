@@ -1151,9 +1151,16 @@ const crateSink = new Map();
 // the new mechanics, drawn from the art in every look. Behind the crates: lifts (platforms on ropes over pulleys),
 // seesaws, creaky boards (cracked while straining) and the splinters of broken ones.
 const JUNK = ['📚', '🧦', '🧸', '🍳', '🪴', '📻'];
+// the pulleys hang from the ceiling over the higher of the two platforms' columns
+function liftCeiling(tiles, l) {
+  let r = Math.floor(l.top / TILE) - 1;
+  const cols = [l.p, l.q].map(p => Math.floor((p.x + p.w / 2) / TILE));
+  while (r > 0 && cols.every(col => tiles[r][col] !== '#')) r--;
+  return (r + 1) * TILE;
+}
 function drawMechanics(ctx, s, now) {
   for (const l of s.lifts) {
-    const top = l.top - 30;
+    const top = liftCeiling(s.tiles, l) + 14;
     for (const p of [l.p, l.q]) {
       const cx = p.x + p.w / 2;
       ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2;
@@ -1371,7 +1378,14 @@ createApp({
     // are empty), as big as the screen allows while keeping at least 9 columns in view (7 on a phone), scrolling
     // sideways after the one you're moving; the whole floor at the start, and while 👁 is held
     const cam = { x: 0, y: 0, k: 0 };
-    const topRow = map => { const r = map.findIndex((row, i) => i > 0 && /[^.]/.test(row.slice(1, -1))); return Math.max(0, r - 3); };
+    // the camera leaves out a floor's empty top rows, but keeps a lift's ceiling, where its pulleys hang
+    const topRow = map => {
+      const r = map.findIndex((row, i) => i > 0 && /[^.]/.test(row.slice(1, -1)));
+      const lift = map.findIndex(row => /[PQ]/.test(row));
+      let ceil = Infinity;
+      if (lift > 0) { const col = map[lift].search(/[PQ]/); ceil = lift - 1; while (ceil > 0 && map[ceil][col] !== '#') ceil--; }
+      return Math.max(0, Math.min(r - 3, ceil));
+    };
     // the stage's height: what the screen has left around the rest of the page, but no taller than the view needs
     function fitStage() {
       const st = stageEl.value; if (!st || phone.value) return;
