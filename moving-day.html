@@ -700,7 +700,9 @@ function drawCrate(ctx, x, y, w) {
 }
 function drawChar(ctx, s, ch, active) {
   const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size;
-  const cx = ch.x + ch.w / 2, feet = ch.y + ch.h;
+  let cx = ch.x + ch.w / 2, feet = ch.y + ch.h;
+  // the carry has only two frames, so carrying is drawn a stride at a time, feet planted between, rising in each step
+  if (ch.carry && ch.ground && Math.abs(ch.vx) > 1) { const stride = 13, part = ch.dist % stride; cx -= Math.sign(ch.vx) * part; feet -= 2.5 * Math.sin(Math.PI * part / stride); }
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, feet + 1, ch.ground ? 14 : 9, 3, 0, 0, 7); ctx.fill();
   if (im.complete && im.naturalWidth) {
