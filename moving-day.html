@@ -343,21 +343,46 @@ function act(s) {
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
     const c = ch.carry, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - CRATE - 1;
-    // what's in front to set it on: the top crate there, or a lift platform or a seesaw end at about foot height
-    const front = o => o.x < x0 + CRATE - 6 && o.x + o.w > x0 + 6;
+    // what's in front to set it on: the top crate there (when most of the spot is over it), or a lift platform or a
+    // seesaw end at about foot height
+    const over = o => Math.min(o.x + o.w, x0 + CRATE) - Math.max(o.x, x0);
+    const front = o => over(o) > 6;
     const freeTop = o => !s.crates.some(p => p !== o && p !== c && !p.held && overlap({ x: Math.max(o.x, x0) + 2, y: o.y - 4, w: CRATE - 4, h: 4 }, p));
-    const under = s.crates.filter(o => o !== c && !o.held && front(o) && o.y + o.h <= feet + 6 && o.y + o.h >= feet - REACH && freeTop(o)).sort((a, b) => a.y - b.y)[0];
-    const plat = !under && [...s.lifts.flatMap(l => [l.p, l.q]), ...s.seesaws.flatMap(sw => sw.ends)].find(o => front(o) && o.y <= feet + 6 && o.y >= feet - REACH && freeTop(o));
-    const box = under ? { x: under.x, y: under.y - CRATE - 0.5, w: CRATE, h: CRATE } : { x: plat ? Math.max(plat.x, Math.min(x0, plat.x + plat.w - CRATE)) : x0, y: (plat ? plat.y : feet) - CRATE - 0.5, w: CRATE, h: CRATE };
-    // a wall or a crate just beyond: slide the crate over to it, so it goes down flush, with no gap
-    if (!under && !plat) {
-      const blocked = bx => { const t = { ...box, x: bx }; const cs = [Math.floor(bx / TILE), Math.floor((bx + CRATE - 0.01) / TILE)], rs = [Math.floor(t.y / TILE), Math.floor((t.y + CRATE - 0.01) / TILE)];
-        return cs.some(cc => rs.some(r => solidAt(s, cc, r, false))) || s.crates.some(o => o !== c && !o.held && overlap(t, o)); };
-      for (let d = 1; d <= 16; d++) if (blocked(box.x + ch.face * d)) { box.x += ch.face * (d - 1); break; }
-    }
+    const tops = s.crates.filter(o => o !== c && !o.held && front(o) && o.y + o.h <= feet + 6 && o.y + o.h >= feet - REACH && freeTop(o)).sort((a, b) => a.y - b.y);
+    const plat = [...s.lifts.flatMap(l => [l.p, l.q]), ...s.seesaws.flatMap(sw => sw.ends)].find(o => front(o) && o.y <= feet + 6 && o.y >= feet - REACH && freeTop(o));
+    const blocked = b => { const cs = [Math.floor(b.x / TILE), Math.floor((b.x + CRATE - 0.01) / TILE)], rs = [Math.floor(b.y / TILE), Math.floor((b.y + CRATE - 0.01) / TILE)];
+      return cs.some(cc => rs.some(r => solidAt(s, cc, r, false))) || s.crates.some(o => o !== c && !o.held && overlap(b, o)); };
+    const people = b => charList(s).some(o => o !== ch && overlap(b, o));
+    // on the floor in front: slid up to a wall or crate just beyond, so it goes down flush; or, when it would overlap
+    // one a little, slid back from it (and the carrier steps back with it if there's room), so it needn't be aimed
+    const onFloor = () => {
+      const b = { x: x0, y: feet - CRATE - 0.5, w: CRATE, h: CRATE };
+      if (!blocked(b)) {
+        for (let d = 1; d <= 16; d++) if (blocked({ ...b, x: x0 + ch.face * d })) { b.x += ch.face * (d - 1); break; }
+        return people(b) ? null : { box: b, back: 0 };
+      }
+      for (let d = 1; d < CRATE; d++) {
+        const t = { ...b, x: x0 - ch.face * d };
+        if (blocked(t)) continue;
+        if (people(t)) return null;
+        const step = Math.max(0, d - 1);
+        if (step && hits(s, ch, ch.x - ch.face * step, ch.y)) return null;
+        return { box: t, back: step };
+      }
+      return null;
+    };
+    const first = tops[0], mostly = first && over(first) >= CRATE / 2;
+    let put = null;
+    if (first && (mostly || !(put = onFloor()))) put = { box: { x: first.x, y: first.y - CRATE - 0.5, w: CRATE, h: CRATE }, back: 0 };
+    else if (!first && plat) put = { box: { x: Math.max(plat.x, Math.min(x0, plat.x + plat.w - CRATE)), y: plat.y - CRATE - 0.5, w: CRATE, h: CRATE }, back: 0 };
+    else if (!first) put = onFloor();
+    if (!put) return s.events.push('nope');
+    const box = put.box;
     const cols = [Math.floor(box.x / TILE), Math.floor((box.x + box.w - 0.01) / TILE)], rows = [Math.floor(box.y / TILE), Math.floor((box.y + box.h - 0.01) / TILE)];
     if (cols.some(cc => rows.some(r => solidAt(s, cc, r, false)))) return s.events.push('nope');
-    if (s.crates.some(o => o !== c && !o.held && overlap(box, o)) || charList(s).some(o => overlap(box, o))) return s.events.push('nope');
+    if (s.crates.some(o => o !== c && !o.held && overlap(box, o)) || charList(s).some(o => o !== ch && overlap(box, o))) return s.events.push('nope');
+    ch.x -= ch.face * put.back;
+    if (overlap(box, ch)) return (ch.x += ch.face * put.back, s.events.push('nope'));
     Object.assign(c, box, { held: false, vy: 0, ground: false });
     ch.carry = null; ch.putT = s.t; s.events.push('put');
   } else {
