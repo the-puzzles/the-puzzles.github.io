@@ -33,5 +33,6 @@ test('the top crate of a stack can be lifted off again', () => {
   // floor 5: two crates stacked in column 13, then the top one picked back up
   const s = play(4, [['pick:4'], ['put:13'], ['pick:6'], ['put:13'], ['pick:13']]);
   assert.ok(s.chars.guy.carry, 'Guy holds the top crate');
-  assert.strictEqual(s.crates.filter(c => !c.held && Math.floor(c.x / G.TILE) === 13).length, 1, 'the bottom one stays');
+  // (crates are set down right in front of the character, so not exactly on a tile)
+  assert.strictEqual(s.crates.filter(c => !c.held && c.x > 12 * G.TILE && c.x < 14 * G.TILE).length, 1, 'the bottom one stays');
 });

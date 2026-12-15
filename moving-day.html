@@ -270,14 +270,13 @@ function act(s) {
   const ch = s.chars[s.active];
   if (!ch || s.won || s.lost || !ch.ground) return;
   if (ch.carry) {
-    const c = ch.carry;
-    // the first whole tile column in front of the character
-    let col = ch.face > 0 ? Math.floor((ch.x + ch.w + 3) / TILE) : Math.floor((ch.x - 3) / TILE);
-    if (ch.face > 0 ? col * TILE < ch.x + ch.w : (col + 1) * TILE > ch.x) col += ch.face;
-    const x = col * TILE + (TILE - CRATE) / 2;
-    // dropped from above its head, it falls onto whatever is in that column
-    const box = { x, y: ch.y - CRATE - 2, w: CRATE, h: CRATE };
-    if (solidAt(s, col, Math.floor(box.y / TILE), false) || solidAt(s, col, Math.floor((box.y + box.h - 1) / TILE), false)) return s.events.push('nope');
+    // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
+    const c = ch.carry, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - CRATE - 1;
+    const under = s.crates.filter(o => o !== c && !o.held && o.x < x0 + CRATE - 6 && o.x + o.w > x0 + 6 && o.y + o.h <= feet + 6 && o.y + o.h >= feet - 2 * TILE - 6
+      && !s.crates.some(p => p !== o && p !== c && !p.held && overlap({ x: o.x + 2, y: o.y - 4, w: o.w - 4, h: 4 }, p))).sort((a, b) => a.y - b.y)[0];
+    const box = under ? { x: under.x, y: under.y - CRATE - 0.5, w: CRATE, h: CRATE } : { x: x0, y: feet - CRATE - 0.5, w: CRATE, h: CRATE };
+    const cols = [Math.floor(box.x / TILE), Math.floor((box.x + box.w - 0.01) / TILE)], rows = [Math.floor(box.y / TILE), Math.floor((box.y + box.h - 0.01) / TILE)];
+    if (cols.some(cc => rows.some(r => solidAt(s, cc, r, false)))) return s.events.push('nope');
     if (s.crates.some(o => o !== c && !o.held && overlap(box, o)) || charList(s).some(o => overlap(box, o))) return s.events.push('nope');
     Object.assign(c, box, { held: false, vy: 0, ground: false });
     ch.carry = null; ch.putT = s.t; s.events.push('put');
