@@ -46,3 +46,19 @@ test('walking steps up a low ledge instead of stopping at it', () => {
   for (let i = 0; i < 60; i++) G.step(s, { right: true });
   assert.ok(g.x - x0 > 40, 'he walked on past the edge');
 });
+
+test('standing on a crate, they can walk off either side and across to the next', () => {
+  // floor 5: crates at columns 4, 6 and 8
+  const walkFrom = (setup, dir) => {
+    const s = G.parseFloor(G.FLOORS[4]), g = s.chars.guy;
+    setup(s, g);
+    for (let i = 0; i < 30; i++) G.step(s, {});
+    const x0 = g.x;
+    for (let i = 0; i < 90; i++) G.step(s, { [dir]: true });
+    return g.x - x0;
+  };
+  const onFirst = (s, g) => { const c = s.crates[0]; g.x = c.x + 2; g.y = c.y - g.h; };
+  assert.ok(walkFrom(onFirst, 'right') > 20, 'off to the right');
+  assert.ok(walkFrom(onFirst, 'left') < -20, 'off to the left');
+  assert.ok(walkFrom((s, g) => { const a = s.crates[0], b = s.crates[1]; b.x = a.x + a.w + 1; g.x = a.x + 1; g.y = a.y - g.h; }, 'right') > 60, 'across two crates side by side');
+});

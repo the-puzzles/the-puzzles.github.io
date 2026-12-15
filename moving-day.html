@@ -216,8 +216,10 @@ function others(s, me) {
   return out;
 }
 // does a body placed at x, y overlap a wall or a crate?
+// (sideways, the bottom half-unit doesn't count: feet resting on a crate can sit a rounding error inside its top)
+const SIDE = 0.5;
 function hits(s, b, x, y) {
-  const box = { x, y, w: b.w, h: b.h };
+  const box = { x, y, w: b.w, h: b.h - SIDE };
   for (let r = Math.floor(y / TILE); r <= Math.floor((y + b.h - 0.01) / TILE); r++)
     for (let c = Math.floor(x / TILE); c <= Math.floor((x + b.w - 0.01) / TILE); c++) if (solidAt(s, c, r, false)) return true;
   return others(s, b).some(o => !o.top && overlap(box, o.box));
@@ -235,7 +237,8 @@ function move(s, b, dx, dy) {
     const r1 = Math.floor(b.y / TILE), r2 = Math.floor((b.y + b.h - 0.01) / TILE);
     const c = dx > 0 ? Math.floor((b.x + b.w) / TILE) : Math.floor(b.x / TILE);
     for (let r = r1; r <= r2; r++) if (solidAt(s, c, r, false)) { b.x = dx > 0 ? c * TILE - b.w : (c + 1) * TILE; b.hitWall = true; break; }
-    for (const o of others(s, b)) if (!o.top && overlap(b, o.box)) { b.x = dx > 0 ? o.box.x - b.w : o.box.x + o.box.w; b.hitWall = true; }
+    const me = { x: b.x, y: b.y, w: b.w, h: b.h - SIDE };
+    for (const o of others(s, b)) if (!o.top && overlap(me, o.box)) { b.x = dx > 0 ? o.box.x - b.w : o.box.x + o.box.w; me.x = b.x; b.hitWall = true; }
   }
   if (dy) {
     const prevBottom = b.y + b.h;
