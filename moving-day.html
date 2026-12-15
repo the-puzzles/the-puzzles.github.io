@@ -193,12 +193,13 @@ function weightOn(s, btn) {
   for (const c of s.crates) if (!c.held && c.ground && on(c)) w += stackW(c);
   return w;
 }
-// the crate just in front of a character's feet, with nothing on top of it
+// the crate a character can lift: the top one of whatever is just in front (a crate at their feet, or the top of
+// a stack up to two crates high), with nothing on top of it
 function crateInFront(s, ch) {
-  const reach = 14;
-  return s.crates.find(c => !c.held && Math.abs(c.y + c.h - (ch.y + ch.h)) < 6
-    && (ch.face > 0 ? c.x >= ch.x + ch.w - 4 && c.x <= ch.x + ch.w + reach : c.x + c.w <= ch.x + 4 && c.x + c.w >= ch.x - reach)
-    && !s.crates.some(o => o !== c && !o.held && overlap({ x: c.x + 2, y: c.y - 4, w: c.w - 4, h: 4 }, o)));
+  const reach = 14, feet = ch.y + ch.h;
+  const inFront = c => ch.face > 0 ? c.x >= ch.x + ch.w - 4 && c.x <= ch.x + ch.w + reach : c.x + c.w <= ch.x + 4 && c.x + c.w >= ch.x - reach;
+  const free = c => !s.crates.some(o => o !== c && !o.held && overlap({ x: c.x + 2, y: c.y - 4, w: c.w - 4, h: 4 }, o));
+  return s.crates.filter(c => !c.held && inFront(c) && free(c) && c.y + c.h <= feet + 6 && c.y + c.h >= feet - 2 * TILE - 6).sort((a, b) => a.y - b.y)[0];
 }
 // pick up the crate in front, or put the carried one down in front (on the floor, or on top of what's there)
 function act(s) {

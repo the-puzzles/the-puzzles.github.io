@@ -28,3 +28,10 @@ test('every floor is 20 × 12 and has a way through', () => {
   ROUTES.forEach((r, i) => assert.ok(play(i, r).won, 'floor ' + (i + 1) + ' (' + G.FLOORS[i].name.en + ')'));
 });
 for (const [fi, what, moves] of SHORTCUTS) test(`floor ${fi + 1}: no shortcut (${what})`, () => assert.ok(!play(fi, moves).won));
+
+test('the top crate of a stack can be lifted off again', () => {
+  // floor 5: two crates stacked in column 13, then the top one picked back up
+  const s = play(4, [['pick:4'], ['put:13'], ['pick:6'], ['put:13'], ['pick:13']]);
+  assert.ok(s.chars.guy.carry, 'Guy holds the top crate');
+  assert.strictEqual(s.crates.filter(c => !c.held && Math.floor(c.x / G.TILE) === 13).length, 1, 'the bottom one stays');
+});
