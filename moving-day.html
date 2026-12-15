@@ -665,13 +665,14 @@ function drawFloor(ctx, s, now, sharp) {
       outlined(ctx, x + 4, top + h - 7, TILE - 8, 6, DOOR_COLOR[d.id] || '#e2e8f0', 2, 1.6);
     }
   }
-  // buttons: a small round red one is light, a big yellow one with a weight is heavy
+  // buttons in the colour of who can press them: a small blue one anyone can (Guy's colour), a big red one with a
+  // weight only Oded can (his)
   for (const b of s.buttons) {
     const press = b.down ? 3 : 0, col = DOOR_COLOR[s.links[b.id] || b.id.toUpperCase()] || '#e2e8f0';
     outlined(ctx, b.x + 2, b.y + 1, TILE - 4, 6, '#4b5563', 2, 1.8);
-    if (b.heavy) outlined(ctx, b.x + 3, b.y - 6 + press, TILE - 6, 9 - press, '#f5b301', 3, 2);
-    else outlined(ctx, b.x + 8, b.y - 3 + press, TILE - 16, 6 - press, '#e5484d', 3, 2);
-    if (b.heavy) { ctx.fillStyle = INK; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚖', b.x + TILE / 2, b.y + 1 + press); }
+    if (b.heavy) outlined(ctx, b.x + 3, b.y - 6 + press, TILE - 6, 9 - press, MARK.oded, 3, 1.4);
+    else outlined(ctx, b.x + 8, b.y - 3 + press, TILE - 16, 6 - press, MARK.guy, 3, 1.4);
+    if (b.heavy) { ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚖', b.x + TILE / 2, b.y + 1 + press); }
     ctx.fillStyle = col; ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(b.x + TILE / 2, b.y - 13, 3.2, 0, 7); ctx.fill(); ctx.stroke();
   }
   // the exit: an open green door with light pouring out
