@@ -36,3 +36,13 @@ test('the top crate of a stack can be lifted off again', () => {
   // (crates are set down right in front of the character, so not exactly on a tile)
   assert.strictEqual(s.crates.filter(c => !c.held && c.x > 12 * G.TILE && c.x < 14 * G.TILE).length, 1, 'the bottom one stays');
 });
+
+test('walking steps up a low ledge instead of stopping at it', () => {
+  // floor 1: Guy on a crate beside the one-tile block, whose top is 6 units higher than the crate's
+  const s = G.parseFloor(G.FLOORS[0]), g = s.chars.guy;
+  s.crates.push({ x: 3 * G.TILE + 3, y: 11 * G.TILE - 26, w: 26, h: 26, vy: 0, held: false, weight: 1, ground: true });
+  g.x = 3 * G.TILE + 4; g.y = 11 * G.TILE - 26 - g.h; g.ground = true;
+  const x0 = g.x;
+  for (let i = 0; i < 60; i++) G.step(s, { right: true });
+  assert.ok(g.x - x0 > 40, 'he walked on past the edge');
+});

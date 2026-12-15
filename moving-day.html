@@ -215,9 +215,21 @@ function others(s, me) {
   for (const ch of charList(s)) if (ch !== me && !(me && me.held)) out.push({ box: ch, top: true });
   return out;
 }
-// move a body by dx, dy, stopping at tiles and bodies; returns whether it landed
+// does a body placed at x, y overlap a wall or a crate?
+function hits(s, b, x, y) {
+  const box = { x, y, w: b.w, h: b.h };
+  for (let r = Math.floor(y / TILE); r <= Math.floor((y + b.h - 0.01) / TILE); r++)
+    for (let c = Math.floor(x / TILE); c <= Math.floor((x + b.w - 0.01) / TILE); c++) if (solidAt(s, c, r, false)) return true;
+  return others(s, b).some(o => !o.top && overlap(box, o.box));
+}
+// move a body by dx, dy, stopping at tiles and bodies; returns whether it landed. Someone walking steps up a ledge
+// up to STEP_UP high (a crate is a little lower than a tile, so its top and the next tile's aren't quite level).
+const STEP_UP = 10;
 function move(s, b, dx, dy) {
   let landed = false;
+  if (dx && b.canStep && hits(s, b, b.x + dx, b.y)) {
+    for (let up = 1; up <= STEP_UP; up++) if (!hits(s, b, b.x + dx, b.y - up)) { b.y -= up; break; }
+  }
   if (dx) {
     b.x += dx;
     const r1 = Math.floor(b.y / TILE), r2 = Math.floor((b.y + b.h - 0.01) / TILE);
@@ -319,7 +331,9 @@ function step(s, input) {
     if (dir) ch.face = dir;
     ch.hitWall = false;
     const x0 = ch.x;
+    ch.canStep = ch.ground;
     move(s, ch, ch.vx * STEP, 0);
+    ch.canStep = false;
     if (ch.ground) ch.dist += Math.abs(ch.x - x0);
     ch.vy = Math.min(900, ch.vy + GRAV * STEP);
     const wasGround = ch.ground;
