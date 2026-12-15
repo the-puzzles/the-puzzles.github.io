@@ -99,6 +99,31 @@ test('a crate put down just short of another slides over to it, no gap', () => {
   assert.ok(Math.abs(other.x - (s.crates[0].x + s.crates[0].w)) < 0.5);
 });
 
+test('a crate put down a little over another goes on the floor beside it; mostly over, on top', () => {
+  // floor 5 again: the spot in front overlaps the crate at column 6 by 8 units, then by 18
+  for (const [by, onTop] of [[8, false], [18, true]]) {
+    const s = play(4, [['pick:4']]), g = s.chars.guy, other = s.crates[1], mine = s.crates[0];
+    g.x = other.x - 26 + by - 1 - g.w; g.face = 1;
+    for (let i = 0; i < 30; i++) G.step(s, {});
+    G.act(s);
+    for (let i = 0; i < 60; i++) G.step(s, {});
+    assert.ok(!mine.held, 'put down (' + by + ')');
+    if (onTop) assert.ok(Math.abs(mine.y + mine.h - other.y) < 1, 'on top');
+    else { assert.ok(Math.abs(other.x - (mine.x + mine.w)) < 0.5, 'flush beside'); assert.ok(Math.abs(mine.y - other.y) < 1, 'on the floor'); assert.ok(g.x + g.w <= mine.x + 0.01, 'Guy stepped back'); }
+  }
+});
+
+test('a crate put down facing a wall too closely goes down against it', () => {
+  // floor 5: Guy close to the raised floor at column 14, the spot in front reaching into it
+  const s = play(4, [['pick:4']]), g = s.chars.guy, mine = s.crates[0], wall = 14 * G.TILE;
+  g.x = wall - g.w - 12; g.face = 1;
+  for (let i = 0; i < 30; i++) G.step(s, {});
+  G.act(s);
+  for (let i = 0; i < 60; i++) G.step(s, {});
+  assert.ok(!mine.held);
+  assert.ok(Math.abs(mine.x + mine.w - wall) < 0.5);
+});
+
 test('a crate carried toward the balls shields all the way down', () => {
   // floor 7: each of them holds the crate facing the pipe while balls roll at them
   for (const who of ['guy', 'oded']) {
