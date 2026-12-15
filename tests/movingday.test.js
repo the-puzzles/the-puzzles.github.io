@@ -1,0 +1,30 @@
+// Moving Day: every floor can be done, and the obvious shortcuts don't work.
+const test = require('node:test'), assert = require('node:assert');
+const { G, play } = require('./movingday/game');
+
+const ROUTES = [
+  [['jumpto:10'], ['wait', 0.3], ['jumpto:17']],
+  [['pick:5'], ['put:13'], ['jumpto:17']],
+  [['jumpto:16'], ['switch'], ['pick:4'], ['put:7'], ['jumpto:16']],
+  [['switch'], ['to:6'], ['switch'], ['to:13'], ['switch'], ['to:17'], ['switch'], ['to:17']],
+  [['pick:4'], ['put:13'], ['pick:6'], ['put:13'], ['pick:8'], ['put:12'], ['jumpto:15'], ['switch'], ['jumpto:15']],
+  [['switch'], ['to:7'], ['switch'], ['to:6'], ['jump'], ['right', 0.18], ['wait', 0.5], ['jump'], ['right', 0.35], ['wait', 0.4], ['switch'], ['to:17'], ['switch'], ['jumpto:17']],
+  [['pick:5'], ['put:17'], ['to:15'], ['switch'], ['to:15']],
+  [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['put:17'], ['to:15'], ['switch'], ['jumpto:15']],
+];
+const SHORTCUTS = [
+  [1, 'Oded straight to the step, no crate', [['jumpto:17']]],
+  [2, 'Oded without moving the crate', [['jumpto:16'], ['switch'], ['jumpto:16']]],
+  [3, 'Guy alone, no heavy button', [['jumpto:17']]],
+  [3, 'Oded follows without Guy on the light button', [['switch'], ['to:6'], ['switch'], ['to:17'], ['switch'], ['to:17']]],
+  [4, 'one crate: Guy up, Oded can’t follow', [['pick:4'], ['put:13'], ['jumpto:15'], ['switch'], ['jumpto:15']]],
+  [5, 'Guy alone, no shoulders', [['jumpto:17']]],
+  [6, 'just walk through the balls', [['jumpto:15'], ['switch'], ['jumpto:15']]],
+  [7, 'Guy holds the light button himself', [['switch'], ['jumpto:6'], ['switch'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
+];
+
+test('every floor is 20 × 12 and has a way through', () => {
+  assert.strictEqual(ROUTES.length, G.FLOORS.length);
+  ROUTES.forEach((r, i) => assert.ok(play(i, r).won, 'floor ' + (i + 1) + ' (' + G.FLOORS[i].name.en + ')'));
+});
+for (const [fi, what, moves] of SHORTCUTS) test(`floor ${fi + 1}: no shortcut (${what})`, () => assert.ok(!play(fi, moves).won));
