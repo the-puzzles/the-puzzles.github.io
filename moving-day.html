@@ -159,11 +159,11 @@ body.phone-mode { padding: 0; overflow: hidden; }
 // Oded 3); pipes send balls rolling, and a ball that reaches either of them sends everyone back to the start.
 const TILE = 32, COLS = 20, ROWS = 12, W = COLS * TILE, H = ROWS * TILE;
 const GRAV = 2000, STEP = 1 / 120;
-// Guy is light and jumps about 2.8 tiles; Oded is heavy and jumps about 1.7. They're about 2.2 tiles tall, so
-// the crate they carry is the size of a crate on the floor.
+// Guy is light and jumps about 2.8 tiles; Oded is heavy and jumps about 1.7. Guy is about 2.2 tiles tall and Oded
+// a little taller, so the crate they carry is the size of a crate on the floor.
 const CHAR = {
   guy:  { speed: 150, jump: 600, w: 22, h: 70, weight: 1 },
-  oded: { speed: 112, jump: 470, w: 26, h: 70, weight: 3 },
+  oded: { speed: 112, jump: 470, w: 28, h: 76, weight: 3 },
 };
 const CRATE = 26, BALL_R = 9, BALL_V = 140, PIPE_EVERY = 2.6, HEAVY = 3;
 // map letters: # wall, - plank (stand on it, jump up through it), G O starts, E exit, C crate, a b d light buttons,
@@ -512,7 +512,8 @@ const PEOPLE_SHEETS = {
 
 // Guy and Oded's sprite sheets: 7 frames a row, 256 × 256 each, feet on line 487/512 (rows: idle breathing, walk,
 // jump, wave, scared, crate: carry ×2, put down, kneel, open, open, take out; then walking with a crate)
-const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: 89, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35, carryWalk: 42 };
+// (each drawn to its own height: Oded is a little bigger than Guy)
+const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: { guy: 89, oded: 96.6 }, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35, carryWalk: 42 };
 const sheets = {};
 for (const [who, src] of Object.entries(PEOPLE_SHEETS)) { const im = new Image(); im.src = src; sheets[who] = im; }
 const MARK = { guy: '#38bdf8', oded: '#f87171' };
@@ -713,7 +714,7 @@ function drawCrate(ctx, x, y, w) {
   ctx.strokeStyle = INK; ctx.lineWidth = 0.7; ctx.strokeRect(x + 2, y + top + 1, 4, w - top - 3); ctx.strokeRect(x + w - 10, y + top + 1, 4, w - top - 3);
 }
 function drawChar(ctx, s, ch, active) {
-  const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size;
+  const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size[ch.who];
   const cx = ch.x + ch.w / 2, feet = ch.y + ch.h;
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, feet + 1, ch.ground ? 17 : 11, 3.5, 0, 0, 7); ctx.fill();
