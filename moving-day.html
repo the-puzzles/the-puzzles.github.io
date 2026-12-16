@@ -2007,6 +2007,15 @@ function drawWorkers(ctx, s) {
     }
   }
 }
+// branch tiles side by side in a row, as [row, first column, last column]
+function runsOf(cells) {
+  const out = [];
+  for (const [r, c] of [...cells].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const last = out[out.length - 1];
+    if (last && last[0] === r && last[2] === c - 1) last[2] = c; else out.push([r, c, c]);
+  }
+  return out;
+}
 function drawShakers(ctx, s) {
   for (const t of s.scene.filter(o => o.what === 'tree' && o.shake)) {
     const mine = [];
@@ -2015,6 +2024,18 @@ function drawShakers(ctx, s) {
     const top = Math.min(...mine.map(m => m[0]), Infinity), h = mine.length ? Math.max(k.h, feet - (top - 0.9) * TILE) : k.h, w = h * im.naturalWidth / im.naturalHeight;
     const dt = s.t - (t.shakeT ?? -9), weak = s.t - (t.weakT ?? -9), a = dt < 1.4 ? 0.05 * Math.sin(dt * 28) * (1 - dt / 1.4) : weak < 0.9 ? 0.006 * Math.sin(weak * 30) : 0;
     ctx.save(); ctx.translate(cx, feet); ctx.rotate(a); ctx.translate(-cx, -feet);
+    // each run of branch tiles is one limb growing out of the crown, from above the trunk out to its far tip (behind
+    // the leaves, so it shows only where it reaches past them)
+    for (const [r, c0, c1] of runsOf(mine)) {
+      const y = r * TILE + 4;
+      for (const end of [c0 * TILE + 2, (c1 + 1) * TILE - 2]) {
+        if (Math.abs(end - cx) < 10) continue;
+        for (const [lw, col] of [[7, INK], [4.5, '#7a5230']]) {
+          ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(cx, y + 26); ctx.quadraticCurveTo(cx + (end - cx) * 0.5, y + 4, end, y); ctx.stroke();
+        }
+      }
+    }
     ctx.drawImage(im, cx - w / 2, feet - h, w, h);
     for (const [r, c] of mine) groveBranch(ctx, r, c);
     ctx.restore();
