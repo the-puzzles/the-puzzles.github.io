@@ -1823,15 +1823,32 @@ const shakerOf = (s, r, c) => s.scene.find(t => t.what === 'tree' && t.shake && 
 // a tree to shake, drawn each frame so it can sway: tall enough for its crown to hold its highest branch, which grow
 // from it
 // the wheelbarrow, its wheel toward t.face: resting on its legs, or lifted by the handles while someone holds it
-function drawBarrow(ctx, t) {
+function drawBarrow(ctx, t, s) {
   const k = t.held ? 'barrowUp' : 'barrow'; if (!ready(k)) return;
-  const im = IMG[k], nose = t.face > 0 ? t.x + t.w : t.x, ground = t.y + t.h + 2;
-  if (!t.held) { const w = 54, h = w * im.naturalHeight / im.naturalWidth; ctx.save(); ctx.translate(nose, ground); ctx.scale(-t.face, 1); ctx.drawImage(im, -6, -h, w, h); ctx.restore(); return; }
+  const im = IMG[k], nose = t.face > 0 ? t.x + t.w : t.x, ground = t.y + t.h + 2, load = s.crates.filter(c => !c.held && !c.broken && c.on === t);
+  if (!t.held) {
+    const w = 62, h = w * im.naturalHeight / im.naturalWidth, q = w / 120;
+    ctx.save(); ctx.translate(nose, ground); ctx.scale(-t.face, 1); ctx.translate(-6, -h); ctx.scale(q, q);
+    ctx.drawImage(im, 0, 0, 120, h / q); inTray(ctx, load, [45, 20], 0.05, 86, 0.12); ctx.restore(); return;
+  }
   // lifted: laid so its wheel is on the ground at the front and the ends of its handles are in their hands
-  const ch = t.held, wheel = [nose - t.face * 9, ground], hand = [(t.face > 0 ? ch.x + ch.w : ch.x) + t.face * 5, ch.y + ch.h * 0.42];
+  const ch = t.held, wheel = [nose - t.face * 9, ground], hand = [(t.face > 0 ? ch.x + ch.w : ch.x) + t.face * HAND[ch.who][0], ch.y + ch.h * HAND[ch.who][1]];
   const f = im.naturalWidth / 207, pw = [66 * f, 199 * f], ph = [204 * f, 4 * f], dx = (hand[0] - wheel[0]) * -t.face, dy = hand[1] - wheel[1];
   const k2 = Math.hypot(dx, dy) / Math.hypot(ph[0] - pw[0], ph[1] - pw[1]), a = Math.atan2(dy, dx) - Math.atan2(ph[1] - pw[1], ph[0] - pw[0]);
-  ctx.save(); ctx.translate(wheel[0], wheel[1]); ctx.scale(-t.face, 1); ctx.rotate(a); ctx.scale(k2, k2); ctx.drawImage(im, -pw[0], -pw[1]); ctx.restore();
+  ctx.save(); ctx.translate(wheel[0], wheel[1]); ctx.scale(-t.face, 1); ctx.rotate(a); ctx.scale(k2, k2); ctx.translate(-pw[0], -pw[1]); ctx.scale(f, f);
+  ctx.drawImage(im, 0, 0, 207, im.naturalHeight / f); inTray(ctx, load, [80, 80], -0.39, 150, 0.12); ctx.restore();
+}
+// where the grips meet their hands in the pushing pictures: forward of the body's edge, and down from the head
+const HAND = { guy: [2, 0.37], oded: [-2, 0.37] };
+// what a wheelbarrow carries, in the picture's own units: shrunk to the tray's rim and tilted with it (the middle of
+// the rim, its slope and length, and how far down into the tray it sits)
+function inTray(ctx, load, [mx, my], ang, len, deep) {
+  let up = 0;
+  for (const c of load.sort((a, b) => b.y - a.y)) {
+    const im = IMG[groveCrate(c)], w = len * (c.big ? 0.78 : 0.65), h = w * im.naturalHeight / im.naturalWidth;
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(ang); ctx.drawImage(im, -w / 2, len * deep - up - h, w, h); ctx.restore();
+    up += h * 0.8;
+  }
 }
 // ladders standing (leaning a little toward what they lean on) and nets, rolled or spread, that nobody is holding
 function drawGroveThings(ctx, s) {
@@ -2542,7 +2559,7 @@ function drawFurnishings(ctx, s, now) {
   }
   // the hand truck, its nose toward t.face; tipped back on its wheel while someone holds the handle
   for (const t of s.trucks) {
-    if (t.barrow) { drawBarrow(ctx, t); continue; }
+    if (t.barrow) { if (!t.held) drawBarrow(ctx, t, s); continue; }
     if (!ready('truck')) continue;
     const im = IMG.truck, h = 58, w = h * im.naturalWidth / im.naturalHeight, c = DOLLY.at(t, DOLLY.wheel), k = DOLLY.k;
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(t.held ? -DOLLY.tilt * t.face : 0);
@@ -2628,12 +2645,12 @@ function drawArtParts(ctx, s, now) {
   crateSink.clear();
   for (const c of loose) {
     if (beingSearched(s, c)) continue;
+    if (!c.broken && c.on && c.on.barrow) continue;
     if (c.broken && c.olive) { spilled(ctx, c); continue; }
     if (c.broken && ready('fragileBroken')) { const im = IMG.fragileBroken, w = 40, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 2 - h, w, h); continue; }
     ctx.save(); leanOnDolly(ctx, s, c);
     // (a big bin looks bigger than the crate it's counted as)
-    // (in a wheelbarrow it sits down in the tray)
-    if (s.grove) { const im = IMG[groveCrate(c)], w = c.w + (c.big ? 20 : 6), h = w * im.naturalHeight / im.naturalWidth, sink = s.trucks.some(t => t.barrow && restingOn(s, t).includes(c)) ? 8 : 0; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 1 + sink - h, w, h); }
+    if (s.grove) { const im = IMG[groveCrate(c)], w = c.w + (c.big ? 20 : 6), h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 1 - h, w, h); }
     else ctx.drawImage(IMG[c.fragile && ready('fragile') ? 'fragile' : 'crate'], c.x - 1, c.y - 1, c.w + 2, c.h + 2);
     crateMarks(ctx, c);
     ctx.restore();
@@ -3002,7 +3019,8 @@ createApp({
       drawFloor(ctx, s, now, Math.max(k, kWant), 'rooms');
       // the one you're not moving behind, the one you are in front
       const order = Object.values(s.chars).sort((a, b) => (a.who === s.active) - (b.who === s.active));
-      for (const ch of order) drawChar(ctx, s, ch, ch.who === s.active && hasTwo.value);
+      // a wheelbarrow being pushed goes with its pusher, so when they pass each other it's in front of or behind both
+      for (const ch of order) { const b = s.trucks.find(t => t.barrow && t.held === ch); if (b) drawBarrow(ctx, b, s); drawChar(ctx, s, ch, ch.who === s.active && hasTwo.value); }
       if (s.grove) { drawSceneFront(ctx, s, L); drawHint(ctx, s, L, phone.value); }
       const icon = actIconOf(s); if (actIcon.value !== icon) actIcon.value = icon;
       if (s.dark && !s.lightsOn) drawDark(ctx, cv, s);
