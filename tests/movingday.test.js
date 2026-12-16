@@ -142,7 +142,9 @@ test('in the grove: olives shaken from a tree fill a spread net, and an empty cr
   assert.ok(!s.scene.find(t => t.olives).picked, 'and the tree still has them');
   const shaken = [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5]];
   s = play(2, [...shaken, ['who', 'guy'], ['to', 8.6], ['face', 'right'], ['act', 0.3]]);
-  assert.ok(s.nets[0].olives && !s.chars.guy.net, 'a full net can\u2019t be rolled up');
+  assert.ok(s.nets[0].olives && !s.chars.guy.net && s.say.what === 'netFull', 'a full net is too heavy for Guy');
+  s = play(2, [...shaken, ['to', 7.2], ['face', 'right'], ['act', 0.4], ['to', 15.3], ['face', 'right'], ['act', 0.4]]);
+  assert.ok(s.crates[0].olive && s.chars.oded.net && !s.chars.oded.net.olives, 'Oded carries it to the crate and tips the olives in');
   s = play(2, [['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 12.4], ['act', 0.3]]);
   assert.strictEqual(s.van.loaded.length, 0, 'an empty crate isn\u2019t loaded');
   s = play(2, [...shaken, ['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 8.5], ['act', 0.3]]);
