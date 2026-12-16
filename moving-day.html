@@ -444,8 +444,9 @@ function act(s) {
   } else {
     const c = crateInFront(s, ch);
     if (c && c.big && c.olive) { s.say = { what: 'heavy', t: s.t }; return s.events.push('nope'); }
-    // (Oded at a trunk shakes it, even with the net at his feet; Guy is told he's too light only when there's nothing to pick up)
-    if (!c && ((ch.weight >= HEAVY && shakeTree(s, ch)) || takeNet(s, ch) || takeLadder(s, ch) || shakeTree(s, ch))) return;
+    // (Oded at a trunk shakes it, even with the net at his feet, and so does Guy at a tree in fruit; at any other tree Guy
+    // is told he's too light only when there's nothing to pick up)
+    if (!c && (((ch.weight >= HEAVY || inFruit(treeAt(s, ch))) && shakeTree(s, ch)) || takeNet(s, ch) || takeLadder(s, ch) || shakeTree(s, ch))) return;
     if (!c && toggleLight(s, ch)) return;
     if (!c) return s.events.push('nope');
     if (c.holds && !c.opened && c.y + c.h > ch.y + ch.h - 6) { ch.opening = c; ch.openT = s.t; s.events.push('creak'); return; }
@@ -704,10 +705,10 @@ function updraft(s, b) {
 const HOLD_GAP = (ch, t) => t && t.barrow ? (ch.who === 'oded' ? 22 : 15) : ch.who === 'oded' ? 32 : 25;
 const DOLLY_CAP = ch => ch.weight >= HEAVY ? 99 : 1;
 // the harvester nearest Guy calls out to him, so it's clear the barrow is the problem and Oded the answer
-function warnHeavy(s, ch) {
+function warnHeavy(s, ch, what = 'askOded') {
   const cx = ch.x + ch.w / 2, row = Math.round((ch.y + ch.h) / TILE);
   const p = s.scene.filter(p => p.what === 'person' && (p.row || ROWS - 1) === row).sort((a, b) => Math.abs((a.x ?? (a.col + 0.5) * TILE) - cx) - Math.abs((b.x ?? (b.col + 0.5) * TILE) - cx))[0];
-  if (p && !(p.said === 'askOded' && s.t - p.greetT < 3)) { p.said = 'askOded'; p.greetT = s.t; }
+  if (p && !(p.said === what && s.t - p.greetT < 3)) { p.said = what; p.greetT = s.t; }
 }
 function grabTruck(s, ch) {
   const feet = ch.y + ch.h, gap = t => ch.face > 0 ? t.x - (ch.x + ch.w) : ch.x - (t.x + t.w);
@@ -884,7 +885,7 @@ function takeNet(s, ch) {
   const n = s.nets.find(n => !n.held && atFeet(ch, n));
   if (n && n.olives) { s.say = { what: 'netFull', t: s.t }; s.events.push('nope'); return true; }
   if (!n || s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return false;
-  n.held = true; n.rolled = true; n.w = NET_ROLL; ch.net = n; ch.netT = s.t; s.events.push('lift');
+  n.held = true; n.rolled = true; n.few = 0; n.w = NET_ROLL; ch.net = n; ch.netT = s.t; s.events.push('lift');
   return true;
 }
 // laid out flat on the floor in front, as far as there's floor for it
@@ -955,21 +956,28 @@ function climbStep(s, ch) {
   ch.x = k.x; ch.y = k.y; ch.ground = true; ch.climb = null; ch.vy = 0;
 }
 // Oded, at a tree's trunk, shakes it: what sits on its branches falls (Guy is too light to)
+const inFruit = t => !!(t && t.olives && !t.picked);
+const treeAt = (s, ch) => { const front = ch.x + ch.w / 2 + ch.face * 16; return s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - (ch.y + ch.h)) < 6); };
 function shakeTree(s, ch) {
-  const front = ch.x + ch.w / 2 + ch.face * 16;
-  const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - (ch.y + ch.h)) < 6);
+  const t = treeAt(s, ch);
   if (!t) return false;
   ch.shakeT = s.t;
   // (Guy gives it a go: the tree hardly stirs and nothing falls)
-  if (ch.weight < HEAVY) { t.weakT = s.t; s.say = { what: 'light', t: s.t }; s.events.push('nope'); return true; }
+  const span = (t.span || 3) * TILE, cx = (t.col + 0.5) * TILE, ground = (t.row || ROWS - 1) * TILE;
+  const netUnder = () => s.nets.find(n => !n.held && !n.rolled && !n.olives && Math.abs(n.y + n.h - ground) < 6 && n.x < cx + span && n.x + n.w > cx - span);
+  // (a tree in fruit lets a handful go: not nearly enough to fill a crate)
+  if (ch.weight < HEAVY) {
+    t.weakT = s.t; s.events.push('nope');
+    if (t.olives && !t.picked) { const n = netUnder(); t.dropT = s.t; t.dropFew = true; t.dropNet = n || null; if (n) n.few = Math.min(9, (n.few || 0) + 3); s.say = { what: 'fewOlives', t: s.t }; warnHeavy(s, ch, 'shakeOded'); }
+    else s.say = { what: 'light', t: s.t };
+    return true;
+  }
   t.shakeT = s.t; s.events.push('shake');
-  const span = (t.span || 3) * TILE, cx = (t.col + 0.5) * TILE;
   // a tree in fruit: its olives come down onto a net spread under it (filling it), or else into the grass, lost (it
   // has plenty, so it can be shaken again once the net is there)
   if (t.olives && !t.picked) {
-    const ground = (t.row || ROWS - 1) * TILE;
-    const n = s.nets.find(n => !n.held && !n.rolled && !n.olives && Math.abs(n.y + n.h - ground) < 6 && n.x < cx + span && n.x + n.w > cx - span);
-    t.dropT = s.t; t.dropNet = n || null;
+    const n = netUnder();
+    t.dropT = s.t; t.dropFew = false; t.dropNet = n || null;
     if (n) { n.olives = true; t.picked = true; s.events.push('olives'); }
     else s.say = { what: 'netFirst', t: s.t };
   }
@@ -1001,7 +1009,7 @@ function groveHint(s) {
   if (ch.net) return { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 };
   const front = mid + ch.face * 16;
   const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6);
-  if (t && ch.weight >= HEAVY) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y - 8 };
+  if (t && (ch.weight >= HEAVY || inFruit(t))) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y + 18 };
   const n = s.nets.find(n => !n.held && atFeet(ch, n));
   if (n && !s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return { what: n.rolled ? 'take' : 'roll', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 };
   const l = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - feet) < 6 && mid > l.x - 22 && mid < l.x + l.w + 22);
@@ -1069,6 +1077,7 @@ const SAY = {
   order: { en: 'Red, then peach, then blue!', he: 'אדום, אחר כך אפרסק, ואז כחול!', es: '¡Rojo, luego melocotón y luego azul!' },
   party: { en: 'Everyone’s here, come on!', he: 'כולם כבר כאן, בואו!', es: '¡Ya estamos todos, venid!' },
   here: { en: 'Here you go, it’s in!', he: 'בבקשה, הוא בפנים!', es: '¡Aquí tenéis, ya está dentro!' },
+  shakeOded: { en: 'Harder than that, Guy! Maybe ask Oded for help.', he: 'צריך חזק יותר, גיא! אולי כדאי לבקש עזרה מעודד.', es: '¡Más fuerte, Guy! Quizá deberías pedirle ayuda a Oded.' },
   askOded: { en: 'Too heavy for you, Guy! Ask Oded.', he: 'כבד מדי בשבילך, גיא! אפשר לבקש מעודד.', es: '¡Pesa demasiado para ti, Guy! Pídeselo a Oded.' },
   thanks: { en: 'Thanks! I’ll hold the gate.', he: 'תודה! השער עליי.', es: '¡Gracias! Os sujeto la verja.' },
   ladder: { en: 'Take the ladder, it’s light.', he: 'קחו את הסולם, הוא קל.', es: 'Coged la escalera, pesa poco.' },
@@ -1953,7 +1962,7 @@ function drawGroveThings(ctx, s) {
     if (n.held) continue;
     if (n.rolled) { if (ready('netRoll')) { const im = IMG.netRoll, w = n.w + 22, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, n.x - 11, n.y + n.h + 1 - h, w, h); } }
     else if (ready('net')) ctx.drawImage(IMG.net, n.x - 8, n.y - 12, n.w + 16, n.h + 17);
-    if (n.olives && !n.rolled) for (let i = 0; i < 26; i++) olive(ctx, n.x + 6 + ((i * 37) % 80) / 80 * (n.w - 12), n.y - 1 - (i % 3) * 2.2, 2.4);
+    if (!n.rolled) for (let i = 0; i < (n.olives ? 26 : n.few || 0); i++) olive(ctx, n.x + 6 + ((i * 37) % 80) / 80 * (n.w - 12), n.y - 1 - (i % 3) * 2.2, 2.4);
   }
 }
 // the farm gate, seen from the side: a tall frame of weathered boards with a brace and iron hinges, swung up out of
@@ -2083,6 +2092,7 @@ function dropOlives(ctx, s, t, cx, y0, w) {
   if (dt > (n ? 1 : 2.6)) return;
   ctx.save();
   OLIVE_SPOTS.forEach(([u, v], i) => {
+    if (t.dropFew && i % 6) return;
     const x = n ? Math.max(n.x + 4, Math.min(n.x + n.w - 4, cx + u * w * 0.36)) : cx + u * w * 0.36, start = y0 - v * 30, t0 = (i % 7) * 0.05, k = Math.max(0, dt - t0);
     const y = Math.min(ground, start + 520 * k * k);
     if (y >= ground) ctx.globalAlpha = n ? 0 : Math.max(0, 1 - (dt - 1.2) / 1.4);
@@ -2950,6 +2960,7 @@ const STRINGS = {
   sayOrder: { en: 'Box {n} goes in first', he: 'קודם ארגז {n}', es: 'Primero va la caja {n}' },
   say_cat: { en: 'Not with the cat in the van!', he: 'לא כשהחתול במשאית!', es: '¡No con el gato en el camión!' },
   say_heavy: { en: 'Too heavy to lift: the big bins go in the wheelbarrow, and a full one is for Oded', he: 'כבד מדי להרים: המכלים הגדולים נכנסים למריצה, ומריצה מלאה היא בשביל עודד', es: 'Demasiado pesado: los contenedores grandes van en la carretilla, y una llena es cosa de Oded' },
+  say_fewOlives: { en: 'Only a few olives fell: Guy is too light to shake the tree properly. That’s a job for Oded', he: 'נפלו רק כמה זיתים: גיא קל מדי בשביל לנער את העץ כמו שצריך. זאת עבודה לעודד', es: 'Solo cayeron unas pocas aceitunas: Guy pesa poco para sacudir bien el árbol. Eso es cosa de Oded' },
   say_netFirst: { en: 'The olives fell in the grass! Spread the net under the tree first', he: 'הזיתים נפלו לדשא! קודם פורשים את הרשת מתחת לעץ', es: '¡Las aceitunas cayeron en la hierba! Primero extiende la red bajo el árbol' },
   say_netFull: { en: 'The net is full of olives: bring an empty crate to it', he: 'הרשת מלאה זיתים: מביאים אליה ארגז ריק', es: 'La red está llena de aceitunas: tráele una caja vacía' },
   say_light: { en: 'Guy is too light to shake the tree: that’s a job for Oded', he: 'גיא קל מדי בשביל לנער את העץ: זאת עבודה לעודד', es: 'Guy pesa poco para sacudir el árbol: eso es cosa de Oded' },
