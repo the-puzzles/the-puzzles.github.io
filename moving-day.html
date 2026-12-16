@@ -56,18 +56,18 @@ body.phone-mode { padding: 0; overflow: hidden; }
 /* the stick in the middle, or as near it as the buttons on the right leave room for on a narrow screen */
 .hud-left { left: clamp(max(12px, env(safe-area-inset-left)), calc(50vw - 88px), calc(100vw - 176px - 184px)); bottom: max(14px, env(safe-area-inset-bottom)); }
 .hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
-.movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff40; background: #0d1117a0; touch-action: none; -webkit-touch-callout: none; color: #ffffffb0; font-size: 1.4rem; }
+.movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff50; background: #0d111740; touch-action: none; -webkit-touch-callout: none; color: #ffffffd0; font-size: 1.4rem; }
 .movepad .arrow { position: absolute; top: calc(50% - .7em); line-height: 1.4; } .movepad .arrow.l { left: 16px; } .movepad .arrow.r { right: 16px; }
 .movepad .arrow.u { top: 6px; left: calc(50% - .5em); width: 1em; text-align: center; font-size: 1.1rem; }
 .movepad.on { border-color: #38bdf8; }
 .movepad .arrow.lit { color: #38bdf8; }
-.movepad .knob { position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 50%; background: #ffffff30; border: 2px solid #ffffff60; pointer-events: none; }
+.movepad .knob { position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 50%; background: #ffffff28; border: 2px solid #ffffff60; pointer-events: none; }
 .hud-right { align-items: flex-end; gap: 12px; }
 .pb.crate-btn { width: 84px; height: 84px; font-size: 2rem; }
 .side-btns { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .pb.big { width: 88px; height: 88px; font-size: 2.1rem; }
 .pb.mid { width: 60px; height: 60px; }
-.pb { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff40; background: #0d1117a0; color: #fff; font-size: 1.6rem; touch-action: none; -webkit-touch-callout: none; display: grid; place-items: center; }
+.pb { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff50; background: #0d111750; color: #fff; font-size: 1.6rem; touch-action: none; -webkit-touch-callout: none; display: grid; place-items: center; }
 .pb.small { width: 46px; height: 46px; font-size: 1.2rem; }
 .pb.held { background: #38bdf8a0; border-color: #38bdf8; }
 .pb.guy { border-color: #38bdf8; } .pb.oded { border-color: #f87171; }
@@ -3065,8 +3065,8 @@ createApp({
       const dt = Math.min(0.05, now - (draw.last || now)); draw.last = now;
       const ease = 1 - Math.exp(-dt * 7);
       const top = topRow(FLOORS[floor.value].map) * TILE, viewH = H - top;
-      // on a phone the buttons sit over the bottom of the screen, so the ground stays just above them
-      const below = phone.value ? 112 * cv.height / cv.clientHeight : 0, room = cv.height - below;
+      // on a phone the floor reaches the bottom of the screen, the see-through buttons over its ground
+      const room = cv.height;
       // (a phone wider than the floor shows the floor across its whole width, and follows them up and down too)
       const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE)));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
