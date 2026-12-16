@@ -392,7 +392,9 @@ function crateInFront(s, ch) {
   const reach = 14, feet = ch.y + ch.h;
   const inFront = c => ch.face > 0 ? c.x >= ch.x + ch.w - 4 && c.x <= ch.x + ch.w + reach : c.x + c.w <= ch.x + 4 && c.x + c.w >= ch.x - reach;
   const free = c => !s.crates.some(o => o !== c && !o.held && overlap({ x: c.x + 2, y: c.y - 4, w: c.w - 4, h: 4 }, o));
-  return s.crates.filter(c => !c.held && inFront(c) && free(c) && c.y + c.h <= feet + 6 && c.y + c.h >= feet - REACH).sort((a, b) => a.y - b.y)[0];
+  // (a pile of books they can also reach down a step for: one dropped off a ledge into a gap too narrow to stand in
+  // beside it would otherwise be lost for good)
+  return s.crates.filter(c => !c.held && inFront(c) && free(c) && c.y + c.h <= feet + (c.book ? TILE + 6 : 6) && c.y + c.h >= feet - REACH).sort((a, b) => a.y - b.y)[0];
 }
 // pick up the crate in front, or put the carried one down in front (on the floor, or on top of what's there)
 function act(s) {
@@ -953,7 +955,9 @@ function tipCase(s, ch) {
   return true;
 }
 // the gap on a shelf they stand at (or face, just ahead)
-const slotAt = (s, ch) => s.slots.find(sl => !sl.filled && Math.abs(sl.x + TILE / 2 - (ch.x + ch.w / 2 + ch.face * 12)) < 22 && Math.abs(sl.y + TILE - (ch.y + ch.h)) < 6);
+// (the gap at their feet, or in front of them a step down, as a pile can also be picked up from there)
+const slotAt = (s, ch) => s.slots.find(sl => { const down = sl.y + TILE - (ch.y + ch.h);
+  return !sl.filled && Math.abs(sl.x + TILE / 2 - (ch.x + ch.w / 2 + ch.face * 12)) < 22 && down > -6 && down < TILE + 6; });
 // a pile of books carried to its own gap goes back on the shelf; to a gap of another colour, it won't fit
 function shelveBooks(s, ch) {
   const c = ch.carry, sl = c.book && slotAt(s, ch);
