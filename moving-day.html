@@ -2448,9 +2448,9 @@ function drawFloor(ctx, s, now, sharp, theme) {
   }
   // the exit: an open green door with light pouring out
   if (s.exit) {
-    const e = s.exit, glow = 0.55 + 0.2 * Math.sin(now * 3), top = e.y + e.h - 80;
-    outlined(ctx, e.x - 4, top, TILE + 8, 80, '#2f7d32', 3, 2.4);
-    ctx.fillStyle = `rgba(255, 214, 102, ${glow})`; ctx.fillRect(e.x + 1, top + 6, TILE - 2, 74);
+    const e = s.exit, glow = 0.55 + 0.2 * Math.sin(now * 3), top = e.y + e.h - EXIT_H;
+    outlined(ctx, e.x - 4, top, TILE + 8, EXIT_H, '#2f7d32', 3, 2.4);
+    ctx.fillStyle = `rgba(255, 214, 102, ${glow})`; ctx.fillRect(e.x + 1, top + 6, TILE - 2, EXIT_H - 6);
     outlined(ctx, e.x - 2, top - 13, TILE + 4, 11, '#4ade80', 2, 2);
     ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('➜', e.x + TILE / 2, top - 4);
   }
@@ -2711,7 +2711,8 @@ function drawFinds(ctx, s, now) {
   }
 }
 // the parts that move or change, from the art: gates rolling up, buttons set into the floor (sinking when pressed),
-// the exit door, pipes coming out of the wall, crates and balls
+// the exit door (a good head taller than Oded), pipes coming out of the wall, crates and balls
+const EXIT_H = 112;
 function drawArtParts(ctx, s, now) {
   if (s.grove) drawGroveThings(ctx, s);
   for (const d of Object.values(s.doors)) {
@@ -2728,7 +2729,7 @@ function drawArtParts(ctx, s, now) {
     ctx.fillStyle = DOOR_COLOR[s.links[b.id] || b.id.toUpperCase()] || '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(b.x + TILE / 2, floor + sunk - h - 6, 3, 0, 7); ctx.fill(); ctx.stroke();
   }
   if (s.exit) {
-    const e = s.exit, im = IMG[s.grove ? (s.locked && !s.hasKey ? 'archShut' : 'archOpen') : s.locked && !s.hasKey ? 'exitClosed' : 'exitOpen'], h = s.grove ? 70 : 80, w = h * im.naturalWidth / im.naturalHeight;
+    const e = s.exit, im = IMG[s.grove ? (s.locked && !s.hasKey ? 'archShut' : 'archOpen') : s.locked && !s.hasKey ? 'exitClosed' : 'exitOpen'], h = EXIT_H * (s.grove ? 0.95 : 1), w = h * im.naturalWidth / im.naturalHeight;
     ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h, w, h);
   }
   for (const p of s.pipes) {
