@@ -765,6 +765,7 @@ function swing(s, ch, t) {
   const face = -t.face, x = face > 0 ? ch.x + ch.w + HOLD_GAP(ch, t) : ch.x - HOLD_GAP(ch, t) - t.w, d = x - t.x;
   const riders = [], add = b => { for (const o of restingOn(s, b)) if (!riders.includes(o)) { riders.push(o); add(o); } };
   add(t);
+  if (riders.some(o => charList(s).includes(o))) return;
   const free = o => !hits(s, o, o.x + d, o.y) && !charList(s).some(c => c !== ch && !riders.includes(c) && overlap({ x: o.x + d, y: o.y, w: o.w, h: o.h }, c));
   if (![t, ...riders].every(free)) return;
   t.x += d; for (const o of riders) o.x += d;
@@ -774,6 +775,8 @@ function rollTruck(s, t, dx, pusher) {
   if (s.crates.some(c => c.lift && c.lift.b === t)) return 0;
   const riders = [], add = b => { for (const o of restingOn(s, b)) if (!riders.includes(o)) { riders.push(o); add(o); } };
   add(t);
+  // (nobody gets a ride: with Guy or Oded standing on it, or on what it carries, it won't roll)
+  if (riders.some(o => charList(s).includes(o))) { if (!s.events.includes('nope')) s.events.push('nope'); return 0; }
   const ok = d => !hits(s, t, t.x + d, t.y) && riders.every(o => !hits(s, o, o.x + d, o.y)) &&
     !s.crates.some(c => c.big && !riders.includes(c) && overlap({ x: t.x + d, y: t.y, w: t.w, h: t.h }, c)) &&
     // (a wheelbarrow goes past the other one, who steps aside)

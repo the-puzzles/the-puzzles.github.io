@@ -121,6 +121,20 @@ test('in the grove: a ladder stood up short of a wall slides against it to be cl
   s = play(1, [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['act', 0.3]]);
   assert.ok(s.chars.guy.ladder, 'pulled up from the top');
 });
+test('the hand truck gives nobody a ride: with Oded standing on it, Guy can’t wheel it either way', () => {
+  for (const dir of ['left', 'right']) {
+    const s = G.parseFloor(G.FLOORS[26]), t = s.trucks[0], o = s.chars.oded, g = s.chars.guy;
+    const run = (secs, input) => { for (let k = 0; k < secs * 120; k++) G.step(s, input); };
+    s.active = 'guy';
+    for (let k = 0; k < 600 && g.x > t.x + t.w + 12; k++) G.step(s, { left: true });
+    run(0.2, {}); G.act(s); run(0.1, {});
+    assert.equal(t.held, g, 'Guy holds it');
+    Object.assign(o, { x: t.x + t.w / 2 - o.w / 2, y: t.y - o.h - 2 }); run(0.3, {});
+    assert.equal(o.on, t, 'Oded stands on it');
+    const tx = t.x, ox = o.x; run(1, { [dir]: true });
+    assert.ok(t.x === tx && o.x === ox, 'neither moved, going ' + dir);
+  }
+});
 test('in the grove: walking off a ledge onto the top of a ladder climbs down it', () => {
   const up = [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['to', 12]];
   let s = play(1, [...up, ['hold', 'left', 0.4]]);
