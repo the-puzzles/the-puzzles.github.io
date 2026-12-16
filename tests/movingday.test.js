@@ -189,6 +189,15 @@ test('the van takes nothing while the cat is in it, and boxes only in order', ()
   assert.deepStrictEqual([o.say.what, o.say.n], ['order', 1]);
 });
 
+test('a box set down short of the van doors still goes in', () => {
+  // floor 19: box 1 put down most of a tile before the loading spot
+  const s = G.parseFloor(G.FLOORS[18]), one = s.crates.find(c => c.num === 1);
+  s.crates.find(c => c.num === 3).x -= 3 * G.TILE;
+  one.x = s.van.x - 20 - one.w; one.y = s.van.floor - one.h - 1; one.ground = false;
+  for (let i = 0; i < 60; i++) G.step(s, {});
+  assert.strictEqual(JSON.stringify(s.van.loaded.map(l => l.num)), '[1]');
+});
+
 test('the seesaw hands control to whoever it throws', () => {
   const s = play(8, [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3]]);
   assert.strictEqual(s.active, 'guy');
