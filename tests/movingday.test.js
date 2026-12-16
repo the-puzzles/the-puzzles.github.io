@@ -196,6 +196,10 @@ test('in the library: a pile of books goes only into the gap of its own colour',
   s = play(33, [...up, ['to', 10.7], ['face', 'right'], ['act', 0.5]]);
   assert.ok(!s.chars.guy.carry && s.slots.find(sl => sl.book === 2).filled && s.crates.length === 1, 'into the blue one, and gone from the floor');
 });
+test('next to the cat, with nothing to pick up, they pet it, and it sleeps on', () => {
+  const s = play(25, [['who', 'guy'], ['hop', 11.2], ['face', 'right'], ['act', 0.3]]);
+  assert.ok(s.chars.guy.petT > 0 && s.cats[0].petT > 0 && s.cats[0].state === 'sleep' && !s.chars.guy.carry);
+});
 test('the hand truck gives nobody a ride: with Oded standing on it, Guy can’t wheel it either way', () => {
   for (const dir of ['left', 'right']) {
     const s = G.parseFloor(G.FLOORS[26]), t = s.trucks[0], o = s.chars.oded, g = s.chars.guy;
