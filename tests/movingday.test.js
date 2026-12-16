@@ -70,6 +70,15 @@ const ROUTES = [
   [['who', 'guy'], ['face', 'left'], ['act', 0.2], ['to', 5.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 4.4], ['face', 'left'], ['act', 0.3], ['jump', 'right', 0.9], ['wait', 0.8],
     ['who', 'oded'], ['to', 6.4], ['jump', 'right', 0.6], ['wait', 0.3], ['to', 9.4], ['face', 'right'], ['act', 1.2], ['wait', 3],
     ['who', 'guy'], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]],
+  // the library
+  // 31: slide the ladder along to the gallery and climb it
+  [['who', 'guy'], ['to', 2.6], ['face', 'right'], ['act', 0.3], ['to', 11.3], ['jump'], ['wait', 1.6], ['to', 16], ['who', 'oded'], ['to', 10.6], ['face', 'right'], ['jump'], ['wait', 1.8], ['to', 15.5]],
+  // 32: Oded tips the bookcase into a bridge
+  [['who', 'oded'], ['to', 5.4], ['face', 'right'], ['act', 0.8], ['hop', 17.5], ['who', 'guy'], ['hop', 17.5]],
+  // 33: up the rolling ladder, then the bookcase bridge
+  [['who', 'oded'], ['to', 2.6], ['face', 'right'], ['act', 0.3], ['to', 6], ['jump'], ['wait', 1.8], ['to', 8.4], ['face', 'right'], ['act', 0.8], ['hop', 17.5], ['who', 'guy'], ['to', 5.3], ['face', 'right'], ['jump'], ['wait', 1.6], ['hop', 17.5]],
+  // 34: the ladder out of the way, the bookcase down, then the boxes from the gallery in order
+  [['who',  'oded'],  ['to',  15.4],  ['face',  'left'],  ['act',  0.8],  ['who',  'guy'],  ['to',  13.2],  ['face',  'left'],  ['act',  0.3],  ['to',  7],  ['who',  'oded'],  ['act',  0.8],  ['who',  'guy'],  ['jump'],  ['wait',  1.6],  ['to',  4.6],  ['face',  'left'],  ['act',  0.3],  ['hop',  17.6],  ['act',  0.3],  ['hop',  8],  ['jump'],  ['wait',  1.6],  ['to',  3.6],  ['face',  'left'],  ['act',  0.3],  ['hop',  17.6],  ['act',  0.3],  ['hop',  8],  ['jump'],  ['wait',  1.6],  ['to',  2.6],  ['face',  'left'],  ['act',  0.3],  ['hop',  17.6],  ['act',  0.3],  ['who',  'oded'],  ['to',  16.8]],
 ];
 const SHORTCUTS = [
   [1, 'up the terrace without the ladder', [['who', 'oded'], ['to', 2], ['face', 'left'], ['act', 0.3], ['hop', 12], ['act', 0.3], ['who', 'guy'], ['hop', 12]]],
@@ -98,6 +107,9 @@ const SHORTCUTS = [
   [27, 'Guy carries the sofa alone', [['who', 'guy'], ['face', 'right'], ['act', 0.3], ['face', 'left'], ['act', 0.4], ['to', 4.6], ['face', 'right'], ['act', 0.3], ['hold', 'right', 4], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 17]]],
   [28, 'box 3 first', [['who', 'guy'], ['to', 5.4], ['face', 'right'], ['act', 0.3], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]]],
   [29, 'the fragile box loaded with the cat still in the van', [['who', 'guy'], ['face', 'left'], ['act', 0.2], ['to', 5.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 4.4], ['face', 'left'], ['act', 0.3], ['jump', 'right', 0.9], ['wait', 0.8], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 6.4], ['jump', 'right', 0.6], ['hop', 17]]],
+  [31, 'Guy jumps the gap', [['who', 'guy'], ['to', 5.3], ['jump', 'right', 0.6], ['wait', 1], ['to', 17.5]]],
+  [32, 'Guy jumps up to the gallery without the ladder', [['who', 'guy'], ['to', 5.4], ['jump', 'right', 0.6], ['wait', 1], ['hop', 17.5]]],
+  [33, 'the bookcase tipped onto the ladder', [['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 17.6], ['who', 'guy'], ['hop', 17.6]]],
   [17, 'Guy holds the light button himself', [['switch'], ['jumpto:6'], ['switch'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
 ];
 
@@ -155,6 +167,19 @@ test('a big olive bin: Guy can carry it empty; set down on a full net it fills, 
     s = play(2, [...fill, ['act', 0.3]]);
     assert.ok(!s.chars.guy.carry && s.say && s.say.what === 'heavy', 'full, it’s too heavy for Guy');
   } finally { f.map = map; }
+});
+test('in the library: a rolling ladder only slides along its rail; a bookcase only Oded tips, onto clear floor', () => {
+  let s = play(30, [['who', 'guy'], ['to', 2.6], ['face', 'right'], ['act', 0.3], ['to', 6]]);
+  assert.ok(s.chars.guy.slide && Math.abs(s.ladders[0].x - s.chars.guy.x - s.ladders[0].off) < 0.01 && s.ladders[0].x > 5 * G.TILE, 'it went along with Guy');
+  s = play(30, [['who', 'guy'], ['to', 2.6], ['face', 'right'], ['act', 0.3], ['act', 0.3], ['to', 6]]);
+  assert.ok(!s.chars.guy.ladder && !s.chars.guy.slide && s.ladders[0].x < 4 * G.TILE, 'let go of, it stays; it can\u2019t be picked up');
+  s = play(31, [['who', 'guy'], ['to', 5.4], ['face', 'right'], ['act', 0.8]]);
+  assert.ok(!s.cases[0].dir && s.say.what === 'caseLight', 'Guy only rocks it');
+  s = play(33, [['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8]]);
+  assert.ok(!s.cases[0].dir && s.say.what === 'caseRoom', 'not onto the ladder');
+  s = play(31, [['who', 'oded'], ['to', 5.4], ['face', 'right'], ['act', 0.8]]);
+  assert.strictEqual(JSON.stringify(s.cases[0].cells), '[7,8,9,10,11]');
+  assert.ok(s.tiles[7].slice(7, 12).every(t => t === '=') && s.tiles[3][6] === '.', 'it lies across the gap where it stood up');
 });
 test('the hand truck gives nobody a ride: with Oded standing on it, Guy can’t wheel it either way', () => {
   for (const dir of ['left', 'right']) {
