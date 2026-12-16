@@ -3147,6 +3147,21 @@ const Sound = (() => {
   return { set: v => { on = v; }, play: n => { if (on && FX[n]) try { FX[n](); } catch (e) {} } };
 })();
 
+const GROVE_WORDS = {
+  floorDone: { en: 'Done here in the olive grove!', he: 'סיימנו כאן בכרם הזיתים!', es: '¡Listo aquí en el olivar!' },
+  next: { en: 'On through the grove', he: 'ממשיכים בכרם הזיתים', es: 'Seguir por el olivar' },
+  toHouse: { en: 'On to moving day', he: 'ממשיכים למעבר הדירה', es: 'A la mudanza' },
+  restart: { en: 'Start this part again', he: 'להתחיל את החלק הזה מחדש', es: 'Empezar esta parte otra vez' },
+  look: { en: 'Hold to see the whole grove', he: 'להחזיק כדי לראות את כל הכרם', es: 'Mantén para ver todo el olivar' },
+  ouch: { en: 'Ouch! Back to the start…', he: 'אוי! חוזרים להתחלה…', es: '¡Ay! De vuelta al principio…' },
+  fell: { en: 'Down the hole! Back to the start…', he: 'נפלו לבור! חוזרים להתחלה…', es: '¡Al agujero! De vuelta al principio…' },
+};
+// the keys line in the grove: the same, with the grove for the floor
+const GROVE_KEYS = {
+  en: [['see the whole floor', 'see the whole grove'], ['Enter next floor', 'Enter go on']],
+  he: [['לראות את כל הקומה', 'לראות את כל הכרם'], ['Enter לקומה הבאה', 'Enter ממשיכים']],
+  es: [['ver todo el piso', 'ver todo el olivar'], ['Enter siguiente piso', 'Enter seguir']],
+};
 const STRINGS = {
   back: { en: 'All Games', he: 'כל המשחקים', es: 'Todos los juegos' },
   sound: { en: 'Sound', he: 'צליל', es: 'Sonido' },
@@ -3208,7 +3223,14 @@ createApp({
     const lang = ref('en'), soundOn = ref(true), stickRight = ref(false), twoP = ref(false), floor = ref(0), done = ref({}), won = ref(false), active = ref('guy'), lostKind = ref(null);
     const held = ref({ left: false, right: false });
     const canvasEl = ref(null), stageEl = ref(null);
-    const T = k => STRINGS[k][lang.value] || STRINGS[k].en;
+    // (in the olive grove the words are about the grove, not about a floor of a house)
+    const T = k => {
+      const f = FLOORS[floor.value], g = f && f.grove, out = g && GROVE_WORDS[k] ? GROVE_WORDS[k] : STRINGS[k];
+      if (g && k === 'next' && !(FLOORS[floor.value + 1] || {}).grove) return L(GROVE_WORDS.toHouse);
+      let t = out[lang.value] || out.en;
+      if (g && (k === 'keys' || k === 'keys2')) for (const [a, b] of GROVE_KEYS[lang.value] || []) t = t.replace(a, b);
+      return t;
+    };
     const L = o => o[lang.value] || o.en;
     const isRTL = computed(() => lang.value === 'he');
     // (on the page itself: the element the app is mounted on keeps the attributes it started with)
