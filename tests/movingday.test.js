@@ -6,7 +6,7 @@ const ROUTES = [
   // the olive grove
   [['who', 'guy'], ['to', 3.4], ['face', 'right'], ['act', 0.3], ['hop', 12.5], ['face', 'right'], ['act', 1], ['who', 'oded'], ['hop', 12]],
   [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['who', 'oded'], ['to', 2], ['face', 'left'], ['act', 0.3], ['to', 9.5], ['jump'], ['wait', 1.5], ['to', 11.6], ['act', 0.3], ['who', 'guy'], ['to', 9.5], ['jump'], ['wait', 1.5], ['to', 12.5]],
-  [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 8.2], ['act', 0.3], ['who', 'oded'], ['to', 8.0], ['face', 'right'], ['act', 1.5], ['to', 8.6], ['face', 'right'], ['act', 0.3], ['to', 12.4], ['act', 0.3], ['who', 'guy'], ['to', 13.5]],
+  [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['who', 'oded'], ['to', 8.0], ['face', 'right'], ['act', 1.5], ['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 8.5], ['act', 0.3], ['to', 12.4], ['act', 0.3], ['who', 'oded'], ['to', 13.5]],
   [['who', 'guy'], ['to', 4.1], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['face', 'right'], ['act', 0.3], ['to', 13], ['act', 0.3], ['to', 1.5], ['face', 'right'], ['act', 0.3], ['to', 4.3], ['act', 0.3], ['who', 'oded'], ['to', 9], ['face', 'left'], ['act', 1.5], ['to', 6.4], ['face', 'left'], ['act', 0.3], ['to', 12.6], ['face', 'right'], ['act', 0.3], ['who', 'guy'], ['to', 14]],
   [['who', 'guy'], ['to', 9.8], ['face', 'left'], ['act', 0.3], ['hold', 'left', 3], ['act', 1.5], ['to', 16.5], ['who', 'oded'], ['to', 4.9], ['face', 'left'], ['act', 0.3], ['hold', 'right', 4], ['wait', 1], ['hold', 'left', 4], ['wait', 1], ['hold', 'right', 4], ['wait', 1]],
   [['who', 'oded'], ['to', 4.0], ['face', 'right'], ['act', 1.5], ['who', 'guy'], ['to', 4.6], ['face', 'right'], ['act', 0.3], ['to', 7.5], ['act', 2.5], ['who', 'oded'], ['to', 2.0], ['face', 'left'], ['act', 0.3], ['to', 13.5], ['act', 0.3], ['who', 'guy'], ['to', 14.5]],
@@ -110,10 +110,23 @@ for (const [fi, what, moves] of SHORTCUTS) test(`floor ${fi + 1}: no shortcut ($
 test('in the grove: Guy is too light to shake a tree; a crate shaken down falls past whoever is under it', () => {
   let s = play(2, [['who', 'guy'], ['to', 8], ['face', 'right'], ['act', 0.3]]);
   assert.strictEqual(s.say && s.say.what, 'light');
-  assert.ok(s.crates[0].y < 5 * G.TILE);
-  s = play(2, [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 8.2], ['act', 0.3], ['to', 9.5], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5], ['who', 'guy'], ['hold', 'left', 0.8]]);
+  const getLow = [['who', 'guy'], ['to', 4.1], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['face', 'right'], ['act', 0.3], ['to', 13], ['act', 0.3], ['to', 1.5], ['face', 'right'], ['act', 0.3], ['to', 4.3], ['act', 0.3]];
+  s = play(3, [...getLow, ['to', 5.6], ['who', 'oded'], ['to', 9], ['face', 'left'], ['act', 1.5], ['who', 'guy'], ['hold', 'right', 0.8]]);
+  const g = s.chars.guy, c = s.crates[0];
   assert.ok(!s.lost, 'the net caught it');
-  assert.ok(s.chars.guy.x + s.chars.guy.w < s.crates[0].x, 'Guy stepped out from under it and can walk away');
+  assert.ok(c.y + c.h > 10.9 * G.TILE && g.x > c.x + c.w, 'it landed beside Guy, who walks away');
+});
+test('in the grove: olives shaken from a tree fill a spread net, and an empty crate brought to it is filled', () => {
+  let s = play(2, [['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5]]);
+  assert.strictEqual(s.say && s.say.what, 'netFirst', 'with no net they fall in the grass');
+  assert.ok(!s.scene.find(t => t.olives).picked, 'and the tree still has them');
+  const shaken = [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5]];
+  s = play(2, [...shaken, ['who', 'guy'], ['to', 8.6], ['face', 'right'], ['act', 0.3]]);
+  assert.ok(s.nets[0].olives && !s.chars.guy.net, 'a full net can\u2019t be rolled up');
+  s = play(2, [['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 12.4], ['act', 0.3]]);
+  assert.strictEqual(s.van.loaded.length, 0, 'an empty crate isn\u2019t loaded');
+  s = play(2, [...shaken, ['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 8.5], ['act', 0.3]]);
+  assert.ok(s.chars.guy.carry && s.chars.guy.carry.olive && !s.nets[0].olives, 'filled, and still carried');
 });
 test('in the grove: a ladder stood up short of a wall slides against it to be climbed, and is pulled up after them', () => {
   let s = play(1, [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 8.3], ['act', 0.3], ['jump'], ['wait', 1.5]]);
