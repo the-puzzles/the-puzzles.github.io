@@ -1947,8 +1947,9 @@ function drawWorker(ctx, k, cx, feet, face, scale) {
   const im = IMG[k], w = im.naturalWidth * scale, h = im.naturalHeight * scale;
   ctx.save(); if (face < 0) { ctx.translate(2 * cx, 0); ctx.scale(-1, 1); } ctx.drawImage(im, cx - w / 2, feet - h, w, h); ctx.restore();
 }
-// each walks at the pace of its own steps (the net carrier has only two pictures, so he takes his steps slowly)
-const PACE = { walker: [30, 10, 6], Net: [13, 11, 2], Ladder: [20, 13, 3] };
+// each walks at the pace of its own steps: [speed, distance between pictures, pictures], about seven pictures a
+// second, so their feet keep up with the ground going by
+const PACE = { walker: [30, 4.5, 6], Net: [20, 3, 2], Ladder: [22, 3.2, 3] };
 const paceOf = kind => PACE[kind === 'walker' ? 'walker' : kind.endsWith('Net') ? 'Net' : 'Ladder'];
 const workerFrame = (kind, u) => { const [, step, n] = paceOf(kind); return kind + Math.floor(u / step) % n; };
 function drawWorkers(ctx, s) {
@@ -2002,7 +2003,7 @@ function drawScene(ctx, s, front = false) {
     if (!!o.front !== front) continue;
     const feet = (o.row || ROWS - 1) * TILE + 1, cx = (o.col + 0.5) * TILE;
     // (the one who holds the gate walks there)
-    if (o.what === 'person' && o.job === 'gate') drawWorker(ctx, o.going ? 'walker' + Math.floor(Math.abs((o.x ?? 0) - (o.col + 0.5) * TILE) / 8) % 6 : 'walker2', o.x ?? (o.col + 0.5) * TILE, feet, o.face || 1, 0.66);
+    if (o.what === 'person' && o.job === 'gate') drawWorker(ctx, o.going ? 'walker' + Math.floor(Math.abs((o.x ?? 0) - (o.col + 0.5) * TILE) / 4.5) % 6 : 'walker2', o.x ?? (o.col + 0.5) * TILE, feet, o.face || 1, 0.66);
     else if (o.what === 'person') drawPerson(ctx, o, s.won && s.birthday ? 4 : s.t - (o.liftT ?? -9) < BIN_LIFT_T ? 3 : s.t - o.greetT < 2.5 ? 1 : POSE[o.pose || 'idle']);
     else if (['picnic', 'donkey', 'press', 'basket', 'net', 'cake'].includes(o.what)) {
       const k = o.what === 'cake' ? (s.won && s.wonT > 3 ? 'cakeOut' : 'cakeLit') : o.what, im = IMG[k]; if (!ready(k)) continue;
