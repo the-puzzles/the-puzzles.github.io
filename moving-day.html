@@ -120,7 +120,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         </div>
       </div>
       <div class="desk-foot">
-        <span class="tip">{{ L(FLOORS[floor].tip) }}</span>
+        <span class="tip">{{ tipText }}</span>
         <span class="controls">
           <button class="btn" @click="restart">↺ {{ T('restart') }}</button>
           <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
@@ -140,7 +140,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <button v-if="showFull" class="pb small" @click="toggleFull" :aria-label="T('full')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path v-if="!isFull" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path v-else d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     </div>
     <div v-if="fullHelp && !menuOpen" class="toast" style="pointer-events: auto" @click="fullHelp = false">{{ fullHelp }}</div>
-    <div v-if="tipShown && !menuOpen" class="toast">{{ L(FLOORS[floor].tip) }}</div>
+    <div v-if="tipShown && !menuOpen" class="toast">{{ tipText }}</div>
     <!-- a stick at the bottom middle: slide left or right to walk, without lifting it to change direction; flick up to jump -->
     <div class="hud hud-left">
       <div class="movepad" :class="{ on: pad.on }" @pointerdown.prevent="padDown" @pointermove="padMove" @pointerup="padUp" @pointercancel="padUp" :aria-label="T('left') + ' / ' + T('right') + ' / ' + T('jump')">
@@ -165,7 +165,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <div class="floors">
         <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i); menuOpen = false">{{ i + 1 }}</button>
       </div>
-      <div class="tip">{{ L(FLOORS[floor].name) }}: {{ L(FLOORS[floor].tip) }}</div>
+      <div class="tip">{{ L(FLOORS[floor].name) }}: {{ tipText }}</div>
       <div class="row">
         <button class="btn" @click="restart(); menuOpen = false">↺ {{ T('restart') }}</button>
         <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
@@ -2889,6 +2889,7 @@ const STRINGS = {
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
   twoP: { en: '👥 2 players', he: '👥 2 שחקנים', es: '👥 2 jugadores' },
+  keysWho: { en: 'The arrows move {a} and W A S D move {b} (Tab swaps them).', he: 'החיצים מזיזים את {a} ו־W A S D את {b} (Tab מחליף ביניהם).', es: 'Las flechas mueven a {a} y W A S D a {b} (Tab los intercambia).' },
   twoPlaying: { en: 'Two players', he: 'שני שחקנים', es: 'Dos jugadores' },
   keys2: { en: '{a}: ← → walk · ↑ jump · ↓ crate — {b}: A D walk · W jump · S crate — Tab swaps them — hold V see the whole floor · R restart · Enter next floor', he: '{a}: ← → הליכה · ↑ קפיצה · ↓ ארגז — {b}: A D הליכה · W קפיצה · S ארגז — Tab מחליף ביניהם — להחזיק V לראות את כל הקומה · R מחדש · Enter לקומה הבאה', es: '{a}: ← → caminar · ↑ saltar · ↓ caja — {b}: A D caminar · W saltar · S caja — Tab los intercambia — mantén V para ver todo el piso · R reiniciar · Enter siguiente piso' },
   playing: { en: 'Moving {who}', he: 'זז עכשיו: {who}', es: 'Moviendo a {who}' },
@@ -3024,6 +3025,14 @@ createApp({
     const keys2 = { guy: {}, oded: {} };
     // (Tab swaps them: the arrows take the other one, W A S D the first)
     const arrowsFor = ref('guy'), wasdFor = computed(() => arrowsFor.value === 'guy' ? 'oded' : 'guy');
+    // a floor's tip, and with two players the keys in it for both: ↓ or S, ↑ or W, and who has which keys in place of
+    // switching between them
+    const tipText = computed(() => {
+      const t = L(FLOORS[floor.value].tip); if (!both.value) return t;
+      const whose = T('keysWho').replace('{a}', T(arrowsFor.value)).replace('{b}', T(wasdFor.value));
+      return t.replace(/↓ (or|או|o) X/g, '↓ $1 S').replace(/↑ (or|או|o) (Space|רווח|Espacio)/g, '↑ $1 W').replace(/↑(?! (or|או|o) W)/g, '↑ / W').replace(/← →/g, '← → / A D')
+        .replace(/Tab \((or|או|o) ⇄\) (switches|מחליף|cambia)\./, (m, ...g) => g.at(-1).slice(g.at(-2) - 2, g.at(-2)) === ': ' ? whose[0].toLowerCase() + whose.slice(1) : whose).replace(/(Switch between Guy and Oded|מחליפים בין גיא לעודד|Cambia entre Guy y Oded) (with|עם|con) Tab \((or the|או הכפתור|o el botón) ⇄( button)?\)\./, whose);
+    });
     const keysText = computed(() => both.value ? T('keys2').replace('{a}', T(arrowsFor.value)).replace('{b}', T(wasdFor.value)) : T('keys'));
     function toggleTwo() { twoP.value = !twoP.value; keys2.guy = {}; keys2.oded = {}; for (const k in keys) keys[k] = false; save(); }
     const hold = (k, v) => { held.value = { ...held.value, [k]: v }; };
@@ -3166,7 +3175,7 @@ createApp({
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove);
     return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, tipText, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
