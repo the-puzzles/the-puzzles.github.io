@@ -196,6 +196,20 @@ test('in the library: a pile of books goes only into the gap of its own colour',
   s = play(33, [...up, ['to', 10.7], ['face', 'right'], ['act', 0.5]]);
   assert.ok(!s.chars.guy.carry && s.slots.find(sl => sl.book === 2).filled && s.crates.length === 1, 'into the blue one, and gone from the floor');
 });
+test('a pile of books on the ledge a step below the fallen bookcase can still be picked up, and shelved from up there', () => {
+  // floor 35: the bookcase down as a bridge, Guy hands the blue pile to Oded, who carries it to the bridge's far end
+  const r = ROUTES[34], bridge = r.slice(0, r.findIndex((m, i) => i > 30 && m[0] === 'hop' && m[1] === 18.2));
+  const atEnd = [...bridge, ['who', 'guy'], ['to', 9.0], ['face', 'left'], ['act', 0.5], ['to', 10.6], ['who', 'oded'], ['to', 8.6], ['face', 'left'], ['act', 0.6], ['hop', 16.6], ['face', 'right']];
+  let s = play(34, [...atEnd, ['act', 0.6]]);
+  assert.ok(!s.chars.oded.carry && s.slots.every(sl => sl.filled), 'into the gap a step down');
+  // dropped into the gap between the bridge's end and the wall, too narrow for either of them to stand beside it
+  s = play(34, atEnd);
+  const pile = s.chars.oded.carry; s.chars.oded.carry = null; pile.held = false;
+  Object.assign(pile, { x: 17.36 * G.TILE, y: 8 * G.TILE - pile.h - 0.5, vy: 0 });
+  for (let i = 0; i < 60; i++) G.step(s, {});
+  G.act(s);
+  assert.equal(s.chars.oded.carry, pile, 'Oded reaches down for it');
+});
 test('next to the cat, with nothing to pick up, they pet it, and it sleeps on', () => {
   const s = play(25, [['who', 'guy'], ['hop', 11.2], ['face', 'right'], ['act', 0.3]]);
   assert.ok(s.chars.guy.petT > 0 && s.cats[0].petT > 0 && s.cats[0].state === 'sleep' && !s.chars.guy.carry);
