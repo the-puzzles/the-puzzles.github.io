@@ -31,6 +31,7 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
 .who-btn { border: 2px solid #30363d; background: #161b22; color: #c9d1d9; border-radius: 999px; padding: 3px 12px; font-weight: 800; cursor: pointer; }
 .who-btn.guy.on { border-color: #38bdf8; color: #38bdf8; }
 .who-btn.oded.on { border-color: #f87171; color: #f87171; }
+.who-btn.two.on { border-color: #facc15; color: #facc15; }
 
 /* ── the computer: a slim header, the biggest stage the window allows, the keyboard ── */
 .desk { width: min(1100px, 100%); display: flex; flex-direction: column; gap: 8px; }
@@ -106,8 +107,9 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <div class="desk-status">
         <span class="status">{{ statusText }}</span>
         <span v-if="hasTwo" class="who">
-          <button class="who-btn guy" :class="{ on: active === 'guy' }" @click="pick('guy')">{{ T('guy') }}</button>
-          <button class="who-btn oded" :class="{ on: active === 'oded' }" @click="pick('oded')">{{ T('oded') }}</button>
+          <button class="who-btn guy" :class="{ on: both || active === 'guy' }" @click="pick('guy')">{{ T('guy') }}</button>
+          <button class="who-btn oded" :class="{ on: both || active === 'oded' }" @click="pick('oded')">{{ T('oded') }}</button>
+          <button class="who-btn two" :class="{ on: twoP }" @click="toggleTwo" :title="T('keys2')">{{ T('twoP') }}</button>
         </span>
       </div>
       <div class="stage" ref="stageEl">
@@ -124,7 +126,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
           <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
         </span>
       </div>
-      <div class="desk-foot"><span class="keys">{{ T('keys') }}</span></div>
+      <div class="desk-foot"><span class="keys">{{ T(both ? 'keys2' : 'keys') }}</span></div>
     </div>
   </template>
   <!-- the phone -->
@@ -482,10 +484,12 @@ function step(s, input) {
     d.open = blocked ? d.open : Math.max(0, Math.min(1, d.open + (want ? 4 : -4) * STEP));
     if (before === 0 && d.open > 0) s.events.push('door');
   }
-  if (s.pair) walkPair(s, input);
+  // (two players on one keyboard: input.each has each one's own keys; carrying the sofa, either moves it)
+  const each = input.each;
+  if (s.pair) walkPair(s, each ? { left: Object.values(each).some(i => i.left), right: Object.values(each).some(i => i.right) } : input);
   for (const ch of charList(s)) {
     const k = CHAR[ch.who], mine = ch.who === s.active;
-    const dir = mine && !ch.opening && !ch.sofa ? (input.right ? 1 : 0) - (input.left ? 1 : 0) : 0;
+    const own = each ? each[ch.who] || {} : mine ? input : {}, dir = !ch.opening && !ch.sofa ? (own.right ? 1 : 0) - (own.left ? 1 : 0) : 0;
     // kneeling at a crate, opening it: what was inside comes out at the end
     if (ch.opening && s.t - ch.openT >= OPEN_T) {
       const c = ch.opening; c.opened = true; ch.opening = null;
@@ -1943,9 +1947,9 @@ const HINT = {
 // what the action button shows on a phone: what it will do here
 const ACT_ICON = { ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒' };
 const actIconOf = s => { const h = s && groveHint(s); return h && h.what !== 'climb' ? ACT_ICON[h.thing] : '📦'; };
-function drawHint(ctx, s, L, phone) {
+function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   const h = groveHint(s); if (!h) return;
-  const word = L(HINT[h.what]), key = h.what === 'climb' ? '↑' : phone ? ACT_ICON[h.thing] : '↓', rtl = /[\u0590-\u05FF]/.test(word);
+  const word = L(HINT[h.what]), key = h.what === 'climb' ? keys[1] : phone ? ACT_ICON[h.thing] : keys[0], rtl = /[\u0590-\u05FF]/.test(word);
   const y = h.y - 4 + Math.sin(s.t * 5) * 2;
   ctx.save(); ctx.font = 'bold 9px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.direction = rtl ? 'rtl' : 'ltr';
   const tw = ctx.measureText(word).width, w = tw + 30, x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, h.x));
@@ -2884,12 +2888,15 @@ const STRINGS = {
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
+  twoP: { en: '👥 2 players', he: '👥 2 שחקנים', es: '👥 2 jugadores' },
+  twoPlaying: { en: 'Two players', he: 'שני שחקנים', es: 'Dos jugadores' },
+  keys2: { en: 'Guy: ← → walk · ↑ jump · ↓ crate — Oded: A D walk · W jump · S crate — hold V see the whole floor · R restart · Enter next floor', he: 'גיא: ← → הליכה · ↑ קפיצה · ↓ ארגז — עודד: A D הליכה · W קפיצה · S ארגז — להחזיק V לראות את כל הקומה · R מחדש · Enter לקומה הבאה', es: 'Guy: ← → caminar · ↑ saltar · ↓ caja — Oded: A D caminar · W saltar · S caja — mantén V para ver todo el piso · R reiniciar · Enter siguiente piso' },
   playing: { en: 'Moving {who}', he: 'זז עכשיו: {who}', es: 'Moviendo a {who}' },
 };
 
 createApp({
   setup() {
-    const lang = ref('en'), soundOn = ref(true), stickRight = ref(false), floor = ref(0), done = ref({}), won = ref(false), active = ref('guy'), lostKind = ref(null);
+    const lang = ref('en'), soundOn = ref(true), stickRight = ref(false), twoP = ref(false), floor = ref(0), done = ref({}), won = ref(false), active = ref('guy'), lostKind = ref(null);
     const held = ref({ left: false, right: false });
     const canvasEl = ref(null), stageEl = ref(null);
     const T = k => STRINGS[k][lang.value] || STRINGS[k].en;
@@ -2964,7 +2971,7 @@ createApp({
       if (note.value) return '⚠️ ' + note.value;
       if (keyState.value === 'locked') return '🔒 ' + T('locked');
       if (keyState.value === 'found') return '🔑 ' + T('gotKey');
-      return L(FLOORS[floor.value].name) + (hasTwo.value ? ' · ' + T('playing').replace('{who}', T(active.value)) : '');
+      return L(FLOORS[floor.value].name) + (hasTwo.value ? ' · ' + (both.value ? T('twoPlaying') : T('playing').replace('{who}', T(active.value))) : '');
     });
     // the phone's stick and buttons change sides (the stick is for the left thumb unless they'd rather the right)
     function swapSides() { stickRight.value = !stickRight.value; save(); }
@@ -2976,7 +2983,7 @@ createApp({
         const was = v.grove ? 0 : FLOORS.filter(f => f.grove).length;
         if (v.done) done.value = Object.fromEntries(Object.keys(v.done).map(k => [+k + was, true]));
         if (typeof v.sound === 'boolean') soundOn.value = v.sound;
-        stickRight.value = v.stickRight === true;
+        stickRight.value = v.stickRight === true; twoP.value = v.twoP === true;
         if (Number.isInteger(v.floor) && FLOORS[v.floor + was]) floor.value = v.floor + was;
       } catch (e) {}
       // the gallery passes its language along
@@ -2984,7 +2991,7 @@ createApp({
       if (STRINGS.back[q]) lang.value = q;
       Sound.set(soundOn.value);
     }
-    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ grove: true, lang: lang.value, done: done.value, sound: soundOn.value, stickRight: stickRight.value, floor: floor.value })); } catch (e) {} };
+    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ grove: true, lang: lang.value, done: done.value, sound: soundOn.value, stickRight: stickRight.value, twoP: twoP.value, floor: floor.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
       // the house floors keep the room they had before the grove came first
@@ -3006,10 +3013,16 @@ createApp({
       const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.set('lang', l); history.replaceState(history.state, '', u); }
     };
     const toggleSound = () => { soundOn.value = !soundOn.value; Sound.set(soundOn.value); save(); };
-    const doJump = () => { if (s) { jump(s); buzz(); } };
-    const doAct = () => { if (s) { act(s); buzz(); } };
+    // (with two players each key says whose it is: that one becomes the one the game is about, for its hints and notes)
+    const take = who => { if (who && s.chars[who]) { s.active = who; active.value = who; } };
+    const doJump = who => { if (s) { take(who); jump(s); buzz(); } };
+    const doAct = who => { if (s) { take(who); act(s); buzz(); } };
     const doSwitch = () => { if (s) { switchChar(s); active.value = s.active; } };
-    const pick = who => { if (s && s.chars[who] && s.active !== who) doSwitch(); };
+    const pick = who => { if (s && s.chars[who] && s.active !== who && !both.value) doSwitch(); };
+    // on a computer, two players at one keyboard: Guy on the arrows, Oded on W A S D (a phone has one set of buttons)
+    const both = computed(() => twoP.value && !phone.value && hasTwo.value);
+    const keys2 = { guy: {}, oded: {} };
+    function toggleTwo() { twoP.value = !twoP.value; keys2.guy = {}; keys2.oded = {}; for (const k in keys) keys[k] = false; save(); }
     const hold = (k, v) => { held.value = { ...held.value, [k]: v }; };
     // the phone's movement pad: where the thumb first lands sets the way (left or right of the pad's middle), and
     // sliding it past where it landed turns that way; the knob follows the thumb a little
@@ -3055,6 +3068,17 @@ createApp({
     function onKey(e, down) {
       const k = e.key;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Tab'].includes(k)) e.preventDefault();
+      if (both.value) {
+        const lk = k.length === 1 ? k.toLowerCase() : k;
+        const who = { ArrowLeft: 'guy', ArrowRight: 'guy', ArrowUp: 'guy', ArrowDown: 'guy', a: 'oded', d: 'oded', w: 'oded', s: 'oded' }[lk];
+        if (who) {
+          const move = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' }[lk];
+          if (move) keys2[who][move] = down;
+          else if (down && !e.repeat) (lk === 'ArrowUp' || lk === 'w' ? doJump : doAct)(who);
+          return;
+        }
+        if (k === 'Tab') return;
+      }
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = down;
       if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = down;
       if ((k === 'v' || k === 'V') && !down) overview.value = false;
@@ -3072,7 +3096,7 @@ createApp({
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, last ? (ts - last) / 1000 : 0); last = ts;
       acc += dt;
-      const input = { left: keys.left || held.value.left, right: keys.right || held.value.right };
+      const input = both.value ? { each: { guy: { ...keys2.guy }, oded: { ...keys2.oded } } } : { left: keys.left || held.value.left, right: keys.right || held.value.right };
       // in Hebrew the arrows on screen keep their direction: the floor itself isn't mirrored
       while (acc >= STEP) { step(s, input); acc -= STEP; }
       for (const ev of s.events) Sound.play(ev);
@@ -3102,12 +3126,15 @@ createApp({
       // on a phone the floor reaches the bottom of the screen, the see-through buttons over its ground
       const room = cv.height;
       // (a phone wider than the floor shows the floor across its whole width, and follows them up and down too)
-      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE)));
+      // (two players: the view keeps both in it, drawing back as they part, as far as the whole floor)
+      const pair = both.value && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded] : null;
+      const span = pair ? Math.abs(pair[0].x - pair[1].x) + 6 * TILE : 0, mid2 = pair ? (pair[0].x + pair[1].x) / 2 + pair[0].w / 2 : 0;
+      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE), pair ? cv.width / span : Infinity));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
       const vw = cv.width / cam.k, vh = cv.height / cam.k;
       // where the view is bigger than the floor, the floor sits in the middle; otherwise it keeps the ground in view
       const fit = (v, lo, size, view) => view >= size - lo ? lo + (size - lo - view) / 2 : Math.max(lo, Math.min(size - view, v));
-      const tx = whole ? fit(0, 0, W, vw) : fit(ch.x + ch.w / 2 - vw / 2, 0, W, vw);
+      const tx = whole ? fit(0, 0, W, vw) : fit((pair ? mid2 : ch.x + ch.w / 2) - vw / 2, 0, W, vw);
       const seen = room / cam.k;
       const ty = phone.value ? (whole || seen >= viewH ? H - seen : Math.max(Math.min(top, H - seen), Math.min(H - seen, ch.y + ch.h / 2 - seen * 0.55))) : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
       cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
@@ -3122,8 +3149,12 @@ createApp({
       // the one you're not moving behind, the one you are in front
       const order = Object.values(s.chars).sort((a, b) => (a.who === s.active) - (b.who === s.active));
       // a wheelbarrow being pushed goes with its pusher, so when they pass each other it's in front of or behind both
-      for (const ch of order) { const b = s.trucks.find(t => t.barrow && t.held === ch); if (b) drawBarrow(ctx, b, s); drawChar(ctx, s, ch, ch.who === s.active && hasTwo.value); }
-      if (s.grove) { drawSceneFront(ctx, s, L); drawHint(ctx, s, L, phone.value); }
+      for (const ch of order) { const b = s.trucks.find(t => t.barrow && t.held === ch); if (b) drawBarrow(ctx, b, s); drawChar(ctx, s, ch, (both.value || ch.who === s.active) && hasTwo.value); }
+      if (s.grove) {
+        drawSceneFront(ctx, s, L);
+        if (!both.value) drawHint(ctx, s, L, phone.value);
+        else { const was = s.active; for (const who of ['guy', 'oded']) { s.active = who; drawHint(ctx, s, L, false, who === 'oded' ? ['S', 'W'] : ['↓', '↑']); } s.active = was; }
+      }
       const icon = actIconOf(s); if (actIcon.value !== icon) actIcon.value = icon;
       if (s.dark && !s.lightsOn) drawDark(ctx, cv, s);
       if (s.won) confetti(ctx, s.wonT);
@@ -3132,7 +3163,7 @@ createApp({
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove);
     return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
