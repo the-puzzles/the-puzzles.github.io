@@ -679,11 +679,17 @@ function updraft(s, b) {
 // hands of their pushing pictures
 const HOLD_GAP = (ch, t) => t && t.barrow ? (ch.who === 'oded' ? 22 : 15) : ch.who === 'oded' ? 32 : 25;
 const DOLLY_CAP = ch => ch.weight >= HEAVY ? 99 : 1;
+// the harvester nearest Guy calls out to him, so it's clear the barrow is the problem and Oded the answer
+function warnHeavy(s, ch) {
+  const cx = ch.x + ch.w / 2, row = Math.round((ch.y + ch.h) / TILE);
+  const p = s.scene.filter(p => p.what === 'person' && (p.row || ROWS - 1) === row).sort((a, b) => Math.abs((a.x ?? (a.col + 0.5) * TILE) - cx) - Math.abs((b.x ?? (b.col + 0.5) * TILE) - cx))[0];
+  if (p && !(p.said === 'askOded' && s.t - p.greetT < 3)) { p.said = 'askOded'; p.greetT = s.t; }
+}
 function grabTruck(s, ch) {
   const feet = ch.y + ch.h, gap = t => ch.face > 0 ? t.x - (ch.x + ch.w) : ch.x - (t.x + t.w);
   const t = s.trucks.find(t => !t.held && t.ground && t.face === ch.face && Math.abs(t.y + t.h - feet) < 4 && gap(t) > -3 && gap(t) < HOLD_GAP(ch, t) + 6);
   if (!t) return false;
-  if (stackOn(s, t) > DOLLY_CAP(ch)) { if (t.barrow) s.say = { what: 'heavy', t: s.t }; s.events.push('nope'); return true; }
+  if (stackOn(s, t) > DOLLY_CAP(ch)) { if (t.barrow) { s.say = { what: 'heavy', t: s.t }; warnHeavy(s, ch); } s.events.push('nope'); return true; }
   const x = t.face > 0 ? t.x - ch.w - HOLD_GAP(ch, t) : t.x + t.w + HOLD_GAP(ch, t);
   if (hits(s, ch, x, ch.y)) return false;
   ch.x = x; ch.dolly = t; t.held = ch;
@@ -1006,6 +1012,7 @@ const SAY = {
   order: { en: 'Red, then peach, then blue!', he: 'אדום, אחר כך אפרסק, ואז כחול!', es: '¡Rojo, luego melocotón y luego azul!' },
   party: { en: 'Everyone’s here, come on!', he: 'כולם כבר כאן, בואו!', es: '¡Ya estamos todos, venid!' },
   here: { en: 'Here you go, it’s in!', he: 'בבקשה, הוא בפנים!', es: '¡Aquí tenéis, ya está dentro!' },
+  askOded: { en: 'Too heavy for you, Guy! Ask Oded.', he: 'כבד מדי בשבילך, גיא! אפשר לבקש מעודד.', es: '¡Pesa demasiado para ti, Guy! Pídeselo a Oded.' },
   thanks: { en: 'Thanks! I’ll hold the gate.', he: 'תודה! השער עליי.', es: '¡Gracias! Os sujeto la verja.' },
   ladder: { en: 'Take the ladder, it’s light.', he: 'קחו את הסולם, הוא קל.', es: 'Coged la escalera, pesa poco.' },
   ladder2: { en: 'Don’t leave the ladder behind!', he: 'אל תשאירו את הסולם מאחור!', es: '¡No dejéis atrás la escalera!' },
