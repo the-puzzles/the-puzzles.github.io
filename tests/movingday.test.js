@@ -305,6 +305,18 @@ test('a crate carried toward the balls shields all the way down', () => {
   }
 });
 
+test('a ball rolling at them makes them flinch, but not with a crate in between to stop it', () => {
+  // floor 7: Guy stands still with the balls coming from the pipe on the right, first in the open, then behind the crate
+  for (const [crate, flinch] of [[false, true], [true, false]]) {
+    const s = G.parseFloor(G.FLOORS[16]), ch = s.chars.guy, c = s.crates[0];
+    s.active = 'guy'; ch.x = 10 * G.TILE; ch.startX = ch.x;
+    c.x = crate ? 11 * G.TILE + 2 : 3 * G.TILE;
+    let scared = false;
+    for (let i = 0; i < 120 * 6; i++) { G.step(s, {}); if (ch.scaredT > 0) scared = true; if (s.lost) break; }
+    assert.strictEqual(scared, flinch, crate ? 'behind the crate' : 'in the open');
+  }
+});
+
 test('a fragile box breaks when it falls, but not onto the mattress', () => {
   // floor 20: the fragile box dropped from the shelf's height onto the floor, then onto the mattress
   for (const [x, breaks] of [[9, true], [5.1, false]]) {
