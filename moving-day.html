@@ -213,7 +213,9 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // tractor wants it full), m an empty big bin (anyone can carry it; filled at a net it's a full one, too heavy to carry)
 // the library: u n a rolling ladder leaning right / left, on a rail along the shelves (it can't be picked up, only
 // slid along, as far as the floor it stands on goes); c a tall bookcase (a column of c, standing on the floor), which
-// only Oded can tip over: it falls the way he pushes and lies there as a bridge as long as it was tall
+// only Oded can tip over: it falls the way he pushes and lies there as a bridge as long as it was tall; f g j a pile
+// of books (in one of three colours: carried like a crate) and q s z the gap on a shelf it goes back into (the same
+// three colours in that order; the door opens once every gap is filled)
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
 const CAT_W = 30, CAT_H = 28, CAT_V = 60, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
@@ -225,7 +227,7 @@ function parseFloor(f) {
     links: f.links || {}, won: false, wonT: 0, lost: false, lostT: 0, active: f.map.join('').includes('G') ? 'guy' : 'oded', events: [],
     creaks: {}, debris: [], seesaws: [], lifts: [], locked: f.map.join('').includes('K'), hasKey: false, found: [],
     mats: [], fans: [], cats: [], trucks: [], sofas: [], lamps: [], switches: [], van: null, pair: null, say: null, dark: !!f.dark, lightsOn: false,
-    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, ladders: [], nets: [], cases: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
+    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
   const liftCells = { P: [], Q: [] }, runs = { M: [], Y: [], V: [] };
   f.map.forEach((row, r) => {
     s.tiles.push([]);
@@ -247,6 +249,8 @@ function parseFloor(f) {
       if (ch === 'U') s.fans.push({ x: x + 1, y: y + TILE - MAT_H, w: TILE - 2, h: MAT_H, dir: 0, weight: 0 });
       if (ch === 'k') s.cats.push({ x: x + (TILE - CAT_W) / 2, y: y + TILE - CAT_H, w: CAT_W, h: CAT_H, vy: 0, ground: true, weight: 1, face: -1, state: 'sleep', t: 0, dist: 0 });
       if (ch === 'H' || ch === 'h') s.ladders.push({ x: x + (TILE - LADDER_W) / 2, y: y + TILE - LADDER_H, w: LADDER_W, h: LADDER_H, face: ch === 'H' ? 1 : -1, held: false });
+      if ('fgj'.includes(ch)) s.crates.push({ x: x + (TILE - CRATE) / 2, y: y + TILE - CRATE, w: CRATE, h: CRATE, vy: 0, held: false, weight: 1, holds: null, opened: false, num: 0, book: 'fgj'.indexOf(ch) + 1 });
+      if ('qsz'.includes(ch)) s.slots.push({ x, y, col: c, row: r, book: 'qsz'.indexOf(ch) + 1, filled: false, t: -9 });
       if (ch === 'u' || ch === 'n') s.ladders.push({ x: x + (TILE - LADDER_W) / 2, y: y + TILE - LADDER_H, w: LADDER_W, h: LADDER_H, face: ch === 'u' ? 1 : -1, held: false, rail: true });
       if (ch === 'c') { s.tiles[r][c] = '|'; const k = s.cases.find(k => k.col === c && k.bottom === r - 1); if (k) k.bottom = r; else s.cases.push({ col: c, top: r, bottom: r, fallT: null, dir: 0 }); }
       if (ch === 'N') s.nets.push({ x: x + (TILE - NET_ROLL) / 2, y: y + TILE - NET_H, w: NET_ROLL, h: NET_H, rolled: true, held: false });
@@ -400,7 +404,7 @@ function act(s) {
   if (ch.ladder) return standLadder(s, ch);
   if (ch.net) return spreadNet(s, ch);
   if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch) || grabRail(s, ch) || tipCase(s, ch))) return;
-  if (ch.carry && fillCrate(s, ch)) return;
+  if (ch.carry && (fillCrate(s, ch) || shelveBooks(s, ch))) return;
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
     const c = ch.carry, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - CRATE - 1;
@@ -647,7 +651,7 @@ function step(s, input) {
   // a floor with the van: everything loaded, and both of them by it
   // (by the tractor is anywhere along it)
   const atVan = ch => ch.ground && Math.abs(ch.y + ch.h - s.van.floor) < 8 && ch.x + ch.w > s.van.x - TILE && ch.x < s.van.x + s.van.w + (s.grove ? 5 : 1) * TILE;
-  if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey)) { s.won = true; s.events.push('win'); if (s.birthday) s.events.push('birthday'); for (const ch of charList(s)) ch.face = 1; }
+  if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.events.push('win'); if (s.birthday) s.events.push('birthday'); for (const ch of charList(s)) ch.face = 1; }
 }
 // the weight on a lift platform: what stands on it, with what stands on that
 function stackOn(s, box) { return restingOn(s, box).reduce((t, o) => t + stackW(s, o), 0); }
@@ -940,6 +944,17 @@ function tipCase(s, ch) {
   for (const l of s.ladders.filter(l => l.rail)) railRange(s, l);
   return true;
 }
+// the gap on a shelf they stand at (or face, just ahead)
+const slotAt = (s, ch) => s.slots.find(sl => !sl.filled && Math.abs(sl.x + TILE / 2 - (ch.x + ch.w / 2 + ch.face * 12)) < 22 && Math.abs(sl.y + TILE - (ch.y + ch.h)) < 6);
+// a pile of books carried to its own gap goes back on the shelf; to a gap of another colour, it won't fit
+function shelveBooks(s, ch) {
+  const c = ch.carry, sl = c.book && slotAt(s, ch);
+  if (!sl) return false;
+  if (sl.book !== c.book) { s.say = { what: 'wrongShelf', t: s.t }; s.events.push('nope'); return true; }
+  sl.filled = true; sl.t = s.t; s.crates = s.crates.filter(o => o !== c);
+  ch.carry = null; ch.putT = s.t; s.events.push('put', 'fill');
+  return true;
+}
 // ── the olive grove ──
 // a crate landing on a spread net is caught
 const onNet = (s, c) => s.nets.some(n => !n.held && !n.rolled && c.x + c.w / 2 > n.x && c.x + c.w / 2 < n.x + n.w && Math.abs(n.y + n.h - (c.y + c.h)) < 8);
@@ -1078,6 +1093,7 @@ function fillCrate(s, ch) {
 function groveHint(s) {
   const ch = s.chars[s.active];
   if (s.grove && ch && ch.ground && ch.carry && ch.carry.fill && !ch.carry.olive && !s.won) { const n = fullNetAt(s, ch); if (n) return { what: 'fill', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 }; }
+  if (s.library && ch && ch.ground && ch.carry && ch.carry.book && !s.won) { const sl = slotAt(s, ch); if (sl && sl.book === ch.carry.book) return { what: 'shelve', thing: 'shelf', x: sl.x + TILE / 2, y: sl.y - 18 }; }
   if (!(s.grove || s.library) || !ch || !ch.ground || ch.climb || ch.carry || ch.dolly || s.won || s.lost) return null;
   const feet = ch.y + ch.h, mid = ch.x + ch.w / 2;
   const k = caseAt(s, ch);
@@ -1738,6 +1754,38 @@ const FLOORS = [
       '#GOu..####....######',
       '####################',
     ] },
+  { name: { en: 'Back on the shelves', he: 'חזרה למדפים', es: 'De vuelta a las estanterías' }, library: true,
+    tip: { en: 'Someone left the books in piles. Carry each pile (↓ or X) to the gap on a shelf marked in its colour and press ↓ or X there. The door opens once every gap is filled.', he: 'מישהו השאיר את הספרים בערימות. סוחבים כל ערימה (↓ או X) לרווח במדף שמסומן בצבע שלה ולוחצים שם ↓ או X. הדלת נפתחת כשכל הרווחים מלאים.', es: 'Alguien dejó los libros en pilas. Lleva cada pila (↓ o X) al hueco de la estantería marcado con su color y pulsa ↓ o X allí. La puerta se abre cuando todos los huecos están llenos.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..........s.......#',
+      '#........#####.....#',
+      '#........#####.....#',
+      '#fg.GO.u.#####.q.E.#',
+      '####################',
+    ] },
+  { name: { en: 'Every book in its place', he: 'כל ספר במקומו', es: 'Cada libro en su sitio' }, library: true,
+    tip: { en: 'Three colours, three gaps, and one of them across the gap. Take the piles up the ladder; Oded can tip the bookcase over to make a bridge, but only once it’s needed.', he: 'שלושה צבעים, שלושה רווחים, ואחד מהם מעבר לתהום. מעלים את הערימות בסולם; עודד יכול להפיל את הכוננית לגשר, אבל רק כשצריך.', es: 'Tres colores, tres huecos, y uno al otro lado del vacío. Sube las pilas por la escalera; Oded puede tumbar la estantería para hacer un puente, pero solo cuando haga falta.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#..........c.......#',
+      '#..........c.......#',
+      '#..........c.......#',
+      '#..........c.......#',
+      '#.......qz.c.....sE#',
+      '#.......####....####',
+      '#.......####....####',
+      '#GOfgj.u####....####',
+      '####################',
+    ] },
   { name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
     tip: { en: 'The boxes of books are up in the gallery, and the van takes them in order: 1, 2, then the fragile one. Oded can tip the bookcase that’s in Guy’s way, but only onto clear floor: the ladder has to move first.', he: 'ארגזי הספרים למעלה ביציע, והמשאית לוקחת אותם לפי הסדר: 1, 2 ואז השביר. עודד יכול להפיל את הכוננית שחוסמת את גיא, אבל רק על רצפה פנויה: קודם צריך להזיז את הסולם.', es: 'Las cajas de libros están en la galería y el camión las carga en orden: 1, 2 y luego la frágil. Oded puede tumbar la estantería que le corta el paso a Guy, pero solo sobre suelo libre: primero hay que mover la escalera.' },
     map: [
@@ -2167,6 +2215,40 @@ function drawRails(ctx, s) {
 // the tall bookcases: standing (rocking a little when Guy tries), toppling over about the foot on the side it was
 // pushed, and lying where it fell with a few books thrown out
 const FALL_T = 0.45;
+// the three colours of books to shelve: the piles and the gaps they go back into
+const BOOK = [null, ['#b91c1c', '#7f1d1d'], ['#1d4ed8', '#1e3a8a'], ['#15803d', '#14532d']];
+// a pile of books lying flat, cx its middle and bottom its foot: covers the crate in the carrying pictures
+function bookPile(ctx, cx, bottom, k, w = 30) {
+  const [c, dark] = BOOK[k], hh = 5.5;
+  for (let i = 0; i < 5; i++) {
+    const bw = w - (i % 2) * 4 - (i === 4 ? 6 : 0), x = cx - bw / 2 + (i % 3 - 1) * 1.5, y = bottom - (i + 1) * hh;
+    ctx.fillStyle = i % 2 ? dark : c; ctx.fillRect(x, y, bw, hh);
+    ctx.fillStyle = '#f3e8c8'; ctx.fillRect(x + bw - 3, y + 1, 2.5, hh - 2);
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(x, y, bw, hh);
+  }
+}
+// a gap on a low shelf: empty, with a tag in its colour and a faint outline of the books it wants; or filled, its
+// books standing in a row (sliding in for a moment)
+function drawSlots(ctx, s) {
+  for (const sl of s.slots) {
+    const [c, dark] = BOOK[sl.book], x = sl.x, y = sl.y;
+    ctx.fillStyle = '#6b4226'; ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = '#24150b'; ctx.fillRect(x + 3, y + 4, TILE - 6, TILE - 9);
+    ctx.fillStyle = '#8a5a34'; ctx.fillRect(x, y + TILE - 5, TILE, 5);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.strokeRect(x, y, TILE, TILE);
+    if (sl.filled) {
+      const p = Math.min(1, (s.t - sl.t) / 0.25);
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 4, TILE - 6, TILE - 9); ctx.clip();
+      for (let i = 0; i < 6; i++) { const h = 17 + (i * 7) % 6; ctx.fillStyle = i % 2 ? dark : c; ctx.fillRect(x + 4 + i * 4, y + TILE - 5 - h + (1 - p) * 20, 3.6, h); }
+      ctx.restore();
+    } else {
+      ctx.setLineDash([2, 2]); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.strokeRect(x + 6, y + 9, TILE - 12, TILE - 15); ctx.setLineDash([]);
+      const pulse = 0.6 + 0.4 * Math.sin(s.t * 4);
+      ctx.globalAlpha = pulse; ctx.fillStyle = c; ctx.fillRect(x + TILE / 2 - 6, y - 2, 12, 5); ctx.globalAlpha = 1;
+      ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(x + TILE / 2 - 6, y - 2, 12, 5);
+    }
+  }
+}
 function drawCases(ctx, s) {
   for (const k of s.cases) {
     const h = (k.bottom - k.top + 1) * TILE, foot = (k.bottom + 1) * TILE;
@@ -2226,10 +2308,10 @@ const HINT = {
   spread: { en: 'spread the net', he: 'לפרוש את הרשת', es: 'extender la red' }, roll: { en: 'roll up', he: 'לגלגל', es: 'enrollar' },
   shake: { en: 'shake', he: 'לנער', es: 'sacudir' }, climb: { en: 'climb', he: 'לטפס', es: 'subir' }, pull: { en: 'pull it up', he: 'למשוך למעלה', es: 'subirla' }, hold: { en: 'hold', he: 'לאחוז', es: 'agarrar' },
   fill: { en: 'fill the crate', he: 'למלא את הארגז', es: 'llenar la caja' },
-  slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
+  slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, shelve: { en: 'put them back', he: 'להחזיר למדף', es: 'colocarlos' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
 };
 // what the action button shows on a phone: what it will do here
-const ACT_ICON = { ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚' };
+const ACT_ICON = { ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
 const actIconOf = s => { const h = s && groveHint(s); return h && h.what !== 'climb' ? ACT_ICON[h.thing] : '📦'; };
 function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   const h = groveHint(s); if (!h) return;
@@ -3017,7 +3099,7 @@ function drawFinds(ctx, s, now) {
 // the exit door (a good head taller than Oded), pipes coming out of the wall, crates and balls
 const EXIT_H = 112;
 function drawArtParts(ctx, s, now) {
-  if (s.library) { drawRails(ctx, s); drawCases(ctx, s); }
+  if (s.library) { drawRails(ctx, s); drawCases(ctx, s); drawSlots(ctx, s); }
   if (s.grove || s.library) drawGroveThings(ctx, s);
   for (const d of Object.values(s.doors)) {
     if (s.grove) { farmGate(ctx, d); continue; }
@@ -3033,7 +3115,7 @@ function drawArtParts(ctx, s, now) {
     ctx.fillStyle = DOOR_COLOR[s.links[b.id] || b.id.toUpperCase()] || '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(b.x + TILE / 2, floor + sunk - h - 6, 3, 0, 7); ctx.fill(); ctx.stroke();
   }
   if (s.exit) {
-    const e = s.exit, im = IMG[s.grove ? (s.locked && !s.hasKey ? 'archShut' : 'archOpen') : s.locked && !s.hasKey ? 'exitClosed' : 'exitOpen'], h = EXIT_H * (s.grove ? 0.95 : 1), w = h * im.naturalWidth / im.naturalHeight;
+    const e = s.exit, im = IMG[s.grove ? (s.locked && !s.hasKey ? 'archShut' : 'archOpen') : (s.locked && !s.hasKey) || s.slots.some(sl => !sl.filled) ? 'exitClosed' : 'exitOpen'], h = EXIT_H * (s.grove ? 0.95 : 1), w = h * im.naturalWidth / im.naturalHeight;
     ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h, w, h);
   }
   for (const p of s.pipes) {
@@ -3051,6 +3133,7 @@ function drawArtParts(ctx, s, now) {
     ctx.save(); leanOnDolly(ctx, s, c);
     // (a big bin looks bigger than the crate it's counted as)
     if (s.grove) { const im = IMG[groveCrate(c)], w = c.w + (c.big ? 20 : 6), h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 1 - h, w, h); }
+    else if (c.book) bookPile(ctx, c.x + c.w / 2, c.y + c.h, c.book);
     else ctx.drawImage(IMG[c.fragile && ready('fragile') ? 'fragile' : 'crate'], c.x - 1, c.y - 1, c.w + 2, c.h + 2);
     crateMarks(ctx, c);
     ctx.restore();
@@ -3095,7 +3178,10 @@ function drawChar(ctx, s, ch, active) {
   // the crate in their arms is the picture's own; in the grove it's covered with the crate they really carry
   // (lifting, the pose has empty hands: the crate rises in them from the floor)
   const lifting = ch.carry && f >= SHEET.lift && f < SHEET.lift + 7, up = lifting ? (f - SHEET.lift) / 6 : 1;
-  if (lifting && !s.grove) { const im = IMG[ch.carry.fragile && ready('fragile') ? 'fragile' : 'crate'], cy = feet - 14 - (ch.h * 0.52 - 14) * up; ctx.drawImage(im, cx + ch.face * 10 - 14, cy - 14, 28, 28); }
+  if (lifting && ch.carry.book) bookPile(ctx, cx + ch.face * 10, feet - (ch.h * 0.52 - 14) * up, ch.carry.book);
+  else if (lifting && !s.grove) { const im = IMG[ch.carry.fragile && ready('fragile') ? 'fragile' : 'crate'], cy = feet - 14 - (ch.h * 0.52 - 14) * up; ctx.drawImage(im, cx + ch.face * 10 - 14, cy - 14, 28, 28); }
+  // (a pile of books covers the crate in the picture)
+  if (ch.carry && ch.carry.book && !lifting) bookPile(ctx, cx + ch.face * 4, feet - ch.h * 0.52 + 16, ch.carry.book, 34);
   if (ch.carry && s.grove) {
     const im = IMG[groveCrate(ch.carry)], w = ch.carry.big ? 40 : 32, h = w * im.naturalHeight / im.naturalWidth, cx2 = cx + ch.face * (lifting ? 10 : 4), cy = feet - 14 - (ch.h * 0.52 - 14) * up;
     ctx.drawImage(im, cx2 - w / 2, cy - h / 2 + 2, w, h);
@@ -3109,7 +3195,7 @@ function drawChar(ctx, s, ch, active) {
     ctx.save(); ctx.translate(cx, feet - ch.h * 0.72); ctx.rotate(-ch.face * 1.2); ctx.drawImage(im, -w / 2, -h * 0.55, w, h); ctx.restore();
   }
   // a numbered or fragile one gets its mark on it
-  else if (ch.carry && !lifting && (ch.carry.num || ch.carry.fragile)) {
+  else if (ch.carry && !lifting && !ch.carry.book && (ch.carry.num || ch.carry.fragile)) {
     const c = ch.carry, cx2 = cx + ch.face * 4, cy = feet - ch.h * 0.52;
     if (c.num) crateMarks(ctx, { x: cx2 - 13, y: cy - 14, w: 26, h: 26, num: c.num });
     else { ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍷', cx2, cy); ctx.textBaseline = 'alphabetic'; }
@@ -3225,6 +3311,7 @@ const STRINGS = {
   sayOrder: { en: 'Box {n} goes in first', he: 'קודם ארגז {n}', es: 'Primero va la caja {n}' },
   say_cat: { en: 'Not with the cat in the van!', he: 'לא כשהחתול במשאית!', es: '¡No con el gato en el camión!' },
   say_heavy: { en: 'Too heavy to lift: the big bins go in the wheelbarrow, and a full one is for Oded', he: 'כבד מדי להרים: המכלים הגדולים נכנסים למריצה, ומריצה מלאה היא בשביל עודד', es: 'Demasiado pesado: los contenedores grandes van en la carretilla, y una llena es cosa de Oded' },
+  say_wrongShelf: { en: 'Those books don’t go here: each pile goes in the gap marked in its colour', he: 'הספרים האלה לא שייכים לכאן: כל ערימה נכנסת לרווח שמסומן בצבע שלה', es: 'Estos libros no van aquí: cada pila va en el hueco marcado con su color' },
   say_caseLight: { en: 'Guy is too light to tip the bookcase over: Oded can', he: 'גיא קל מדי בשביל להפיל את כוננית הספרים: עודד יכול', es: 'Guy pesa poco para tumbar la estantería: Oded sí puede' },
   say_caseRoom: { en: 'No room on the floor for the bookcase to lie down that way', he: 'אין מספיק מקום על הרצפה שהכוננית תשכב לכיוון הזה', es: 'No hay sitio en el suelo para que la estantería caiga hacia ese lado' },
   say_fewOlives: { en: 'Only a few olives fell: Guy is too light to shake the tree properly. That’s a job for Oded', he: 'נפלו רק כמה זיתים: גיא קל מדי בשביל לנער את העץ כמו שצריך. זאת עבודה לעודד', es: 'Solo cayeron unas pocas aceitunas: Guy pesa poco para sacudir bien el árbol. Eso es cosa de Oded' },
