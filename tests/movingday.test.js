@@ -210,6 +210,11 @@ test('a pile of books on the ledge a step below the fallen bookcase can still be
   G.act(s);
   assert.equal(s.chars.oded.carry, pile, 'Oded reaches down for it');
 });
+test('every floor has its own three-letter id, which saves keep', () => {
+  const ids = G.FLOORS.map(f => f.id);
+  assert.ok(ids.every(id => /^[a-z]{3}$/.test(id)), 'three letters');
+  assert.equal(new Set(ids).size, ids.length, 'none used twice');
+});
 test('next to the cat, with nothing to pick up, they pet it, and it sleeps on', () => {
   const s = play(31, [['who', 'guy'], ['hop', 11.2], ['face', 'right'], ['act', 0.3]]);
   assert.ok(s.chars.guy.petT > 0 && s.cats[0].petT > 0 && s.cats[0].state === 'sleep' && !s.chars.guy.carry);
