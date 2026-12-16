@@ -479,6 +479,7 @@ function step(s, input) {
       const far = ch.x + ch.w / 2 < c.x + c.w / 2 ? 1 : -1;
       s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t, n: s.found.length, rest: { x: far > 0 ? c.x + c.w + 9 : c.x - 9, y: c.y + c.h } });
     }
+    if (dir && !ch.climb && ch.ground && !ch.ladder && !ch.dolly) climbDown(s, ch, dir);
     if (ch.climb) { climbStep(s, ch); continue; }
     const speed = k.speed * (ch.carry || ch.ladder ? 0.85 : ch.dolly ? DOLLY_V : 1);
     if (!ch.sofa) ch.vx = dir * speed;
@@ -913,10 +914,17 @@ function ladderTop(s, l, ch) {
   }
   return null;
 }
+// walking off a ledge onto the top of the ladder that stands against it: they climb down it, facing it, to its foot
+function climbDown(s, ch, dir) {
+  const l = ladderBelow(s, ch), top = l && ladderTop(s, l, ch);
+  if (!top || dir !== -l.face || (ch.x - top.x) * l.face > 3) return;
+  ch.climb = { l, down: true, x: l.x + l.w / 2 - ch.w / 2, y: l.y + l.h - ch.h }; ch.face = l.face; ch.vx = 0; ch.vy = 0; ch.ground = false; s.events.push('climb');
+}
 function climbStep(s, ch) {
   const k = ch.climb, mid = k.l.x + k.l.w / 2 - ch.w / 2;
   ch.x += Math.sign(mid - ch.x) * Math.min(Math.abs(mid - ch.x), 60 * STEP);
-  if (ch.y + ch.h > k.y + ch.h - 2 + 0.01 && ch.y > k.y) { ch.y = Math.max(k.y, ch.y - CLIMB_V * STEP); ch.dist += CLIMB_V * STEP; return; }
+  if (k.down && ch.y < k.y) { ch.y = Math.min(k.y, ch.y + CLIMB_V * STEP); return; }
+  if (!k.down && ch.y > k.y) { ch.y = Math.max(k.y, ch.y - CLIMB_V * STEP); ch.dist += CLIMB_V * STEP; return; }
   ch.x = k.x; ch.y = k.y; ch.ground = true; ch.climb = null; ch.vy = 0;
 }
 // Oded, at a tree's trunk, shakes it: what sits on its branches falls (Guy is too light to)
@@ -1058,7 +1066,7 @@ const FLOORS = [
       '####################',
     ] },
   { name: { en: 'The ladder', he: 'הסולם', es: 'La escalera' }, grove: true, room: 'groveTerraces',
-    tip: { en: 'The tractor is up on the terrace, too high to jump. Pick up the ladder (↓ or X), stand it against the wall (↓ or X again) and climb it with ↑. You can climb it with a crate in your hands.', he: 'הטרקטור למעלה על הטרסה, גבוה מדי לקפיצה. הרימו את הסולם (↓ או X), העמידו אותו ליד הקיר (שוב ↓ או X) וטפסו עם ↑. אפשר לטפס גם עם ארגז בידיים.', es: 'El tractor está arriba en el bancal, demasiado alto para saltar. Coge la escalera (↓ o X), apóyala en el muro (↓ o X otra vez) y sube con ↑. Puedes subir con una caja en las manos.' },
+    tip: { en: 'The tractor is up on the terrace, too high to jump. Pick up the ladder (↓ or X), stand it against the wall (↓ or X again) and climb it with ↑. You can climb it with a crate in your hands, and come back down by walking onto it from the top.', he: 'הטרקטור למעלה על הטרסה, גבוה מדי לקפיצה. הרימו את הסולם (↓ או X), העמידו אותו ליד הקיר (שוב ↓ או X) וטפסו עם ↑. אפשר לטפס גם עם ארגז בידיים, ולרדת בהליכה אליו מלמעלה.', es: 'El tractor está arriba en el bancal, demasiado alto para saltar. Coge la escalera (↓ o X), apóyala en el muro (↓ o X otra vez) y sube con ↑. Puedes subir con una caja en las manos, y bajar pisándola desde arriba.' },
     scene: [{ what: 'stroll', kind: 'aNet', from: 2, to: 8 }, oliveTree(4, 2), harvester(3, 3, 'harvest', 'ladder', 1), oliveTree(16, 0, 7), harvester(7, 15, 'basket', 'morning', -1, 7)],
     map: [
       '####################',
@@ -1771,7 +1779,8 @@ function frameOf(s, ch) {
   if (t - ch.scaredT < 0.6) return SHEET.scared + (Math.floor((t - ch.scaredT) * 8) % 2);
   if (ch.opening) return SHEET.crate + 3 + Math.min(3, Math.floor((t - ch.openT) / OPEN_T * 4));
   // pushing the hand truck: six steps and standing
-  if (ch.climb) return SHEET.climb + Math.floor(ch.dist / 7) % 6;
+  // (a step every 7 units up the ladder, so going down plays them backwards)
+  if (ch.climb) return SHEET.climb + ((Math.floor(-ch.y / 7) % 6) + 6) % 6;
   // shaking a tree: Oded long enough for what's on it to come down, Guy a short go before giving up
   const shook = t - (ch.shakeT ?? -9), moving = Math.abs(ch.vx) > 1;
   if (!moving && shook < (ch.who === 'oded' ? 1.4 : 0.9)) return SHEET.shake + 1 + Math.floor(shook * 12) % 5;

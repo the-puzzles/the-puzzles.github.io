@@ -111,7 +111,7 @@ test('in the grove: Guy is too light to shake a tree; a crate shaken down falls 
   let s = play(2, [['who', 'guy'], ['to', 8], ['face', 'right'], ['act', 0.3]]);
   assert.strictEqual(s.say && s.say.what, 'light');
   assert.ok(s.crates[0].y < 5 * G.TILE);
-  s = play(2, [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 8.2], ['act', 0.3], ['to', 9.5], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5], ['who', 'guy'], ['hold', 'left', 0.3]]);
+  s = play(2, [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 8.2], ['act', 0.3], ['to', 9.5], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5], ['who', 'guy'], ['hold', 'left', 0.8]]);
   assert.ok(!s.lost, 'the net caught it');
   assert.ok(s.chars.guy.x + s.chars.guy.w < s.crates[0].x, 'Guy stepped out from under it and can walk away');
 });
@@ -120,6 +120,14 @@ test('in the grove: a ladder stood up short of a wall slides against it to be cl
   assert.ok(s.chars.guy.y + s.chars.guy.h <= 7 * G.TILE + 1, 'up on the terrace');
   s = play(1, [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['act', 0.3]]);
   assert.ok(s.chars.guy.ladder, 'pulled up from the top');
+});
+test('in the grove: walking off a ledge onto the top of a ladder climbs down it', () => {
+  const up = [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['to', 12]];
+  let s = play(1, [...up, ['hold', 'left', 0.4]]);
+  assert.ok(s.chars.guy.climb && s.chars.guy.climb.down, 'on the ladder, going down');
+  s = play(1, [...up, ['hold', 'left', 0.8], ['wait', 1.6]]);
+  const g = s.chars.guy;
+  assert.ok(!g.climb && g.ground && g.y + g.h === 11 * G.TILE && s.ladders.some(l => Math.abs(l.x + l.w / 2 - (g.x + g.w / 2)) < 4), 'down at its foot');
 });
 test('in the grove: the gate keeper takes an empty crate only once it’s on the ground, and the bins stop the wheelbarrow', () => {
   let s = play(7, [['wait', 1]]);
