@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Moving Day</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0d1117">
@@ -159,6 +162,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
       </div>
       <div class="row">
+        <button v-if="canFull" class="lang-btn" @click="toggleFull" :aria-label="T('full')">{{ isFull ? '🗗' : '⛶' }}</button>
         <button class="lang-btn" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
         <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
         <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
@@ -2844,6 +2848,7 @@ const STRINGS = {
   broke: { en: 'The fragile box broke! Back to the start of the floor…', he: 'הארגז השביר נשבר! חוזרים לתחילת הקומה…', es: '¡Se rompió la caja frágil! De vuelta al principio del piso…' },
   gotKey: { en: 'Found the key!', he: 'מצאנו את המפתח!', es: '¡Encontramos la llave!' },
   play: { en: 'Play', he: 'לשחק', es: 'Jugar' },
+  full: { en: 'Full screen', he: 'מסך מלא', es: 'Pantalla completa' },
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
@@ -2893,6 +2898,18 @@ createApp({
     const actIcon = ref('📦');
     const phone = ref(asked ? asked === 'phone' : matchMedia('(pointer: coarse)').matches);
     const menuOpen = ref(false), tipShown = ref(false);
+    // on a phone the game takes the whole screen, turned sideways: asked for at the first touch (a browser only allows
+    // it when a touch ends), and not again once they've left it themselves, until they ask from the menu
+    const el = document.documentElement, canFull = !!(el.requestFullscreen || el.webkitRequestFullscreen), isFull = ref(false);
+    let wantFull = true;
+    const fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+    function enterFull() {
+      const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen();
+      Promise.resolve(p).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+    }
+    function toggleFull() { if (fullNow()) { wantFull = false; (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { wantFull = true; enterFull(); } }
+    const onFullChange = () => { isFull.value = !!fullNow(); if (!isFull.value) wantFull = false; setTimeout(fitStage, 200); };
+    const firstTouch = () => { if (phone.value && canFull && wantFull && !fullNow()) enterFull(); };
     let tipTimer = 0;
     const hasTwo = ref(false);
     const doneCount = computed(() => Object.keys(done.value).length);
@@ -3063,11 +3080,11 @@ createApp({
       if (s.dark && !s.lightsOn) drawDark(ctx, cv, s);
       if (s.won) confetti(ctx, s.wonT);
     }
-    onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
-    onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
+    onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('pointerup', firstTouch); document.addEventListener('fullscreenchange', onFullChange); document.addEventListener('webkitfullscreenchange', onFullChange); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
+    onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove);
     return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, canFull, isFull, toggleFull, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
