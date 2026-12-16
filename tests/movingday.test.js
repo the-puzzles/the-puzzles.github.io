@@ -108,13 +108,21 @@ test('every floor is 20 × 12 and has a way through', () => {
 for (const [fi, what, moves] of SHORTCUTS) test(`floor ${fi + 1}: no shortcut (${what})`, () => assert.ok(!play(fi, moves).won));
 
 test('in the grove: Guy is too light to shake a tree; a crate shaken down falls past whoever is under it', () => {
-  let s = play(2, [['who', 'guy'], ['to', 8], ['face', 'right'], ['act', 0.3]]);
+  let s = play(3, [['who', 'guy'], ['to', 7.6], ['face', 'right'], ['act', 0.3]]);
   assert.strictEqual(s.say && s.say.what, 'light');
   const getLow = [['who', 'guy'], ['to', 4.1], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['face', 'right'], ['act', 0.3], ['to', 13], ['act', 0.3], ['to', 1.5], ['face', 'right'], ['act', 0.3], ['to', 4.3], ['act', 0.3]];
   s = play(3, [...getLow, ['to', 5.6], ['who', 'oded'], ['to', 9], ['face', 'left'], ['act', 1.5], ['who', 'guy'], ['hold', 'right', 0.8]]);
   const g = s.chars.guy, c = s.crates[0];
   assert.ok(!s.lost, 'the net caught it');
   assert.ok(c.y + c.h > 10.9 * G.TILE && g.x > c.x + c.w, 'it landed beside Guy, who walks away');
+});
+test('in the grove: Guy shakes down only a few olives, not enough for a crate, and is told to ask Oded', () => {
+  const s = play(2, [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['to', 7.9], ['face', 'right'], ['act', 0.5],
+    ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 8.5], ['act', 0.3]]);
+  assert.strictEqual(s.say && s.say.what, 'fewOlives');
+  assert.ok(s.nets[0].few > 0 && !s.nets[0].olives && !s.scene.find(t => t.olives).picked, 'a few on the net, the rest still on the tree');
+  assert.ok(s.scene.some(p => p.said === 'shakeOded'), 'a harvester calls out to ask Oded');
+  assert.ok(!s.crates[0].olive, 'the crate stays empty');
 });
 test('in the grove: olives shaken from a tree fill a spread net, and an empty crate brought to it is filled', () => {
   let s = play(2, [['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5]]);
@@ -133,6 +141,20 @@ test('in the grove: a ladder stood up short of a wall slides against it to be cl
   assert.ok(s.chars.guy.y + s.chars.guy.h <= 7 * G.TILE + 1, 'up on the terrace');
   s = play(1, [['who', 'guy'], ['to', 6.2], ['face', 'right'], ['act', 0.3], ['to', 9.3], ['act', 0.3], ['jump'], ['wait', 1.5], ['act', 0.3]]);
   assert.ok(s.chars.guy.ladder, 'pulled up from the top');
+});
+test('a big olive bin: Guy can carry it empty; set down on a full net it fills, and then nobody can lift it', () => {
+  const f = G.FLOORS[2], map = f.map;
+  f.map = map.map(r => r.replace('e', 'm'));
+  try {
+    const shaken = [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5], ['to', 4]];
+    const fill = [...shaken, ['who', 'guy'], ['to', 15.3], ['face', 'right'], ['act', 0.3], ['to', 8.8], ['act', 0.3]];
+    let s = play(2, fill.slice(0, -2));
+    assert.ok(s.chars.guy.carry && s.chars.guy.carry.big, 'Guy carries the empty bin');
+    s = play(2, fill);
+    assert.ok(s.crates[0].olive && !s.crates[0].held && !s.nets[0].olives, 'set down on the net, it fills');
+    s = play(2, [...fill, ['act', 0.3]]);
+    assert.ok(!s.chars.guy.carry && s.say && s.say.what === 'heavy', 'full, it’s too heavy for Guy');
+  } finally { f.map = map; }
 });
 test('the hand truck gives nobody a ride: with Oded standing on it, Guy can’t wheel it either way', () => {
   for (const dir of ['left', 'right']) {
