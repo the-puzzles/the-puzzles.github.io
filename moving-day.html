@@ -1787,7 +1787,7 @@ const backdrops = new WeakMap();
 // furniture (a bookshelf, a chest of drawers or a sideboard where one fits exactly, stacked moving boxes otherwise)
 // the olive grove: the hillside picture, its trees, dry-stone walls at the sides, earth and grass underfoot, stones
 // for anything solid and olive branches to jump up through
-const PERSON_K = 0.6, TREES = [{ im: 'tree0', h: 118 }, { im: 'tree1', h: 150 }, { im: 'tree2', h: 136 }];
+const PERSON_K = 0.72, TREES = [{ im: 'tree0', h: 118 }, { im: 'tree1', h: 150 }, { im: 'tree2', h: 136 }];
 function groveBackdrop(ctx, s) {
   const solid = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS && s.tiles[r][c] === '#', ground = H - TILE;
   ctx.drawImage(IMG[s.room || 'groveMorning'], 0, 0, W, H);
@@ -1894,7 +1894,7 @@ function drawWorker(ctx, k, cx, feet, face, scale) {
   ctx.save(); if (face < 0) { ctx.translate(2 * cx, 0); ctx.scale(-1, 1); } ctx.drawImage(im, cx - w / 2, feet - h, w, h); ctx.restore();
 }
 function drawWorkers(ctx, s) {
-  const K = 0.55;
+  const K = 0.65;
   for (const o of s.scene) {
     const feet = (o.row || ROWS - 1) * TILE + 2, t = s.t + (o.col || o.from || 0) * 0.7;
     if (o.what === 'climber') drawWorker(ctx, o.w + 'Climb' + [0, 1, 2, 1][Math.floor(t / 0.6) % 4], (o.col + 0.5) * TILE, feet, o.face || 1, K);
@@ -1941,7 +1941,7 @@ function drawScene(ctx, s) {
   for (const o of s.scene) {
     const feet = (o.row || ROWS - 1) * TILE + 1, cx = (o.col + 0.5) * TILE;
     // (the one who holds the gate walks there)
-    if (o.what === 'person' && o.job === 'gate') drawWorker(ctx, o.going ? 'walker' + Math.floor(Math.abs((o.x ?? 0) - (o.col + 0.5) * TILE) / 8) % 6 : 'walker2', o.x ?? (o.col + 0.5) * TILE, feet, o.face || 1, 0.56);
+    if (o.what === 'person' && o.job === 'gate') drawWorker(ctx, o.going ? 'walker' + Math.floor(Math.abs((o.x ?? 0) - (o.col + 0.5) * TILE) / 8) % 6 : 'walker2', o.x ?? (o.col + 0.5) * TILE, feet, o.face || 1, 0.66);
     else if (o.what === 'person') drawPerson(ctx, o, s.won && s.birthday ? 4 : s.t - (o.liftT ?? -9) < BIN_LIFT_T ? 3 : s.t - o.greetT < 2.5 ? 1 : POSE[o.pose || 'idle']);
     else if (['picnic', 'donkey', 'press', 'basket', 'net', 'cake'].includes(o.what)) {
       const k = o.what === 'cake' ? (s.won && s.wonT > 3 ? 'cakeOut' : 'cakeLit') : o.what, im = IMG[k]; if (!ready(k)) continue;
@@ -1959,7 +1959,7 @@ function drawSceneFront(ctx, s, L) {
     // long enough to read: a little over two seconds, and more the longer the line
     const text = L(line), long = 2.4 + text.length * 0.08, t = s.t - p.greetT; if (t > long) continue;
     ctx.direction = /[\u0590-\u05FF]/.test(text) ? 'rtl' : 'ltr';
-    const w = ctx.measureText(text).width + 10, x = (p.x ?? (p.col + 0.5) * TILE), y = (p.row || ROWS - 1) * TILE - 78;
+    const w = ctx.measureText(text).width + 10, x = (p.x ?? (p.col + 0.5) * TILE), y = (p.row || ROWS - 1) * TILE - 92;
     ctx.globalAlpha = Math.min(1, t * 6, (long - t) * 3);
     ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 8, w, 16, 7); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x - 3, y + 8); ctx.lineTo(x + 1, y + 13); ctx.lineTo(x + 4, y + 8); ctx.fill();
