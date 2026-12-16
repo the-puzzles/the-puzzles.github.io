@@ -131,7 +131,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="hud hud-top">
       <button class="pb small" @click="menuOpen = true" :aria-label="T('menu')">☰</button>
       <span class="hud-title">{{ floor + 1 }} · {{ statusText }}</span>
-      <button v-if="showFull" class="pb small" @click="toggleFull" :aria-label="T('full')">{{ isFull ? '🗗' : '⛶' }}</button>
+      <button v-if="showFull" class="pb small" @click="toggleFull" :aria-label="T('full')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path v-if="!isFull" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path v-else d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     </div>
     <div v-if="fullHelp && !menuOpen" class="toast" style="pointer-events: auto" @click="fullHelp = false">{{ fullHelp }}</div>
     <div v-if="tipShown && !menuOpen" class="toast">{{ L(FLOORS[floor].tip) }}</div>
@@ -3058,7 +3058,8 @@ createApp({
     function draw(now) {
       const cv = canvasEl.value; if (!cv) return;
       const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-      if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+      // (both ways: going full screen on a phone held sideways makes it taller but no wider)
+      if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       const ctx = cv.getContext('2d');
       const ch = s.chars[s.active], whole = overview.value || performance.now() - startedAt < 1300 || (s.won && s.birthday);
       const dt = Math.min(0.05, now - (draw.last || now)); draw.last = now;
