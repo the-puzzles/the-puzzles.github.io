@@ -1033,10 +1033,14 @@ const FLOORS = [
   // the olive grove, where the game starts
   { name: { en: 'Into the grove', he: 'אל מטע הזיתים', es: 'Al olivar' }, grove: true, birthday: true, room: 'groveMorning',
     tip: { en: 'Walk with ← →, jump with ↑. Pick up the crate of olives (↓ or X), take it to the tractor and put it down by the trailer. Then bring Oded too: Tab (or ⇄) switches.', he: 'הליכה עם ← →, קפיצה עם ↑. הרימו את ארגז הזיתים (↓ או X), קחו אותו לטרקטור והניחו ליד העגלה. אחר כך הביאו גם את עודד: Tab (או ⇄) מחליף.', es: 'Camina con ← →, salta con ↑. Coge la caja de aceitunas (↓ o X), llévala al tractor y déjala junto al remolque. Luego trae también a Oded: Tab (o ⇄) cambia.' },
-    scene: [{ what: 'passers', kinds: ['aNet', 'walker', 'bLadder'] }, oliveTree(2, 0), oliveTree(7, 2), oliveTree(10, 1), harvester(0, 1, 'harvest', 'morning', 1), harvester(1, 3, 'idle', 'hello'),
-      harvester(6, 4.1, 'basket', null, -1), harvester(7, 5, 'idle', null), harvester(2, 6, 'harvest', 'harvest', 1), harvester(8, 8, 'harvest', null, -1),
-      harvester(3, 8.9, 'basket', 'careful', -1), harvester(4, 11, 'harvest', null, -1), harvester(5, 11.8, 'basket', 'tractor', -1),
-      harvester(9, 2.3, 'idle', null, -1), harvester(10, 5.8, 'idle', null, 1), harvester(11, 9.6, 'idle', null, 1), { what: 'banner', col: 5.8 }, { what: 'banner', col: 15.4, lang: 'ar' }],
+    // (two rows: some further off among the trees, some up ladders in them, and the basket carriers by the tractor)
+    scene: [{ what: 'passers', kinds: ['bLadder'] }, oliveTree(2, 0), oliveTree(7, 2), oliveTree(10, 1),
+      { what: 'climber', w: 'a', col: 6.4 }, { what: 'climber', w: 'b', col: 10.7, face: -1 },
+      { ...harvester(7, 4.3, 'harvest', null, 1), back: 1 }, { ...harvester(8, 8.2, 'harvest', null, -1), back: 1 }, { ...harvester(5, 14.2, 'basket', null, 1), back: 1 }, { ...harvester(11, 11.7, 'idle', null, -1), back: 1 },
+      harvester(0, 1, 'harvest', 'morning', 1), harvester(1, 2.7, 'idle', 'hello'), harvester(2, 5.6, 'harvest', 'harvest', 1), harvester(10, 9.2, 'idle', 'tractor'),
+      // (in front of the tractor, close together, so the trailer stays in sight)
+      { ...harvester(9, 15.5, 'idle', null), front: true }, { ...harvester(6, 16.6, 'basket', 'careful', -1), front: true }, { ...harvester(3, 17.7, 'basket', null, -1), front: true },
+      { what: 'banner', col: 5.8 }, { what: 'banner', col: 15.4, lang: 'ar' }],
     map: [
       '####################',
       '#..................#',
@@ -1048,7 +1052,7 @@ const FLOORS = [
       '#..................#',
       '#..................#',
       '#..................#',
-      '#GO.o....#..VV.....#',
+      '#GO.o.......VV.....#',
       '####################',
     ] },
   { name: { en: 'The ladder', he: 'הסולם', es: 'La escalera' }, grove: true, room: 'groveTerraces',
@@ -1955,18 +1959,21 @@ function drawShakers(ctx, s) {
   }
 }
 // a harvester: one of six people, in one of five poses (standing, waving, combing a branch, picking into a basket,
-// cheering); facing right unless face is -1
+// cheering); facing right unless face is -1. With back, further off in the grove: smaller, and higher up the field
+// (so a floor's crowd can stand in two rows instead of one long line)
+const BACK_UP = 26;
 function drawPerson(ctx, p, pose) {
   const k = 'person' + p.who + pose, im = IMG[k]; if (!ready(k)) return;
-  const w = im.naturalWidth * PERSON_K, h = im.naturalHeight * PERSON_K, still = IMG['person' + p.who + 0], x = (p.col + 0.5) * TILE - still.naturalWidth * PERSON_K / 2, feet = (p.row || ROWS - 1) * TILE + 1;
+  const K = PERSON_K * (1 - 0.3 * (p.back || 0)), w = im.naturalWidth * K, h = im.naturalHeight * K, still = IMG['person' + p.who + 0], x = (p.col + 0.5) * TILE - still.naturalWidth * K / 2, feet = (p.row || ROWS - 1) * TILE + 1 - BACK_UP * (p.back || 0);
   ctx.save(); if (p.face < 0) { ctx.translate(2 * (p.col + 0.5) * TILE, 0); ctx.scale(-1, 1); }
   ctx.drawImage(im, x, feet - h, w, h); ctx.restore();
 }
 // behind the characters: the harvesters at their work (waving for a while when someone comes by, cheering at a
 // birthday), and the things laid out in the grove
 const POSE = { idle: 0, harvest: 2, basket: 3 };
-function drawScene(ctx, s) {
+function drawScene(ctx, s, front = false) {
   for (const o of s.scene) {
+    if (!!o.front !== front) continue;
     const feet = (o.row || ROWS - 1) * TILE + 1, cx = (o.col + 0.5) * TILE;
     // (the one who holds the gate walks there)
     if (o.what === 'person' && o.job === 'gate') drawWorker(ctx, o.going ? 'walker' + Math.floor(Math.abs((o.x ?? 0) - (o.col + 0.5) * TILE) / 8) % 6 : 'walker2', o.x ?? (o.col + 0.5) * TILE, feet, o.face || 1, 0.66);
@@ -1987,7 +1994,7 @@ function drawSceneFront(ctx, s, L) {
     // long enough to read: a little over two seconds, and more the longer the line
     const text = L(line), long = 2.4 + text.length * 0.08, t = s.t - p.greetT; if (t > long) continue;
     ctx.direction = /[\u0590-\u05FF]/.test(text) ? 'rtl' : 'ltr';
-    const w = ctx.measureText(text).width + 10, x = (p.x ?? (p.col + 0.5) * TILE), y = (p.row || ROWS - 1) * TILE - 92;
+    const w = ctx.measureText(text).width + 10, x = (p.x ?? (p.col + 0.5) * TILE), y = (p.row || ROWS - 1) * TILE - 92 + 18 * (p.back || 0);
     ctx.globalAlpha = Math.min(1, t * 6, (long - t) * 3);
     ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 8, w, 16, 7); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x - 3, y + 8); ctx.lineTo(x + 1, y + 13); ctx.lineTo(x + 4, y + 8); ctx.fill();
@@ -2428,6 +2435,7 @@ function liftCeiling(tiles, l) {
 function drawMechanics(ctx, s, now) {
   if (s.grove) { drawWorkers(ctx, s); drawShakers(ctx, s); drawBanners(ctx, s); drawScene(ctx, s); }
   if (s.van) (s.grove ? drawTractor : drawVan)(ctx, s);
+  if (s.grove) drawScene(ctx, s, true);
   drawFurnishings(ctx, s, now);
   for (const l of s.lifts) {
     const top = liftCeiling(s.tiles, l) + 14;
