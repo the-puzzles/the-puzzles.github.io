@@ -1598,13 +1598,20 @@ function drawVan(ctx, s) {
     const cx = e.x + e.w / 2 + (tx - e.x - e.w / 2) * p, cy = e.y + e.h / 2 + (ty - e.y - e.h / 2) * p;
     ctx.globalAlpha = 1 - p; ctx.drawImage(im, cx - e.w * k / 2, cy - e.h * k / 2, e.w * k, e.h * k); ctx.globalAlpha = 1;
   }
-  // how much is in, on a label by the doors
+  // what it still wants, on a label by the doors, in its own pictures: the sofa, the numbered boxes in their order,
+  // the fragile box (a tick once everything is in)
   if (!s.won && s.need) {
-    const label = v.loaded.length + ' / ' + s.need, lx = x + 0.185 * w, ly = v.floor - 82;
-    ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(label).width + 16;
-    ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly - 6, tw, 12, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK; ctx.fillText('📦 ' + label, lx, ly + 0.5); ctx.textBaseline = 'alphabetic';
+    const want = [...s.sofas.map(() => ({ im: 'sofa', w: 20 })), ...s.crates.filter(c => c.num).sort((a, b) => a.num - b.num).map(c => ({ num: c.num, w: 10 })), ...s.crates.filter(c => c.fragile).map(() => ({ im: 'fragile', w: 10 }))];
+    const items = want.length ? want : [{ tick: true, w: 10 }], gap = 3, lx = x + 0.185 * w, ly = v.floor - 82;
+    const tw = items.reduce((t, it) => t + it.w, 0) + gap * (items.length - 1) + 10;
+    ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly - 7, tw, 14, 7); ctx.fill(); ctx.stroke();
+    let ix = lx - tw / 2 + 5;
+    for (const it of items) {
+      if (it.im && ready(it.im)) { const h = it.w * IMG[it.im].naturalHeight / IMG[it.im].naturalWidth; ctx.drawImage(IMG[it.im], ix, ly - h / 2, it.w, h); }
+      else if (it.num) crateMarks(ctx, { x: ix - 8, y: ly - 7.2, w: 26, h: 13.1, num: it.num, small: true });
+      else if (it.tick) { ctx.fillStyle = '#16a34a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✓', ix + 5, ly + 0.5); ctx.textBaseline = 'alphabetic'; }
+      ix += it.w + gap;
+    }
   }
 }
 // the mattresses, fans (with the air they blow), hand trucks, sofas, the cat, lamps and the light switch
@@ -1658,9 +1665,9 @@ function drawFurnishings(ctx, s, now) {
 // a numbered box carries its number; a fragile one its own picture
 function crateMarks(ctx, c) {
   if (!c.num) return;
-  const x = c.x + c.w / 2, y = c.y + c.h * 0.55;
-  ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = INK; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.num, x, y + 0.5); ctx.textBaseline = 'alphabetic';
+  const x = c.x + c.w / 2, y = c.y + c.h * 0.55, r = c.small ? 5 : 6.5;
+  ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = INK; ctx.font = `bold ${c.small ? 7 : 9}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c.num, x, y + 0.5); ctx.textBaseline = 'alphabetic';
 }
 // the kneeling picture has the open crate in it, so the crate itself isn't drawn while someone searches it
 const beingSearched = (s, c) => Object.values(s.chars).some(ch => ch.opening === c);
