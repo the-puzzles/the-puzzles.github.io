@@ -669,7 +669,7 @@ function grabTruck(s, ch) {
 }
 function letGo(s, ch) {
   const t = ch.dolly; if (!t) return;
-  t.held = null; ch.dolly = null; ch.putT = s.t; s.events.push('put');
+  t.held = null; ch.dolly = null; s.events.push('put');
 }
 // the crate at the nose comes on with any crates stacked on it, if the holder can manage them all
 function scoop(s, t, ch) {
