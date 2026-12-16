@@ -72,6 +72,8 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .pb { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff50; background: #0d111750; color: #fff; font-size: 1.6rem; touch-action: none; -webkit-touch-callout: none; display: grid; place-items: center; }
 .pb.small { width: 46px; height: 46px; font-size: 1.2rem; }
 .pb.held { background: #38bdf8a0; border-color: #38bdf8; }
+.pb.face { overflow: hidden; padding: 0; border-width: 3px; background: #f3e6cfd0; }
+.pb.face img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; pointer-events: none; }
 .pb.guy { border-color: #38bdf8; } .pb.oded { border-color: #f87171; }
 .toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(92vw, 520px); background: #0d1117e0; border: 1px solid #30363d; border-radius: 12px; padding: 8px 12px; color: #c9d1d9; font-size: .85rem; text-align: center; pointer-events: none; }
 .menu { position: absolute; inset: 0; background: #0d1117f2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; overflow: auto; }
@@ -148,7 +150,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="hud hud-right">
       <div class="side-btns">
         <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
-        <button v-if="hasTwo" class="pb mid" :class="active" @pointerdown.prevent="doSwitch" :aria-label="T('switch')">⇄</button>
+        <button v-if="hasTwo" class="pb mid face" :class="other" @pointerdown.prevent="doSwitch" :aria-label="T('switch')"><img v-if="faces[other]" :src="faces[other]" alt=""><template v-else>⇄</template></button>
       </div>
       <button class="pb crate-btn" @pointerdown.prevent="doAct" :aria-label="T('crate')">{{ actIcon }}</button>
     </div>
@@ -1769,6 +1771,14 @@ const ART = {
 const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: { guy: 89, oded: 96.6 }, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35, carryWalk: 42, push: 49, shake: 56, climb: 63, net: 70, netWalk: 77 };
 const sheets = {};
 for (const [who, src] of Object.entries(PEOPLE_SHEETS)) { const im = new Image(); im.src = src; sheets[who] = im; }
+// their faces, cut from the first standing picture (a square around the head: x, y, side), for the phone's switch
+// button, which shows the one it switches to
+const FACE = { guy: [91, 33, 66], oded: [103, 24, 56] };
+function faceOf(who) {
+  const im = sheets[who]; if (!im.complete || !im.naturalWidth) return null;
+  const c = document.createElement('canvas'), [x, y, d] = FACE[who]; c.width = c.height = 96;
+  c.getContext('2d').drawImage(im, x, y, d, d, 0, 0, 96, 96); return c.toDataURL();
+}
 const MARK = { guy: '#38bdf8', oded: '#f87171' };
 const IMG = {};
 for (const [k, src] of Object.entries(ART)) { const im = new Image(); im.src = src; IMG[k] = im; }
@@ -2907,6 +2917,9 @@ createApp({
     const actIcon = ref('📦');
     const phone = ref(asked ? asked === 'phone' : matchMedia('(pointer: coarse)').matches);
     const menuOpen = ref(false), tipShown = ref(false);
+    const faces = ref({});
+    for (const who of Object.keys(sheets)) { const im = sheets[who], set = () => { faces.value = { ...faces.value, [who]: faceOf(who) }; }; if (im.complete && im.naturalWidth) set(); else im.addEventListener('load', set); }
+    const other = computed(() => active.value === 'guy' ? 'oded' : 'guy');
     // on a phone the game takes the whole screen, turned sideways: asked for at the first touch (a browser only allows
     // it when a touch ends), and not again once they've left it themselves, until they ask from the menu
     const el = document.documentElement, canFull = !!(el.requestFullscreen || el.webkitRequestFullscreen), isFull = ref(false), fullHelp = ref(false);
@@ -3106,7 +3119,7 @@ createApp({
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove);
     return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
