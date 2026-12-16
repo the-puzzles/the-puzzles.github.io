@@ -941,13 +941,15 @@ const onNet = (s, c) => s.nets.some(n => !n.held && !n.rolled && c.x + c.w / 2 >
 const atFeet = (ch, o) => Math.abs(o.y + o.h - (ch.y + ch.h)) < 6 && (ch.face > 0 ? o.x + o.w > ch.x + ch.w - 6 && o.x < ch.x + ch.w + 16 : o.x < ch.x + 6 && o.x + o.w > ch.x - 16);
 function takeNet(s, ch) {
   const n = s.nets.find(n => !n.held && atFeet(ch, n));
-  if (n && n.olives) { s.say = { what: 'netFull', t: s.t }; s.events.push('nope'); return true; }
+  // (a net full of olives is gathered up into a bundle, and only Oded can lift that)
+  if (n && n.olives && ch.weight < HEAVY) { s.say = { what: 'netFull', t: s.t }; warnHeavy(s, ch); s.events.push('nope'); return true; }
   if (!n || s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return false;
-  n.held = true; n.rolled = true; n.few = 0; n.w = NET_ROLL; ch.net = n; ch.netT = s.t; s.events.push('lift');
+  n.held = true; n.rolled = true; if (!n.olives) n.few = 0; n.w = NET_ROLL; ch.net = n; ch.netT = s.t; s.events.push('lift');
   return true;
 }
 // laid out flat on the floor in front, as far as there's floor for it
 function spreadNet(s, ch) {
+  if (pourNet(s, ch)) return;
   const n = ch.net, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - 1 - NET_W;
   const fits = x => { const c1 = Math.floor(x / TILE), c2 = Math.floor((x + NET_W - 0.01) / TILE), r = Math.floor((feet - 1) / TILE), below = Math.floor((feet + 1) / TILE);
     for (let c = c1; c <= c2; c++) if (solidAt(s, c, r, false) || !solidAt(s, c, below, true)) return false; return true; };
@@ -1046,6 +1048,15 @@ function shakeTree(s, ch) {
   }
   return true;
 }
+// Oded with a full net at an empty crate or bin in front: he tips the olives into it, and keeps the empty net
+const emptyAhead = (s, ch) => { const c = crateInFront(s, ch); return c && c.fill && !c.olive && !c.held ? c : null; };
+function pourNet(s, ch) {
+  const n = ch.net, c = n && n.olives && emptyAhead(s, ch);
+  if (!c) return false;
+  c.olive = true; c.filledT = s.t; if (c.big) c.weight = HEAVY;
+  n.olives = false; n.few = 0; ch.netT = s.t - 1; ch.putT = s.t; s.events.push('fill');
+  return true;
+}
 // carrying an empty olive crate at a net full of olives: the olives go into it
 const fullNetAt = (s, ch) => s.nets.find(n => n.olives && !n.held && ch.x + ch.w > n.x - 6 && ch.x < n.x + n.w + 6 && Math.abs(n.y + n.h - (ch.y + ch.h)) < 6);
 function fillCrate(s, ch) {
@@ -1066,12 +1077,12 @@ function groveHint(s) {
   const k = caseAt(s, ch);
   if (k && ch.weight >= HEAVY) return { what: 'tip', thing: 'case', x: (k.col + 0.5) * TILE, y: k.top * TILE - 14 };
   if (ch.ladder) return { what: 'stand', thing: 'ladder', x: mid + ch.face * 20, y: ch.y - 8 };
-  if (ch.net) return { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 };
+  if (ch.net) { const c = ch.net.olives && emptyAhead(s, ch); return c ? { what: 'fill', thing: 'net', x: c.x + c.w / 2, y: c.y - 30 } : { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 }; }
   const front = mid + ch.face * 16;
   const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6);
   if (t && (ch.weight >= HEAVY || inFruit(t))) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y + 18 };
   const n = s.nets.find(n => !n.held && atFeet(ch, n));
-  if (n && !s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return { what: n.rolled ? 'take' : 'roll', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 };
+  if (n && !(n.olives && ch.weight < HEAVY) && !s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return { what: n.rolled || n.olives ? 'take' : 'roll', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 };
   const l = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - feet) < 6 && mid > l.x - 22 && mid < l.x + l.w + 22);
   if (l && ladderTop(s, l, ch)) return { what: 'climb', thing: 'ladder', x: l.x + l.w / 2, y: l.y - 14 };
   if (ch.slide) return null;
@@ -1984,6 +1995,8 @@ function frameOf(s, ch) {
   // shaking a tree: Oded long enough for what's on it to come down, Guy a short go before giving up
   const shook = t - (ch.shakeT ?? -9), moving = Math.abs(ch.vx) > 1;
   if (!moving && shook < (ch.who === 'oded' ? 1.4 : 0.9)) return SHEET.shake + 1 + Math.floor(shook * 12) % 5;
+  // Oded with a net full of olives, bent over it: picking it up, five steps, and standing
+  if (ch.net && ch.net.olives && ch.ground) return SHEET.fullNet + (t - (ch.netT ?? -9) < 0.3 ? 0 : moving ? 1 + Math.floor(ch.dist / 10) % 4 : 5);
   if (ch.net && ch.ground) {
     if (t - (ch.netT ?? -9) < 0.5) return SHEET.net + Math.floor((t - ch.netT) * 12);
     return SHEET.netWalk + (moving ? Math.floor(ch.dist / 10) % 6 : 6);
@@ -3079,7 +3092,7 @@ function drawChar(ctx, s, ch, active) {
     if (ch.carry.num) crateMarks(ctx, { x: cx2 - 13, y: cy - 14, w: 26, h: 26, num: ch.carry.num });
   }
   // the rolled net held in front, at the hands (their own pose, no crate)
-  if (ch.net && ready('netRoll') && !(f >= SHEET.net && f < SHEET.netWalk + 7)) { const im = IMG.netRoll, w = 40, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, cx + ch.face * 10 - w / 2, feet - ch.h * 0.45 - h / 2, w, h); }
+  if (ch.net && ready('netRoll') && !(f >= SHEET.net && f < SHEET.netWalk + 7) && !(f >= SHEET.fullNet && f < SHEET.fullNet + 7)) { const im = IMG.netRoll, w = 40, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, cx + ch.face * 10 - w / 2, feet - ch.h * 0.45 - h / 2, w, h); }
   // a ladder over the shoulder, sloping up behind them
   if (ch.ladder && ready('ladder')) {
     const im = IMG.ladder, h = LADDER_H * 0.9, w = h * im.naturalWidth / im.naturalHeight;
@@ -3206,7 +3219,7 @@ const STRINGS = {
   say_caseRoom: { en: 'No room on the floor for the bookcase to lie down that way', he: 'אין מספיק מקום על הרצפה שהכוננית תשכב לכיוון הזה', es: 'No hay sitio en el suelo para que la estantería caiga hacia ese lado' },
   say_fewOlives: { en: 'Only a few olives fell: Guy is too light to shake the tree properly. That’s a job for Oded', he: 'נפלו רק כמה זיתים: גיא קל מדי בשביל לנער את העץ כמו שצריך. זאת עבודה לעודד', es: 'Solo cayeron unas pocas aceitunas: Guy pesa poco para sacudir bien el árbol. Eso es cosa de Oded' },
   say_netFirst: { en: 'The olives fell in the grass! Spread the net under the tree first', he: 'הזיתים נפלו לדשא! קודם פורשים את הרשת מתחת לעץ', es: '¡Las aceitunas cayeron en la hierba! Primero extiende la red bajo el árbol' },
-  say_netFull: { en: 'The net is full of olives: bring an empty crate to it', he: 'הרשת מלאה זיתים: מביאים אליה ארגז ריק', es: 'La red está llena de aceitunas: tráele una caja vacía' },
+  say_netFull: { en: 'A net full of olives is too heavy for Guy: Oded can carry it to a crate, or bring an empty crate to the net', he: 'רשת מלאה זיתים כבדה מדי בשביל גיא: עודד יכול לסחוב אותה לארגז, או שמביאים ארגז ריק לרשת', es: 'Una red llena de aceitunas pesa demasiado para Guy: Oded puede llevarla a una caja, o se trae una caja vacía a la red' },
   say_light: { en: 'Guy is too light to shake the tree: that’s a job for Oded', he: 'גיא קל מדי בשביל לנער את העץ: זאת עבודה לעודד', es: 'Guy pesa poco para sacudir el árbol: eso es cosa de Oded' },
   say_sofaTwo: { en: 'The sofa takes both of them, one at each end', he: 'צריך את שניהם בשביל הספה, אחד בכל קצה', es: 'El sofá necesita a los dos, uno en cada extremo' },
   spilled: { en: 'The olives spilled all over the ground! A full crate needs the net under it. Back to the start…', he: 'הזיתים התפזרו על כל האדמה! ארגז מלא צריך רשת מתחתיו. חוזרים להתחלה…', es: '¡Las aceitunas se esparcieron por el suelo! Una caja llena necesita la red debajo. De vuelta al principio…' },
