@@ -630,7 +630,12 @@ function step(s, input) {
     const shield = charList(s).find(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + ch.h * 0.25, w: CRATE, h: ch.h * 0.75 }));
     if (shield) { if (shield.carry.fragile) breakBox(s, shield.carry); b.dead = true; s.events.push('pop'); continue; }
     for (const ch of charList(s)) {
-      const near = Math.abs(b.x - (ch.x + ch.w / 2)) < 70 && Math.abs(b.y - (ch.y + ch.h - 20)) < 50 && Math.sign(ch.x + ch.w / 2 - b.x) === Math.sign(b.vx);
+      // (not frightened by a ball that a crate or a wall in between will stop, or that the crate they hold will)
+      const mx = ch.x + ch.w / 2, x1 = Math.min(b.x, mx), x2 = Math.max(b.x, mx), r = Math.floor(b.y / TILE);
+      const stopped = s.crates.some(c => !c.held && c.x < x2 && c.x + c.w > x1 && b.y + BALL_R > c.y && b.y - BALL_R < c.y + c.h) ||
+        [...Array(Math.floor(x2 / TILE) - Math.floor(x1 / TILE) + 1).keys()].some(i => solidAt(s, Math.floor(x1 / TILE) + i, r, false)) ||
+        (ch.carry && ch.face === -Math.sign(b.vx));
+      const near = !stopped && Math.abs(b.x - mx) < 70 && Math.abs(b.y - (ch.y + ch.h - 20)) < 50 && Math.sign(mx - b.x) === Math.sign(b.vx);
       if (near && s.t - ch.scaredT > 0.6) ch.scaredT = s.t;
       if (overlap(box(), { x: ch.x + 3, y: ch.y + 8, w: ch.w - 6, h: ch.h - 8 })) { lose(s, ch); b.dead = true; }
     }
