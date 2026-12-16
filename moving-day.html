@@ -1070,7 +1070,7 @@ const FLOORS = [
     ] },
   { name: { en: 'Shake the tree', he: 'לנער את העץ', es: 'Sacudir el árbol' }, grove: true, room: 'groveHarvest',
     tip: { en: 'The crate is too high up in the tree. Oded is strong enough to shake the trunk (↓ or X beside it), but full crates spill if they fall, so first spread the net where it will land.', he: 'הארגז גבוה מדי על העץ. עודד חזק מספיק לנער את הגזע (↓ או X לידו), אבל ארגז מלא נשפך אם הוא נופל, אז קודם פרשו את הרשת איפה שהוא ינחת.', es: 'La caja está demasiado alta en el árbol. Oded tiene fuerza para sacudir el tronco (↓ o X a su lado), pero una caja llena se derrama si cae, así que primero extiende la red donde va a caer.' },
-    scene: [{ what: 'shaker', col: 5.5 }, { what: 'passers', kinds: ['walker', 'aNet', 'bLadder', 'bNet'] }, shaker(8, 2), harvester(9, 10, 'idle', 'shake', -1), oliveTree(2, 0), harvester(1, 3, 'harvest', 'net', -1)],
+    scene: [{ what: 'shaker', col: 5.5 }, { what: 'passers', kinds: ['aNet', 'bLadder', 'bNet'] }, shaker(8, 2), harvester(9, 10, 'idle', 'shake', -1), oliveTree(2, 0), harvester(1, 3, 'harvest', 'net', -1)],
     map: [
       '####################',
       '#..................#',
@@ -1087,7 +1087,7 @@ const FLOORS = [
     ] },
   { name: { en: 'Two crates, two nets', he: 'שני ארגזים, שתי רשתות', es: 'Dos cajas, dos redes' }, grove: true, room: 'groveMorning',
     tip: { en: 'Shaking brings down everything in the tree at once. Spread a net under each crate first, or fetch the low one by ladder.', he: 'ניעור מפיל את כל מה שעל העץ בבת אחת. קודם פרשו רשת מתחת לכל ארגז, או הביאו את הנמוך בסולם.', es: 'Al sacudir cae todo lo del árbol a la vez. Primero extiende una red bajo cada caja, o baja la de abajo con la escalera.' },
-    scene: [{ what: 'passers', kinds: ['aNet', 'walker', 'bLadder', 'bNet', 'aLadder'] }, shaker(8, 0, undefined, 4), oliveTree(17, 0), harvester(4, 16, 'harvest', 'low', 1), harvester(10, 14, 'basket', null, -1)],
+    scene: [{ what: 'passers', kinds: ['aNet', 'bLadder', 'bNet', 'aLadder'] }, shaker(8, 0, undefined, 4), oliveTree(17, 0), harvester(4, 16, 'harvest', 'low', 1), harvester(10, 14, 'basket', null, -1)],
     map: [
       '####################',
       '#..................#',
@@ -1104,7 +1104,7 @@ const FLOORS = [
     ] },
   { name: { en: 'The wheelbarrow', he: 'המריצה', es: 'La carretilla' }, grove: true, room: 'groveHarvest',
     tip: { en: 'Nobody can lift the big bins. Bring the wheelbarrow (↓ or X to hold it) to the harvester beside them and they’ll put one in. A full one is for Oded to push.', he: 'אף אחד לא מצליח להרים את המכלים הגדולים. הביאו את המריצה (↓ או X כדי לאחוז בה) אל המכלים, ושם יעמיסו לכם אחד. מריצה מלאה רק עודד יכול לדחוף.', es: 'Nadie puede levantar los contenedores grandes. Lleva la carretilla (↓ o X para agarrarla) a quien está a su lado y meterá uno. Una llena solo la puede empujar Oded.' },
-    scene: [{ what: 'climber', w: 'b', col: 6.4 }, { what: 'passers', kinds: ['bNet', 'aLadder', 'walker'] }, loader(6, 3, 'bins'), oliveTree(7, 2), harvester(11, 8, 'harvest', null, -1)],
+    scene: [{ what: 'climber', w: 'b', col: 6.4 }, { what: 'passers', kinds: ['bNet', 'aLadder'] }, loader(6, 3, 'bins'), oliveTree(7, 2), harvester(11, 8, 'harvest', null, -1)],
     map: [
       '####################',
       '#..................#',
@@ -1155,7 +1155,7 @@ const FLOORS = [
     ] },
   { name: { en: 'Through the gate', he: 'דרך השער', es: 'Por la verja' }, grove: true, room: 'groveHarvest',
     tip: { en: 'The bins are past the gate. Shaking the tree brings down a full crate and an empty one: the net for the full one, the empty one for the gate.', he: 'המכלים מעבר לשער. ניעור העץ מפיל ארגז מלא וארגז ריק: הרשת בשביל המלא, והריק בשביל השער.', es: 'Los contenedores están pasada la verja. Al sacudir el árbol caen una caja llena y una vacía: la red para la llena, la vacía para la verja.' },
-    scene: [{ what: 'stroll', kind: 'walker', from: 15, to: 16.5 }, shaker(11, 2), keeper(3, 13, 13, 'A'), loader(10, 16, 'bins'), harvester(1, 10, 'harvest', null, 1)],
+    scene: [shaker(11, 2), keeper(3, 13, 13, 'A'), loader(10, 16, 'bins'), harvester(1, 10, 'harvest', null, 1)],
     map: [
       '####################',
       '#.............#....#',
@@ -1189,7 +1189,7 @@ const FLOORS = [
     ] },
   { name: { en: 'Harvest party', he: 'חגיגת המסיק', es: 'Fiesta de la cosecha' }, grove: true, birthday: true, room: 'groveEvening',
     tip: { en: 'The last olives for today: a crate up in the tree and a bin for the wheelbarrow. Everyone’s waiting at the tractor.', he: 'הזיתים האחרונים להיום: ארגז למעלה על העץ ומכל בשביל המריצה. כולם מחכים בטרקטור.', es: 'Las últimas aceitunas de hoy: una caja en el árbol y un contenedor para la carretilla. Todos esperan en el tractor.' },
-    scene: [{ what: 'passers', kinds: ['walker', 'aNet', 'bNet', 'aLadder', 'bLadder'] }, shaker(8, 2), loader(6, 2, 'bins'), oliveTree(4, 0), harvester(0, 5, 'harvest', 'party', -1), harvester(1, 3, 'harvest', null, 1),
+    scene: [{ what: 'passers', kinds: ['aNet', 'bNet', 'aLadder', 'bLadder'] }, shaker(8, 2), loader(6, 2, 'bins'), oliveTree(4, 0), harvester(0, 5, 'harvest', 'party', -1), harvester(1, 3, 'harvest', null, 1),
       harvester(2, 7, 'harvest', null, 1), harvester(3, 9.3, 'basket', null, -1), harvester(4, 10.2, 'idle', null), harvester(5, 11, 'idle', null, -1),
       harvester(7, 12, 'idle', 'hello', -1), harvester(8, 4.6, 'idle', null, 1), harvester(9, 1.4, 'idle', null, 1), harvester(10, 11.8, 'idle', null, -1), harvester(11, 9.9, 'idle', null, 1),
       { what: 'picnic', col: 5.5 }, { what: 'cake', col: 5.5, row: 10 }, { what: 'banner', col: 5.6 }, { what: 'banner', col: 15.4, lang: 'ar' }],
