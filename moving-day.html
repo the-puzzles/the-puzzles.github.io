@@ -2030,7 +2030,7 @@ const ART = {
 // jump, wave, scared, crate: carry ×2, put down, kneel, open, open, take out; then walking with a crate, pushing,
 // shaking a tree, climbing a ladder, picking up the rolled net, walking with it)
 // (each drawn to its own height: Oded is a little bigger than Guy)
-const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: { guy: 89, oded: 96.6 }, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35, carryWalk: 42, push: 49, shake: 56, climb: 63, net: 70, netWalk: 77, lift: 84, squat: 91, fullNet: 98, pet: 105 };
+const SHEET = { cell: 256, cols: 7, feet: 0.951, body: 0.49, size: { guy: 89, oded: 96.6 }, idle: 0, walk: 7, jump: 14, wave: 21, scared: 28, crate: 35, carryWalk: 42, push: 49, shake: 56, climb: 63, net: 70, netWalk: 77, lift: 84, squat: 91, fullNet: 98, pet: 105, read: 112 };
 const sheets = {};
 for (const [who, src] of Object.entries(PEOPLE_SHEETS)) { const im = new Image(); im.src = src; sheets[who] = im; }
 // their faces, cut from the first standing picture (a square around the head: x, y, side), for the phone's switch
@@ -2053,6 +2053,7 @@ const ROOMS = ['roomPatterned', 'roomKitchenRed', 'roomStudySage', 'roomLoft', '
 const DOOR_COLOR = { A: '#f472b6', B: '#a78bfa', D: '#38bdf8', W: '#fbbf24', X: '#34d399' };
 
 // which frame a character shows now
+const READ_AFTER = 4;
 const LIFT_ANIM = 0.38, SQUAT_ANIM = 0.3, PUSH_ANIM = 0.45, PET_ANIM = 1.6;
 function frameOf(s, ch) {
   const t = s.t;
@@ -2093,6 +2094,10 @@ function frameOf(s, ch) {
   if (since < 0.22) return SHEET.crate + 2;
   if (!ch.ground) return SHEET.jump + (ch.vy < -250 ? 2 : ch.vy < 150 ? 4 : 5);
   if (Math.abs(ch.vx) > 1) return SHEET.walk + Math.floor(ch.dist / 10) % 6;
+  // left standing a while in the library, they take out a book and read
+  if (moving || !ch.ground || ch.stillAt === undefined) ch.stillAt = t;
+  const still = t - Math.max(ch.stillAt, ch.putT ?? -9, ch.petT ?? -9, ch.pushT ?? -9, ch.scaredT ?? -9);
+  if (s.library && still > READ_AFTER) return SHEET.read + Math.floor((still - READ_AFTER) * 2.5) % 7;
   return SHEET.idle + Math.floor((t + (ch.who === 'oded' ? 0.5 : 0)) * 6) % 7;
 }
 
