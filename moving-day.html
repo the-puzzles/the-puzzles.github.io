@@ -49,7 +49,8 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .hud > * { pointer-events: auto; }
 .hud-top { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; align-items: center; justify-content: space-between; }
 .hud-title { color: #e6edf3; font-weight: 800; font-size: .9rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hud-left { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+/* the stick in the middle, or as near it as the buttons on the right leave room for on a narrow screen */
+.hud-left { left: clamp(max(12px, env(safe-area-inset-left)), calc(50vw - 88px), calc(100vw - 176px - 184px)); bottom: max(14px, env(safe-area-inset-bottom)); }
 .hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
 .movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff40; background: #0d1117a0; touch-action: none; -webkit-touch-callout: none; color: #ffffffb0; font-size: 1.4rem; }
 .movepad .arrow { position: absolute; top: calc(50% - .7em); line-height: 1.4; } .movepad .arrow.l { left: 16px; } .movepad .arrow.r { right: 16px; }
@@ -128,7 +129,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <span class="hud-title">{{ floor + 1 }} · {{ statusText }}</span>
     </div>
     <div v-if="tipShown && !menuOpen" class="toast">{{ L(FLOORS[floor].tip) }}</div>
-    <!-- a stick for the left thumb: slide left or right to walk, without lifting it to change direction; flick up to jump -->
+    <!-- a stick at the bottom middle: slide left or right to walk, without lifting it to change direction; flick up to jump -->
     <div class="hud hud-left">
       <div class="movepad" :class="{ on: pad.on }" @pointerdown.prevent="padDown" @pointermove="padMove" @pointerup="padUp" @pointercancel="padUp" :aria-label="T('left') + ' / ' + T('right') + ' / ' + T('jump')">
         <span class="arrow u" :class="{ lit: pad.up }">▲</span>
