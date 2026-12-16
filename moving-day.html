@@ -90,7 +90,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
     <div class="desk">
       <div class="desk-head">
-        <h1><span class="a">{{ T('title1') }}</span> <span class="b">{{ T('title2') }}</span></h1>
+        <h1><span class="a">{{ T(inGrove ? 'harvest1' : 'title1') }}</span> <span class="b">{{ T(inGrove ? 'harvest2' : 'title2') }}</span></h1>
         <div class="floors">
           <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i)">{{ i + 1 }}</button>
         </div>
@@ -149,7 +149,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <span v-else>{{ T('allDone') }}</span>
     </div>
     <div v-if="menuOpen" class="menu">
-      <h1><span class="a">{{ T('title1') }}</span> <span class="b">{{ T('title2') }}</span></h1>
+      <h1><span class="a">{{ T(inGrove ? 'harvest1' : 'title1') }}</span> <span class="b">{{ T(inGrove ? 'harvest2' : 'title2') }}</span></h1>
       <div class="floors">
         <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i); menuOpen = false">{{ i + 1 }}</button>
       </div>
@@ -1893,6 +1893,10 @@ function drawWorker(ctx, k, cx, feet, face, scale) {
   const im = IMG[k], w = im.naturalWidth * scale, h = im.naturalHeight * scale;
   ctx.save(); if (face < 0) { ctx.translate(2 * cx, 0); ctx.scale(-1, 1); } ctx.drawImage(im, cx - w / 2, feet - h, w, h); ctx.restore();
 }
+// each walks at the pace of its own steps (the net carrier has only two pictures, so he takes his steps slowly)
+const PACE = { walker: [30, 10, 6], Net: [13, 11, 2], Ladder: [20, 13, 3] };
+const paceOf = kind => PACE[kind === 'walker' ? 'walker' : kind.endsWith('Net') ? 'Net' : 'Ladder'];
+const workerFrame = (kind, u) => { const [, step, n] = paceOf(kind); return kind + Math.floor(u / step) % n; };
 function drawWorkers(ctx, s) {
   const K = 0.65;
   for (const o of s.scene) {
@@ -1900,16 +1904,16 @@ function drawWorkers(ctx, s) {
     if (o.what === 'climber') drawWorker(ctx, o.w + 'Climb' + [0, 1, 2, 1][Math.floor(t / 0.6) % 4], (o.col + 0.5) * TILE, feet, o.face || 1, K);
     else if (o.what === 'shaker') { const f = t % 4 < 1.6 ? Math.floor(t / 0.16) % 4 : 0; drawWorker(ctx, 'bShake' + f, (o.col + 0.5) * TILE, feet, o.face || 1, K); }
     else if (o.what === 'stroll') {
-      const len = (o.to - o.from) * TILE, u = (t * 20) % (2 * len), x = (o.from + 0.5) * TILE + (u < len ? u : 2 * len - u), face = u < len ? 1 : -1;
-      const k = o.kind === 'walker' ? 'walker' + Math.floor(u / 10) % 6 : o.kind.endsWith('Net') ? o.kind + Math.floor(u / 16) % 2 : o.kind + Math.floor(u / 14) % 3;
-      drawWorker(ctx, k, x, feet, face, K);
+      const len = (o.to - o.from) * TILE, u = (t * paceOf(o.kind)[0]) % (2 * len), x = (o.from + 0.5) * TILE + (u < len ? u : 2 * len - u), face = u < len ? 1 : -1;
+      drawWorker(ctx, workerFrame(o.kind, u), x, feet, face, K);
     }
     // one at a time right across the floor, out of sight behind the far wall, and then the next from that side
     else if (o.what === 'passers') {
-      const span = W - 2 * TILE + 80, each = span / 30, n = Math.floor(s.t / each), u = (s.t % each) * 30, face = n % 2 ? -1 : 1;
-      const kind = o.kinds[n % o.kinds.length], x = face > 0 ? TILE - 40 + u : W - TILE + 40 - u;
-      const k = kind === 'walker' ? 'walker' + Math.floor(u / 10) % 6 : kind.endsWith('Net') ? kind + Math.floor(u / 16) % 2 : kind + Math.floor(u / 14) % 3;
-      ctx.save(); ctx.beginPath(); ctx.rect(TILE, 0, W - 2 * TILE, H); ctx.clip(); drawWorker(ctx, k, x, feet, face, K); ctx.restore();
+      const span = W - 2 * TILE + 80, times = o.kinds.map(k => span / paceOf(k)[0]), round = times.reduce((a, b) => a + b, 0);
+      let left = s.t % round, i = 0;
+      while (left >= times[i]) left -= times[i++];
+      const kind = o.kinds[i], u = left * paceOf(kind)[0], face = (Math.floor(s.t / round) * o.kinds.length + i) % 2 ? -1 : 1, x = face > 0 ? TILE - 40 + u : W - TILE + 40 - u;
+      ctx.save(); ctx.beginPath(); ctx.rect(TILE, 0, W - 2 * TILE, H); ctx.clip(); drawWorker(ctx, workerFrame(kind, u), x, feet, face, K); ctx.restore();
     }
   }
 }
@@ -2750,6 +2754,8 @@ const STRINGS = {
   sound: { en: 'Sound', he: 'צליל', es: 'Sonido' },
   title1: { en: 'MOVING', he: 'יום', es: 'DÍA DE' },
   title2: { en: 'DAY', he: 'מעבר דירה', es: 'MUDANZA' },
+  harvest1: { en: 'HARVEST', he: 'יום', es: 'DÍA DE' },
+  harvest2: { en: 'DAY', he: 'במסיק', es: 'COSECHA' },
   floor: { en: 'Floor', he: 'קומה', es: 'Piso' },
   doneCount: { en: 'Done', he: 'הושלמו', es: 'Hechos' },
   floorDone: { en: 'Floor done!', he: 'הקומה הושלמה!', es: '¡Piso hecho!' },
@@ -2869,7 +2875,11 @@ createApp({
     function goFloor(i) { floor.value = i; start(); save(); }
     const restart = () => start();
     function resetProgress() { if (!confirm(T('resetAsk'))) return; done.value = {}; goFloor(0); }
-    const setLang = l => { lang.value = l; document.documentElement.lang = l; save(); };
+    // (the gallery's ?lang= in the address would win again on a reload, so it changes with the choice)
+    const setLang = l => {
+      lang.value = l; document.documentElement.lang = l; save();
+      const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.set('lang', l); history.replaceState(history.state, '', u); }
+    };
     const toggleSound = () => { soundOn.value = !soundOn.value; Sound.set(soundOn.value); save(); };
     const doJump = () => { if (s) { jump(s); buzz(); } };
     const doAct = () => { if (s) { act(s); buzz(); } };
@@ -2993,7 +3003,8 @@ createApp({
     }
     onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); });
-    return { actIcon, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
+    const inGrove = computed(() => !!FLOORS[floor.value].grove);
+    return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
       goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
