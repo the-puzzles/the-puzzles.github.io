@@ -751,7 +751,7 @@ function walkPair(s, input) {
   const dx = dir * SOFA_V * STEP;
   const free = ch => !hits(s, ch, ch.x + dx, ch.y) || [1, 2, 4, 6, 8, 10].some(u => u <= STEP_UP && !hits(s, ch, ch.x + dx, ch.y - u));
   if (!free(a) || !free(b) || hits(s, so, so.x + dx, so.y)) return;
-  for (const ch of [a, b]) { ch.canStep = true; move(s, ch, dx, 0); ch.canStep = false; ch.dist += Math.abs(dx); ch.vx = dir * SOFA_V; ch.face = dir; }
+  for (const ch of [a, b]) { ch.canStep = true; move(s, ch, dx, 0); ch.canStep = false; ch.dist += Math.abs(dx); ch.vx = dir * SOFA_V; }
   so.x += dx;
 }
 // the cat sleeps until something comes out of a crate, then walks to it and sits on it; it won't walk off an edge
