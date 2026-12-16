@@ -921,6 +921,7 @@ const caseAt = (s, ch) => { const c = Math.floor((ch.x + ch.w / 2 + ch.face * (c
 function tipCase(s, ch) {
   const k = caseAt(s, ch);
   if (!k) return false;
+  ch.pushT = s.t;
   if (ch.weight < HEAVY) { k.rockT = s.t; s.say = { what: 'caseLight', t: s.t }; s.events.push('nope'); return true; }
   const h = k.bottom - k.top + 1, cells = [];
   for (let i = 1; i <= h; i++) cells.push(k.col + ch.face * i);
@@ -1982,7 +1983,7 @@ const ROOMS = ['roomPatterned', 'roomKitchenRed', 'roomStudySage', 'roomLoft', '
 const DOOR_COLOR = { A: '#f472b6', B: '#a78bfa', D: '#38bdf8', W: '#fbbf24', X: '#34d399' };
 
 // which frame a character shows now
-const LIFT_ANIM = 0.38, SQUAT_ANIM = 0.3;
+const LIFT_ANIM = 0.38, SQUAT_ANIM = 0.3, PUSH_ANIM = 0.45;
 function frameOf(s, ch) {
   const t = s.t;
   if (s.lost) return SHEET.scared + Math.min(6, Math.floor((t - ch.scaredT) * 9) % 7);
@@ -2002,6 +2003,9 @@ function frameOf(s, ch) {
     return SHEET.netWalk + (moving ? Math.floor(ch.dist / 10) % 6 : 6);
   }
   if (ch.dolly) return SHEET.push + (Math.abs(ch.vx) > 1 ? Math.floor(ch.dist / 12) % 6 : 6);
+  // pushing a bookcase over: down low, then driving up into it with both hands
+  const pushed = t - (ch.pushT ?? -9);
+  if (!moving && pushed < PUSH_ANIM) return SHEET.lift + Math.min(6, Math.floor(pushed / PUSH_ANIM * 7));
   // lifting something: up from a squat; setting it down: down into one (unless they walk straight on)
   const since = t - ch.putT;
   if (ch.carry && ch.ground && !moving && since < LIFT_ANIM) return SHEET.lift + Math.min(6, Math.floor(since / LIFT_ANIM * 7));
@@ -2166,7 +2170,8 @@ function drawCases(ctx, s) {
       ctx.save(); ctx.translate(k.col * TILE + TILE / 2, foot); ctx.rotate(a); bookcase(ctx, -TILE / 2, -h, TILE, h, k.col * 3 + 1, true); ctx.restore();
       continue;
     }
-    const t = Math.min(1, (s.t - k.fallT) / FALL_T), px = (k.col + (k.dir > 0 ? 1 : 0)) * TILE;
+    // (it starts to go once his push has come up into it)
+    const t = Math.max(0, Math.min(1, (s.t - k.fallT - 0.22) / FALL_T)), px = (k.col + (k.dir > 0 ? 1 : 0)) * TILE;
     ctx.save(); ctx.translate(px, foot); ctx.rotate(k.dir * Math.PI / 2 * t * t);
     bookcase(ctx, k.dir > 0 ? -TILE : 0, -h, TILE, h, k.col * 3 + 1, true); ctx.restore();
     if (t >= 1) for (let i = 0; i < 4; i++) {
