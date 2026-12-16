@@ -587,7 +587,7 @@ function step(s, input) {
   // (standing on the other one's head at the door counts too)
   const at = ch => s.exit && ch.ground && ch.x + ch.w / 2 > s.exit.x - 6 && ch.x + ch.w / 2 < s.exit.x + s.exit.w + 6 && ch.y + ch.h > s.exit.y + s.exit.h - CHAR.oded.h - 8 && ch.y + ch.h <= s.exit.y + s.exit.h + 1;
   // a floor with the van: everything loaded, and both of them by it
-  const atVan = ch => ch.ground && ch.x + ch.w / 2 > s.van.x - 6 && ch.x + ch.w / 2 < s.van.x + s.van.w + 6;
+  const atVan = ch => ch.ground && ch.x + ch.w > s.van.x - TILE && ch.x < s.van.x + s.van.w + TILE;
   if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey)) { s.won = true; s.events.push('win'); for (const ch of charList(s)) ch.face = 1; }
 }
 // the weight on a lift platform: what stands on it, with what stands on that
@@ -729,7 +729,8 @@ function catStep(s, k) {
 // the van takes what's put down by its doors: the sofa, the numbered boxes (in order) and the fragile box; not while
 // the cat is in it
 function loadVan(s) {
-  const v = s.van, inVan = o => o.ground && o.x + o.w / 2 > v.x && o.x + o.w / 2 < v.x + v.w && o.y + o.h <= v.floor + 1 && o.y + o.h > v.floor - 3 * TILE;
+  // anything put down overlapping the loading spot, or within a tile of it, goes in
+  const v = s.van, inVan = o => o.ground && o.x + o.w > v.x - TILE && o.x < v.x + v.w + TILE && o.y + o.h <= v.floor + 1 && o.y + o.h > v.floor - 3 * TILE;
   const catIn = s.cats.some(k => k.x + k.w / 2 > v.x && k.x + k.w / 2 < v.x + v.w && k.y + k.h > v.floor - 3 * TILE);
   const take = (o, kind) => {
     if (o.refused === 'cat' && !catIn) o.refused = false;
