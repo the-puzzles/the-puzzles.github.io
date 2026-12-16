@@ -2176,13 +2176,15 @@ createApp({
       const top = topRow(FLOORS[floor.value].map) * TILE, viewH = H - top;
       // on a phone the buttons sit over the bottom of the screen, so the ground stays just above them
       const below = phone.value ? 112 * cv.height / cv.clientHeight : 0, room = cv.height - below;
-      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE));
+      // (a phone wider than the floor shows the floor across its whole width, and follows them up and down too)
+      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE)));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
       const vw = cv.width / cam.k, vh = cv.height / cam.k;
       // where the view is bigger than the floor, the floor sits in the middle; otherwise it keeps the ground in view
       const fit = (v, lo, size, view) => view >= size - lo ? lo + (size - lo - view) / 2 : Math.max(lo, Math.min(size - view, v));
       const tx = whole ? fit(0, 0, W, vw) : fit(ch.x + ch.w / 2 - vw / 2, 0, W, vw);
-      const ty = phone.value ? H - room / cam.k : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
+      const seen = room / cam.k;
+      const ty = phone.value ? (whole || seen >= viewH ? H - seen : Math.max(Math.min(top, H - seen), Math.min(H - seen, ch.y + ch.h / 2 - seen * 0.55))) : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
       cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
       if (Math.abs(cam.k - kWant) < 0.002) { cam.x = whole ? tx : fit(cam.x, 0, W, vw); }
       const k = cam.k;
