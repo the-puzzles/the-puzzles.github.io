@@ -200,7 +200,7 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
 const CAT_W = 30, CAT_H = 28, CAT_V = 60, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
-const LADDER_H = 3 * TILE, LADDER_W = 20, CLIMB_V = 110, NET_H = 4, NET_W = 92, NET_ROLL = 22, BARROW_W = 40, BARROW_H = 16;
+const LADDER_H = 3 * TILE, LADDER_W = 20, CLIMB_V = 90, NET_H = 4, NET_W = 92, NET_ROLL = 22, BARROW_W = 40, BARROW_H = 16;
 
 function parseFloor(f) {
   if (f.map.length !== ROWS || f.map.some(r => r.length !== COLS)) throw new Error('a floor must be ' + COLS + ' × ' + ROWS);
@@ -1771,7 +1771,7 @@ function frameOf(s, ch) {
   if (t - ch.scaredT < 0.6) return SHEET.scared + (Math.floor((t - ch.scaredT) * 8) % 2);
   if (ch.opening) return SHEET.crate + 3 + Math.min(3, Math.floor((t - ch.openT) / OPEN_T * 4));
   // pushing the hand truck: six steps and standing
-  if (ch.climb) return SHEET.climb + Math.floor(ch.dist / 9) % 6;
+  if (ch.climb) return SHEET.climb + Math.floor(ch.dist / 7) % 6;
   // shaking a tree: Oded long enough for what's on it to come down, Guy a short go before giving up
   const shook = t - (ch.shakeT ?? -9), moving = Math.abs(ch.vx) > 1;
   if (!moving && shook < (ch.who === 'oded' ? 1.4 : 0.9)) return SHEET.shake + 1 + Math.floor(shook * 12) % 5;
@@ -1860,11 +1860,19 @@ function inTray(ctx, load, [mx, my], ang, len, deep) {
     up += h * 0.8;
   }
 }
+// the top of what a ladder leans on (it lets them off onto a ledge a little above its top: drawn reaching up to it,
+// so they don't climb on past the ladder into the air)
+function ledgeOf(s, l) {
+  const c = Math.floor(((l.face > 0 ? l.x + l.w : l.x) + l.face * 6) / TILE);
+  for (let r = Math.floor((l.y - 20) / TILE); r <= Math.floor((l.y + 28) / TILE); r++)
+    if (s.tiles[r] && '#-'.includes(s.tiles[r][c]) && s.tiles[r - 1] && s.tiles[r - 1][c] === '.') return r * TILE;
+  return l.y;
+}
 // ladders standing (leaning a little toward what they lean on) and nets, rolled or spread, that nobody is holding
 function drawGroveThings(ctx, s) {
   for (const l of s.ladders) {
     if (l.held || !ready('ladder')) continue;
-    const im = IMG.ladder, h = l.h + 6, w = h * im.naturalWidth / im.naturalHeight, foot = l.y + l.h;
+    const im = IMG.ladder, foot = l.y + l.h, h = Math.max(l.h, foot - ledgeOf(s, l)) + 6, w = h * im.naturalWidth / im.naturalHeight;
     ctx.save(); ctx.translate(l.x + l.w / 2, foot); ctx.rotate(l.face * 0.1); ctx.scale(l.face, 1); ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
   }
   for (const n of s.nets) {
@@ -2697,7 +2705,9 @@ function drawCrate(ctx, x, y, w) {
 }
 function drawChar(ctx, s, ch, active) {
   const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size[ch.who];
-  const cx = ch.x + ch.w / 2, feet = ch.y + ch.h + (ch.ground && ch.on ? crateSink.get(ch.on) || 0 : 0);
+  const feet = ch.y + ch.h + (ch.ground && ch.on ? crateSink.get(ch.on) || 0 : 0);
+  // on a ladder: on its rungs, which lean in toward what it stands against the higher they go
+  const l = ch.climb && ch.climb.l, cx = ch.x + ch.w / 2 + (l ? l.face * ((l.y + l.h - feet) * Math.tan(0.1) - 5) : 0);
   if (im.complete && im.naturalWidth) {
     ctx.save(); ctx.translate(cx, 0); ctx.scale(ch.face, 1);
     const sx = (f % SHEET.cols) * SHEET.cell, sy = Math.floor(f / SHEET.cols) * SHEET.cell;
