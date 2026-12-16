@@ -3003,7 +3003,7 @@ createApp({
       const lift = map.findIndex(row => /[PQ]/.test(row));
       let ceil = Infinity;
       if (lift > 0) { const col = map[lift].search(/[PQ]/); ceil = lift - 1; while (ceil > 0 && map[ceil][col] !== '#') ceil--; }
-      return Math.max(0, Math.min(r - 3, ceil));
+      return Math.max(0, Math.min(r - 5, ceil));
     };
     // the stage's height: what the screen has left around the rest of the page, but no taller than the view needs
     function fitStage() {
@@ -3012,7 +3012,7 @@ createApp({
       const app = document.getElementById('app'), pad = parseFloat(getComputedStyle(document.body).paddingTop) + parseFloat(getComputedStyle(document.body).paddingBottom);
       const others = app.offsetHeight + pad - st.offsetHeight, room = window.innerHeight - others - 6;
       const w = st.clientWidth, viewH = (ROWS - topRow(FLOORS[floor.value].map)) * TILE;
-      const k = Math.min(w / ((w < 520 ? 7 : 9) * TILE), Math.max(200, room) / viewH);
+      const k = Math.min(w / ((w < 520 ? 8.5 : 11) * TILE), Math.max(200, room) / viewH);
       st.style.height = Math.round(Math.max(200, Math.min(viewH * k, room > 200 ? room : viewH * k))) + 'px';
     }
     const overview = ref(false);
@@ -3230,7 +3230,7 @@ createApp({
       // (two players: the view keeps both in it, drawing back as they part, as far as the whole floor)
       const pair = both.value && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded] : null;
       const span = pair ? Math.abs(pair[0].x - pair[1].x) + 6 * TILE : 0, mid2 = pair ? (pair[0].x + pair[1].x) / 2 + pair[0].w / 2 : 0;
-      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 7 : 9) * TILE), pair ? cv.width / span : Infinity));
+      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 8.5 : 11) * TILE), pair ? cv.width / span : Infinity));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
       const vw = cv.width / cam.k, vh = cv.height / cam.k;
       // where the view is bigger than the floor, the floor sits in the middle; otherwise it keeps the ground in view
