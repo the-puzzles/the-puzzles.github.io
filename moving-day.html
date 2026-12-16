@@ -1208,9 +1208,10 @@ const oliveTree = (col, kind, row) => ({ what: 'tree', col, kind, row });
 const shaker = (col, kind, row, span, olives) => ({ ...oliveTree(col, kind, row), shake: true, span, olives });
 const loader = (who, col, say) => ({ ...harvester(who, col, 'idle', say), job: 'loader' });
 const keeper = (who, col, to, opens) => ({ ...harvester(who, col, 'idle', 'gate', 1), job: 'gate', to, opens });
+// (each floor's id is what saves keep: never change one, or reuse it for another floor)
 const FLOORS = [
   // the olive grove, where the game starts
-  { name: { en: 'Into the grove', he: 'אל מטע הזיתים', es: 'Al olivar' }, grove: true, birthday: true, room: 'groveMorning',
+  { id: 'jdf', name: { en: 'Into the grove', he: 'אל מטע הזיתים', es: 'Al olivar' }, grove: true, birthday: true, room: 'groveMorning',
     tip: { en: 'Walk with ← →, jump with ↑. Pick up the crate of olives (↓ or X), take it to the tractor and put it down by the trailer. Then bring Oded too: Tab (or ⇄) switches.', he: 'הליכה עם ← →, קפיצה עם ↑. הרימו את ארגז הזיתים (↓ או X), קחו אותו לטרקטור והניחו ליד העגלה. אחר כך הביאו גם את עודד: Tab (או ⇄) מחליף.', es: 'Camina con ← →, salta con ↑. Coge la caja de aceitunas (↓ o X), llévala al tractor y déjala junto al remolque. Luego trae también a Oded: Tab (o ⇄) cambia.' },
     // (two rows: some further off among the trees, some up ladders in them, and the basket carriers by the tractor)
     scene: [{ what: 'passers', kinds: ['bLadder'] }, oliveTree(2, 0), oliveTree(7, 2), oliveTree(10, 1),
@@ -1234,7 +1235,7 @@ const FLOORS = [
       '#GO.o.......VV.....#',
       '####################',
     ] },
-  { name: { en: 'The ladder', he: 'הסולם', es: 'La escalera' }, grove: true, room: 'groveTerraces',
+  { id: 'fnc', name: { en: 'The ladder', he: 'הסולם', es: 'La escalera' }, grove: true, room: 'groveTerraces',
     tip: { en: 'The tractor is up on the terrace, too high to jump. Pick up the ladder (↓ or X), stand it against the wall (↓ or X again) and climb it with ↑. You can climb it with a crate in your hands, and come back down by walking onto it from the top.', he: 'הטרקטור למעלה על הטרסה, גבוה מדי לקפיצה. הרימו את הסולם (↓ או X), העמידו אותו ליד הקיר (שוב ↓ או X) וטפסו עם ↑. אפשר לטפס גם עם ארגז בידיים, ולרדת בהליכה אליו מלמעלה.', es: 'El tractor está arriba en el bancal, demasiado alto para saltar. Coge la escalera (↓ o X), apóyala en el muro (↓ o X otra vez) y sube con ↑. Puedes subir con una caja en las manos, y bajar pisándola desde arriba.' },
     scene: [{ what: 'stroll', kind: 'aNet', from: 2, to: 8 }, oliveTree(4, 2), harvester(3, 3, 'harvest', 'ladder', 1), oliveTree(16, 0, 7), harvester(7, 15, 'basket', 'morning', -1, 7)],
     map: [
@@ -1251,7 +1252,7 @@ const FLOORS = [
       '#oGO..H...##########',
       '####################',
     ] },
-  { name: { en: 'Shake the tree', he: 'לנער את העץ', es: 'Sacudir el árbol' }, grove: true, room: 'groveHarvest',
+  { id: 'amy', name: { en: 'Shake the tree', he: 'לנער את העץ', es: 'Sacudir el árbol' }, grove: true, room: 'groveHarvest',
     tip: { en: 'Olives don\'t come in crates on this tree: they hang on it. Spread the net under the crown, let Oded shake the trunk (↓ or X beside it), then bring the empty crate to the net and press ↓ or X to fill it.', he: 'כאן הזיתים לא בארגז, הם תלויים על העץ. פרשו את הרשת מתחת לצמרת, עודד מנער את הגזע (↓ או X לידו), ואז מביאים את הארגז הריק לרשת ולוחצים ↓ או X כדי למלא אותו.', es: 'En este árbol las aceitunas no están en cajas: cuelgan de las ramas. Extiende la red bajo la copa, que Oded sacuda el tronco (↓ o X a su lado) y luego lleva la caja vacía a la red y pulsa ↓ o X para llenarla.' },
     scene: [{ what: 'shaker', col: 5.5 }, { what: 'passers', kinds: ['aNet', 'bLadder', 'bNet'] }, shaker(8, 2, undefined, 2, true), harvester(9, 10, 'idle', 'shake', -1), oliveTree(2, 0), harvester(1, 3, 'harvest', 'net', -1)],
     map: [
@@ -1268,7 +1269,7 @@ const FLOORS = [
       '#GON.......VV...e..#',
       '####################',
     ] },
-  { name: { en: 'Two crates, two nets', he: 'שני ארגזים, שתי רשתות', es: 'Dos cajas, dos redes' }, grove: true, room: 'groveMorning',
+  { id: 'qec', name: { en: 'Two crates, two nets', he: 'שני ארגזים, שתי רשתות', es: 'Dos cajas, dos redes' }, grove: true, room: 'groveMorning',
     tip: { en: 'Shaking brings down everything in the tree at once. Spread a net under each crate first, or fetch the low one by ladder.', he: 'ניעור מפיל את כל מה שעל העץ בבת אחת. קודם פרשו רשת מתחת לכל ארגז, או הביאו את הנמוך בסולם.', es: 'Al sacudir cae todo lo del árbol a la vez. Primero extiende una red bajo cada caja, o baja la de abajo con la escalera.' },
     scene: [{ what: 'passers', kinds: ['aNet', 'bLadder', 'bNet', 'aLadder'] }, shaker(8, 0, undefined, 4), oliveTree(17, 0), harvester(4, 16, 'harvest', 'low', 1), harvester(10, 14, 'basket', null, -1)],
     map: [
@@ -1285,7 +1286,7 @@ const FLOORS = [
       '#GNNH.O......VV....#',
       '####################',
     ] },
-  { name: { en: 'The wheelbarrow', he: 'המריצה', es: 'La carretilla' }, grove: true, room: 'groveHarvest',
+  { id: 'ahe', name: { en: 'The wheelbarrow', he: 'המריצה', es: 'La carretilla' }, grove: true, room: 'groveHarvest',
     tip: { en: 'Nobody can lift the big bins. Bring the wheelbarrow (↓ or X to hold it) to the harvester beside them and they’ll put one in. A full one is for Oded to push.', he: 'אף אחד לא מצליח להרים את המכלים הגדולים. הביאו את המריצה (↓ או X כדי לאחוז בה) אל המכלים, ושם יעמיסו לכם אחד. מריצה מלאה רק עודד יכול לדחוף.', es: 'Nadie puede levantar los contenedores grandes. Lleva la carretilla (↓ o X para agarrarla) a quien está a su lado y meterá uno. Una llena solo la puede empujar Oded.' },
     scene: [{ what: 'climber', w: 'b', col: 6.4 }, { what: 'passers', kinds: ['bNet', 'aLadder'] }, loader(6, 3, 'bins'), oliveTree(7, 2), harvester(11, 8, 'harvest', null, -1)],
     map: [
@@ -1302,7 +1303,7 @@ const FLOORS = [
       '#**.....I.GO.VV....#',
       '####################',
     ] },
-  { name: { en: 'The farm gate', he: 'השער', es: 'La verja' }, grove: true, room: 'groveMorning',
+  { id: 'gbb', name: { en: 'The farm gate', he: 'השער', es: 'La verja' }, grove: true, room: 'groveMorning',
     tip: { en: 'The harvester by the gate will hold it open for an empty crate. There’s one up in the tree, and an empty crate doesn’t mind a fall.', he: 'ליד השער מחכים לארגז ריק, ותמורתו יחזיקו לכם את השער פתוח. יש אחד למעלה על העץ, וארגז ריק לא נפגע מנפילה.', es: 'Quien está junto a la verja la mantendrá abierta a cambio de una caja vacía. Hay una en el árbol, y a una caja vacía no le pasa nada si cae.' },
     scene: [{ what: 'shaker', col: 6.5 }, shaker(4, 0), keeper(2, 8, 9, 'A'), harvester(5, 3, 'harvest', null, 1), oliveTree(16, 1), harvester(8, 15, 'harvest', 'tractor', 1)],
     map: [
@@ -1319,7 +1320,7 @@ const FLOORS = [
       '#oGO......A..VV....#',
       '####################',
     ] },
-  { name: { en: 'One ladder', he: 'סולם אחד', es: 'Una escalera' }, grove: true, room: 'groveTerraces',
+  { id: 'tbm', name: { en: 'One ladder', he: 'סולם אחד', es: 'Una escalera' }, grove: true, room: 'groveTerraces',
     tip: { en: 'Two terraces and one ladder. At the top of a ladder you can pull it up after you (↓ or X) and use it again.', he: 'שתי טרסות וסולם אחד. בראש הסולם אפשר למשוך אותו למעלה (↓ או X) ולהשתמש בו שוב.', es: 'Dos bancales y una escalera. Arriba de la escalera puedes subirla contigo (↓ o X) y usarla otra vez.' },
     scene: [{ what: 'climber', w: 'a', col: 3.6 }, { what: 'stroll', kind: 'bNet', from: 5, to: 8 }, oliveTree(3, 1), harvester(0, 2, 'harvest', 'ladder2', 1), harvester(5, 9.6, 'basket', 'up', 1, 8)],
     map: [
@@ -1336,7 +1337,7 @@ const FLOORS = [
       '#oGO.H...###########',
       '####################',
     ] },
-  { name: { en: 'Through the gate', he: 'דרך השער', es: 'Por la verja' }, grove: true, room: 'groveHarvest',
+  { id: 'taq', name: { en: 'Through the gate', he: 'דרך השער', es: 'Por la verja' }, grove: true, room: 'groveHarvest',
     tip: { en: 'The bins are past the gate. Shaking the tree brings down a full crate and an empty one: the net for the full one, the empty one for the gate.', he: 'המכלים מעבר לשער. ניעור העץ מפיל ארגז מלא וארגז ריק: הרשת בשביל המלא, והריק בשביל השער.', es: 'Los contenedores están pasada la verja. Al sacudir el árbol caen una caja llena y una vacía: la red para la llena, la vacía para la verja.' },
     scene: [shaker(11, 2), keeper(3, 13, 13, 'A'), loader(10, 16, 'bins'), harvester(1, 10, 'harvest', null, 1)],
     map: [
@@ -1353,7 +1354,7 @@ const FLOORS = [
       '#VVI.GO..N....A..**#',
       '####################',
     ] },
-  { name: { en: 'Two trees, one net', he: 'שני עצים, רשת אחת', es: 'Dos árboles, una red' }, grove: true, room: 'groveTerraces',
+  { id: 'jvv', name: { en: 'Two trees, one net', he: 'שני עצים, רשת אחת', es: 'Dos árboles, una red' }, grove: true, room: 'groveTerraces',
     tip: { en: 'One tree is down here and one up on the terrace, and there’s one net between them. Roll it up (↓ or X) to take it along.', he: 'עץ אחד כאן למטה ואחד למעלה על הטרסה, ויש רשת אחת לשניהם. גלגלו אותה (↓ או X) כדי לקחת אותה איתכם.', es: 'Un árbol está aquí abajo y otro arriba en el bancal, y hay una sola red para los dos. Enróllala (↓ o X) para llevarla.' },
     scene: [{ what: 'stroll', kind: 'aLadder', from: 12.5, to: 14, row: 8 }, shaker(10, 0), shaker(15, 2, 8), harvester(4, 17, 'harvest', 'net2', -1, 8)],
     map: [
@@ -1370,7 +1371,7 @@ const FLOORS = [
       '#VV..GOH....########',
       '####################',
     ] },
-  { name: { en: 'Harvest party', he: 'חגיגת המסיק', es: 'Fiesta de la cosecha' }, grove: true, birthday: true, room: 'groveEvening',
+  { id: 'tbp', name: { en: 'Harvest party', he: 'חגיגת המסיק', es: 'Fiesta de la cosecha' }, grove: true, birthday: true, room: 'groveEvening',
     tip: { en: 'The last olives for today: a crate up in the tree and a bin for the wheelbarrow. Everyone’s waiting at the tractor.', he: 'הזיתים האחרונים להיום: ארגז למעלה על העץ ומכל בשביל המריצה. כולם מחכים בטרקטור.', es: 'Las últimas aceitunas de hoy: una caja en el árbol y un contenedor para la carretilla. Todos esperan en el tractor.' },
     scene: [{ what: 'passers', kinds: ['aNet', 'bNet', 'aLadder', 'bLadder'] }, shaker(8, 2), loader(6, 2, 'bins'), oliveTree(4, 0), harvester(0, 5, 'harvest', 'party', -1), harvester(1, 3, 'harvest', null, 1),
       harvester(2, 7, 'harvest', null, 1), harvester(3, 9.3, 'basket', null, -1), harvester(4, 10.2, 'idle', null), harvester(5, 11, 'idle', null, -1),
@@ -1391,7 +1392,7 @@ const FLOORS = [
       '####################',
     ] },
   // ── the library ──
-  { name: { en: 'The rolling ladder', he: 'הסולם המתגלגל', es: 'La escalera con ruedas' }, library: true,
+  { id: 'qxt', name: { en: 'The rolling ladder', he: 'הסולם המתגלגל', es: 'La escalera con ruedas' }, library: true,
     tip: { en: 'Library ladders run on a rail. ↓ or X beside it to take hold, walk to slide it along, and ↑ to climb it once it reaches the gallery.', he: 'סולמות בספרייה נוסעים על מסילה. ↓ או X לידו כדי לאחוז בו, הולכים כדי להחליק אותו, ו־↑ כדי לטפס כשהוא מגיע ליציע.', es: 'Las escaleras de biblioteca corren por un riel. ↓ o X a su lado para agarrarla, camina para deslizarla y ↑ para subir cuando llegue a la galería.' },
     map: [
       '####################',
@@ -1407,7 +1408,7 @@ const FLOORS = [
       '#GOu........########',
       '####################',
     ] },
-  { name: { en: 'Timber!', he: 'נופל!', es: '¡Que cae!' }, library: true,
+  { id: 'atz', name: { en: 'Timber!', he: 'נופל!', es: '¡Que cae!' }, library: true,
     tip: { en: 'Too far to jump. Oded can tip the tall bookcase over (↓ or X beside it): it falls the way he pushes and makes a bridge. Guy is too light to.', he: 'רחוק מדי לקפוץ. עודד יכול להפיל את כוננית הספרים הגבוהה (↓ או X לידה): היא נופלת לכיוון שהוא דוחף ונהיית גשר. גיא קל מדי בשביל זה.', es: 'Está demasiado lejos para saltar. Oded puede tumbar la estantería alta (↓ o X a su lado): cae hacia donde empuja y hace de puente. Guy pesa demasiado poco.' },
     map: [
       '####################',
@@ -1423,7 +1424,7 @@ const FLOORS = [
       '#######....#########',
       '####################',
     ] },
-  { name: { en: 'Up and over', he: 'למעלה ומעבר', es: 'Arriba y al otro lado' }, library: true,
+  { id: 'gtq', name: { en: 'Up and over', he: 'למעלה ומעבר', es: 'Arriba y al otro lado' }, library: true,
     tip: { en: 'Slide the ladder to the gallery and climb up. From there, Oded can tip the bookcase into a bridge to the door.', he: 'מחליקים את הסולם עד היציע ומטפסים. משם עודד יכול להפיל את הכוננית לגשר עד הדלת.', es: 'Desliza la escalera hasta la galería y sube. Desde allí, Oded puede tumbar la estantería para hacer un puente hasta la puerta.' },
     map: [
       '####################',
@@ -1439,7 +1440,7 @@ const FLOORS = [
       '#GOu..####....######',
       '####################',
     ] },
-  { name: { en: 'Back on the shelves', he: 'חזרה למדפים', es: 'De vuelta a las estanterías' }, library: true,
+  { id: 'hxn', name: { en: 'Back on the shelves', he: 'חזרה למדפים', es: 'De vuelta a las estanterías' }, library: true,
     tip: { en: 'Someone left the books in piles. Carry each pile (↓ or X) to the gap on a shelf marked in its colour and press ↓ or X there. The door opens once every gap is filled.', he: 'מישהו השאיר את הספרים בערימות. סוחבים כל ערימה (↓ או X) לרווח במדף שמסומן בצבע שלה ולוחצים שם ↓ או X. הדלת נפתחת כשכל הרווחים מלאים.', es: 'Alguien dejó los libros en pilas. Lleva cada pila (↓ o X) al hueco de la estantería marcado con su color y pulsa ↓ o X allí. La puerta se abre cuando todos los huecos están llenos.' },
     map: [
       '####################',
@@ -1455,7 +1456,7 @@ const FLOORS = [
       '#fg.GO.u.#####.q.E.#',
       '####################',
     ] },
-  { name: { en: 'Every book in its place', he: 'כל ספר במקומו', es: 'Cada libro en su sitio' }, library: true,
+  { id: 'spk', name: { en: 'Every book in its place', he: 'כל ספר במקומו', es: 'Cada libro en su sitio' }, library: true,
     tip: { en: 'Three colours, three gaps, and one of them across the gap. Take the piles up the ladder; Oded can tip the bookcase over to make a bridge, but only once it’s needed.', he: 'שלושה צבעים, שלושה רווחים, ואחד מהם מעבר לתהום. מעלים את הערימות בסולם; עודד יכול להפיל את הכוננית לגשר, אבל רק כשצריך.', es: 'Tres colores, tres huecos, y uno al otro lado del vacío. Sube las pilas por la escalera; Oded puede tumbar la estantería para hacer un puente, pero solo cuando haga falta.' },
     map: [
       '####################',
@@ -1471,7 +1472,7 @@ const FLOORS = [
       '#GOfgj.u####....####',
       '####################',
     ] },
-  { name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
+  { id: 'rre', name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
     tip: { en: 'The boxes of books are up in the gallery, and the van takes them in order: 1, 2, then the fragile one. Oded can tip the bookcase that’s in Guy’s way, but only onto clear floor: the ladder has to move first.', he: 'ארגזי הספרים למעלה ביציע, והמשאית לוקחת אותם לפי הסדר: 1, 2 ואז השביר. עודד יכול להפיל את הכוננית שחוסמת את גיא, אבל רק על רצפה פנויה: קודם צריך להזיז את הסולם.', es: 'Las cajas de libros están en la galería y el camión las carga en orden: 1, 2 y luego la frágil. Oded puede tumbar la estantería que le corta el paso a Guy, pero solo sobre suelo libre: primero hay que mover la escalera.' },
     map: [
       '####################',
@@ -1488,7 +1489,7 @@ const FLOORS = [
       '####################',
     ] },
   // the house
-  { name: { en: 'First steps', he: 'צעדים ראשונים', es: 'Primeros pasos' },
+  { id: 'jtp', name: { en: 'First steps', he: 'צעדים ראשונים', es: 'Primeros pasos' },
     tip: { en: 'Walk with ← →, jump with ↑ or Space, and jump over the gaps. Get Guy to the exit door.', he: 'הליכה עם ← →, קפיצה עם ↑ או רווח, ולקפוץ מעל הבורות. הביאו את גיא לדלת היציאה.', es: 'Camina con ← →, salta con ↑ o Espacio, y salta los huecos. Lleva a Guy a la puerta de salida.' },
     map: [
       '####################',
@@ -1504,7 +1505,7 @@ const FLOORS = [
       '#G..#...##.......E.#',
       '#######.####..######',
     ] },
-  { name: { en: 'A crate to climb', he: 'ארגז לטפס עליו', es: 'Una caja para trepar' },
+  { id: 'sum', name: { en: 'A crate to climb', he: 'ארגז לטפס עליו', es: 'Una caja para trepar' },
     tip: { en: 'Oded can’t jump that high. Pick up the crate (↓ or X), put it down by the step, and climb.', he: 'עודד לא קופץ כל כך גבוה. הרימו את הארגז (↓ או X), הניחו אותו ליד המדרגה וטפסו.', es: 'Oded no salta tan alto. Levanta la caja (↓ o X), déjala junto al escalón y trepa.' },
     map: [
       '####################',
@@ -1520,7 +1521,7 @@ const FLOORS = [
       '#O...C........######',
       '####################',
     ] },
-  { name: { en: 'Two of us', he: 'שנינו', es: 'Los dos' },
+  { id: 'wpt', name: { en: 'Two of us', he: 'שנינו', es: 'Los dos' },
     tip: { en: 'Both must reach the exit. Switch between Guy and Oded with Tab (or the ⇄ button).', he: 'שניהם צריכים להגיע ליציאה. מחליפים בין גיא לעודד עם Tab (או הכפתור ⇄).', es: 'Los dos deben llegar a la salida. Cambia entre Guy y Oded con Tab (o el botón ⇄).' },
     map: [
       '####################',
@@ -1536,7 +1537,7 @@ const FLOORS = [
       '#GO.C...############',
       '####################',
     ] },
-  { name: { en: 'Heavy button', he: 'כפתור כבד', es: 'Botón pesado' },
+  { id: 'bva', name: { en: 'Heavy button', he: 'כפתור כבד', es: 'Botón pesado' },
     tip: { en: 'Only Oded is heavy enough for the big button. A light button holds the same door open from the other side.', he: 'רק עודד כבד מספיק לכפתור הגדול. כפתור קל מחזיק את אותה דלת פתוחה מהצד השני.', es: 'Solo Oded pesa lo bastante para el botón grande. Un botón ligero mantiene la misma puerta abierta desde el otro lado.' },
     links: { w: 'D', a: 'D' },
     map: [
@@ -1553,7 +1554,7 @@ const FLOORS = [
       '#GO...w....D.a...E.#',
       '####################',
     ] },
-  { name: { en: 'Stairs of crates', he: 'מדרגות של ארגזים', es: 'Escalera de cajas' },
+  { id: 'rzq', name: { en: 'Stairs of crates', he: 'מדרגות של ארגזים', es: 'Escalera de cajas' },
     tip: { en: 'Put a crate down on another to stack them. Oded climbs one crate at a time.', he: 'הניחו ארגז על ארגז כדי לערום אותם. עודד מטפס ארגז אחד בכל פעם.', es: 'Deja una caja sobre otra para apilarlas. Oded sube una caja cada vez.' },
     map: [
       '####################',
@@ -1569,7 +1570,7 @@ const FLOORS = [
       '#GO.C.C.C.....######',
       '####################',
     ] },
-  { name: { en: 'On Oded’s shoulders', he: 'על הכתפיים של עודד', es: 'A hombros de Oded' },
+  { id: 'yey', name: { en: 'On Oded’s shoulders', he: 'על הכתפיים של עודד', es: 'A hombros de Oded' },
     tip: { en: 'No crates this time. Guy can stand on Oded’s head and jump from there.', he: 'הפעם אין ארגזים. גיא יכול לעמוד על הראש של עודד ולקפוץ משם.', es: 'Esta vez no hay cajas. Guy puede subirse a la cabeza de Oded y saltar desde allí.' },
     map: [
       '####################',
@@ -1585,7 +1586,7 @@ const FLOORS = [
       '#GO.........A....E.#',
       '####################',
     ] },
-  { name: { en: 'Look out!', he: 'זהירות!', es: '¡Cuidado!' },
+  { id: 'qub', name: { en: 'Look out!', he: 'זהירות!', es: '¡Cuidado!' },
     tip: { en: 'Balls roll out of the pipe. A crate in their way stops them.', he: 'כדורים מתגלגלים מהצינור. ארגז בדרך שלהם עוצר אותם.', es: 'Salen bolas rodando del tubo. Una caja en su camino las detiene.' },
     map: [
       '####################',
@@ -1601,7 +1602,7 @@ const FLOORS = [
       '#GO..C.........E..<#',
       '####################',
     ] },
-  { name: { en: 'Moving day', he: 'יום מעבר דירה', es: 'Día de mudanza' },
+  { id: 'rrq', name: { en: 'Moving day', he: 'יום מעבר דירה', es: 'Día de mudanza' },
     tip: { en: 'Everything at once. A crate weighs enough for a light button, and stops a ball.', he: 'הכול ביחד. ארגז שוקל מספיק לכפתור קל, ועוצר כדור.', es: 'Todo a la vez. Una caja pesa lo bastante para un botón ligero, y para una bola.' },
     links: { w: 'D', a: 'D' },
     map: [
@@ -1619,7 +1620,7 @@ const FLOORS = [
       '####################',
     ] },
   // floors 9-13: the seesaw, creaky floorboards, the lift, the key, and all of them
-  { name: { en: 'Launch!', he: 'שיגור!', es: '¡Despegue!' },
+  { id: 'hqe', name: { en: 'Launch!', he: 'שיגור!', es: '¡Despegue!' },
     tip: { en: 'Guy can’t reach the high shelf, not even from Oded’s head. Stand him on the low end of the seesaw and let Oded jump onto the other end.', he: 'גיא לא מגיע למדף הגבוה, אפילו לא מהראש של עודד. העמידו אותו על הקצה הנמוך של הנדנדה ותנו לעודד לקפוץ על הקצה השני.', es: 'Guy no llega al estante alto, ni desde la cabeza de Oded. Ponlo en el extremo bajo del balancín y que Oded salte sobre el otro extremo.' },
     links: { a: 'A', w: 'A' },
     map: [
@@ -1636,7 +1637,7 @@ const FLOORS = [
       '#G..S..O....A.w..E.#',
       '####################',
     ] },
-  { name: { en: 'Mind the floorboards', he: 'זהירות, קרשים', es: 'Cuidado con las tablas' },
+  { id: 'xbb', name: { en: 'Mind the floorboards', he: 'זהירות, קרשים', es: 'Cuidado con las tablas' },
     tip: { en: 'Old boards hold Guy and a crate, but not Oded. The gate below opens with weight on the heavy button: three crates weigh as much as Oded.', he: 'קרשים ישנים מחזיקים את גיא וארגז, אבל לא את עודד. השער למטה נפתח כשיש משקל על הכפתור הכבד: שלושה ארגזים שוקלים כמו עודד.', es: 'Las tablas viejas aguantan a Guy y una caja, pero no a Oded. La puerta de abajo se abre con peso en el botón pesado: tres cajas pesan como Oded.' },
     map: [
       '####################',
@@ -1652,7 +1653,7 @@ const FLOORS = [
       '#............W..E..#',
       '####################',
     ] },
-  { name: { en: 'Counterweight', he: 'משקל נגד', es: 'Contrapeso' },
+  { id: 'cdw', name: { en: 'Counterweight', he: 'משקל נגד', es: 'Contrapeso' },
     tip: { en: 'The heavier side of the lift goes down, and equal sides don’t move. Oded can only get up by riding it, and he can’t climb Guy’s stairs. Put crates on the lift from the ledge: how many outweigh him?', he: 'הצד הכבד של המעלית יורד, וצדדים שווים לא זזים. עודד יכול לעלות רק בנסיעה עליה, והוא לא יכול לטפס במדרגות של גיא. כמה ארגזים שוקלים יותר ממנו?', es: 'El lado más pesado del ascensor baja, y lados iguales no se mueven. Oded solo puede subir en él, y no puede subir la escalera de Guy. ¿Cuántas cajas pesan más que él?' },
     lift: { top: 6, bottom: 10 },
     map: [
@@ -1669,7 +1670,7 @@ const FLOORS = [
       '#GCC####.......QQO.#',
       '####################',
     ] },
-  { name: { en: 'Where’s the key?', he: 'איפה המפתח?', es: '¿Dónde está la llave?' },
+  { id: 'cjt', name: { en: 'Where’s the key?', he: 'איפה המפתח?', es: '¿Dónde está la llave?' },
     tip: { en: 'The door is locked. Kneel at a crate with a “?” (↓ or X) to open it: one of them has the key. That shelf is high, even for Guy.', he: 'הדלת נעולה. כרעו ליד ארגז עם „?” (↓ או X) כדי לפתוח אותו: באחד מהם יש מפתח.', es: 'La puerta está cerrada. Arrodíllate junto a una caja con “?” (↓ o X) para abrirla: una tiene la llave.' },
     map: [
       '####################',
@@ -1685,7 +1686,7 @@ const FLOORS = [
       '#G.O.?.....?....E..#',
       '####################',
     ] },
-  { name: { en: 'Moving out', he: 'יוצאים מהדירה', es: 'Nos mudamos' },
+  { id: 'yyq', name: { en: 'Moving out', he: 'יוצאים מהדירה', es: 'Nos mudamos' },
     tip: { en: 'Find the key and get down to the exit. The old boards give way under Oded, or under three crates, and down there the balls need stopping.', he: 'מצאו את המפתח ורדו ליציאה. הקרשים הישנים נשברים תחת עודד, או תחת שלושה ארגזים, ולמטה צריך לעצור את הכדורים.', es: 'Encuentra la llave y baja a la salida. Las tablas viejas ceden bajo Oded, o bajo tres cajas, y abajo hay que parar las bolas.' },
     map: [
       '####################',
@@ -1701,7 +1702,7 @@ const FLOORS = [
       '#>..............E..#',
       '####################',
     ] },  // floors 14-20: the mattress, the fans, the cat, the hand truck, the sofa and the van, boxes in order, and the dark
-  { name: { en: 'Boing!', he: 'בוינג!', es: '¡Boing!' },
+  { id: 'fem', name: { en: 'Boing!', he: 'בוינג!', es: '¡Boing!' },
     tip: { en: 'Jump onto the mattress: it throws Guy very high and Oded only a little. Steer while in the air.', he: 'קפצו על המזרן: הוא זורק את גיא גבוה מאוד ואת עודד רק קצת. אפשר לכוון באוויר.', es: 'Salta sobre el colchón: lanza a Guy muy alto y a Oded solo un poco. Puedes dirigir el salto en el aire.' },
     map: [
       '####################',
@@ -1717,7 +1718,7 @@ const FLOORS = [
       '#GO...MM....A....E.#',
       '####################',
     ] },
-  { name: { en: 'Blown away', he: 'עפים ברוח', es: 'Con el viento' },
+  { id: 'qzz', name: { en: 'Blown away', he: 'עפים ברוח', es: 'Con el viento' },
     tip: { en: 'Fans blow Guy away, but not Oded, and not Guy carrying a crate. The fan on the floor blows upward.', he: 'מאווררים מעיפים את גיא, אבל לא את עודד, וגם לא את גיא כשהוא סוחב ארגז. המאוורר שעל הרצפה נושף למעלה.', es: 'Los ventiladores empujan a Guy, pero no a Oded, ni a Guy cargando una caja. El ventilador del suelo sopla hacia arriba.' },
     map: [
       '####################',
@@ -1733,7 +1734,7 @@ const FLOORS = [
       '#CGOU.......A...E.J#',
       '####################',
     ] },
-  { name: { en: 'The cat', he: 'החתול', es: 'El gato' },
+  { id: 'yib', name: { en: 'The cat', he: 'החתול', es: 'El gato' },
     tip: { en: 'The cat is asleep in the passage and won’t budge. It wakes only for what comes out of a crate (↓ or X by a “?”), and goes to sit on it.', he: 'החתול ישן במעבר ולא זז. הוא מתעורר רק בשביל מה שיוצא מארגז (↓ או X ליד „?”), והולך לשבת עליו.', es: 'El gato duerme en el pasillo y no se mueve. Solo despierta por lo que sale de una caja (↓ o X junto a una “?”), y va a sentarse encima.' },
     map: [
       '####################',
@@ -1749,7 +1750,7 @@ const FLOORS = [
       '#GO....?a...k.A..###',
       '####################',
     ] },
-  { name: { en: 'Rolling', he: 'מתגלגלים', es: 'Rodando' },
+  { id: 'rep', name: { en: 'Rolling', he: 'מתגלגלים', es: 'Rodando' },
     tip: { en: 'The crate in the low nook is out of reach, but the hand truck fits under there. Take its handle (↓ or X), wheel it nose first against the crate to lift it on, then turn round and wheel it out onto the button.', he: 'הארגז בגומחה הנמוכה רחוק מדי, אבל העגלה נכנסת לשם. תופסים בידית (↓ או X), מסיעים אותה עם האף אל הארגז כדי להעמיס אותו, ואז מסתובבים ומסיעים אותה החוצה אל הכפתור.', es: 'La caja del hueco bajo queda fuera de alcance, pero la carretilla cabe ahí. Toma el asa (↓ o X), llévala con la punta contra la caja para cargarla y luego date la vuelta y llévala hasta el botón.' },
     map: [
       '####################',
@@ -1765,7 +1766,7 @@ const FLOORS = [
       '#.C....t..G..aOA.E.#',
       '####################',
     ] },
-  { name: { en: 'Heave!', he: 'אחת, שתיים, הופ!', es: '¡Arriba!' },
+  { id: 'pxu', name: { en: 'Heave!', he: 'אחת, שתיים, הופ!', es: '¡Arriba!' },
     tip: { en: 'The crate on the button opens the gate. The sofa takes both of them, one at each end: stand there and lift (↓ or X), carry it to the van and put it down by the doors. Then both go to the van.', he: 'ארגז על הכפתור פותח את השער. בשביל הספה צריך את שניהם, אחד בכל קצה: עומדים שם ומרימים (↓ או X), סוחבים אותה למשאית ומניחים ליד הדלתות. ואז שניהם הולכים למשאית.', es: 'La caja sobre el botón abre la verja. El sofá necesita a los dos, uno en cada extremo: ponlos allí y levántalo (↓ o X), llévalo al camión y déjalo junto a las puertas. Luego van los dos al camión.' },
     map: [
       '####################',
@@ -1781,7 +1782,7 @@ const FLOORS = [
       '#aGC.YYY..O.A...VV..',
       '####################',
     ] },
-  { name: { en: 'In order', he: 'לפי הסדר', es: 'En orden' },
+  { id: 'ctm', name: { en: 'In order', he: 'לפי הסדר', es: 'En orden' },
     tip: { en: 'The van takes the boxes in order: 1, then 2, then 3. The shelf is too high for Guy alone.', he: 'המשאית לוקחת את הארגזים לפי הסדר: 1, אחר כך 2, ואז 3. המדף גבוה מדי בשביל גיא לבד.', es: 'El camión lleva las cajas en orden: 1, luego 2, luego 3. El estante es demasiado alto para Guy solo.' },
     map: [
       '####################',
@@ -1797,7 +1798,7 @@ const FLOORS = [
       '#G.O..1.........VV..',
       '####################',
     ] },
-  { name: { en: 'Lights out', he: 'החשמל כבה', es: 'Sin luz' },
+  { id: 'paz', name: { en: 'Lights out', he: 'החשמל כבה', es: 'Sin luz' },
     dark: true,
     tip: { en: 'It’s dark: switch on the light (↓ or X by the switch) or pull a lamp’s chain. The fragile box breaks if it falls, except onto the mattress. And the cat is asleep in the van.', he: 'חשוך: הדליקו את האור (↓ או X ליד המתג) או משכו בשרשרת של מנורה. הארגז השביר נשבר אם הוא נופל, חוץ מעל המזרן. והחתול ישן במשאית.', es: 'Está oscuro: enciende la luz (↓ o X junto al interruptor) o tira de la cadena de una lámpara. La caja frágil se rompe si cae, salvo sobre el colchón. Y el gato duerme en el camión.' },
     map: [
@@ -3492,17 +3493,19 @@ createApp({
       try {
         const v = JSON.parse(localStorage.getItem('movingday-save') || '{}');
         if (v.lang) lang.value = v.lang;
-        if (v.done) done.value = Object.fromEntries(Object.keys(v.done).map(k => [+k, true]));
+        // (saves keep the floors' ids, so the floors can move about)
+        const byId = id => FLOORS.findIndex(f => f.id === id);
+        if (Array.isArray(v.done)) done.value = Object.fromEntries(v.done.map(byId).filter(i => i >= 0).map(i => [i, true]));
         if (typeof v.sound === 'boolean') soundOn.value = v.sound;
         stickRight.value = v.stickRight === true; twoP.value = v.twoP === true;
-        if (Number.isInteger(v.floor) && FLOORS[v.floor]) floor.value = v.floor;
+        if (byId(v.floor) >= 0) floor.value = byId(v.floor);
       } catch (e) {}
       // the gallery passes its language along
       const q = new URLSearchParams(location.search).get('lang');
       if (STRINGS.back[q]) lang.value = q;
       Sound.set(soundOn.value);
     }
-    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: done.value, sound: soundOn.value, stickRight: stickRight.value, twoP: twoP.value, floor: floor.value })); } catch (e) {} };
+    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: Object.keys(done.value).map(i => FLOORS[i].id), sound: soundOn.value, stickRight: stickRight.value, twoP: twoP.value, floor: FLOORS[floor.value].id })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
       // the house floors keep the room they had before the grove came first
