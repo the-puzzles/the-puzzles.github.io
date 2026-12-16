@@ -99,7 +99,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
     <div class="desk">
       <div class="desk-head">
-        <h1><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
+        <h1 @click="titleTap"><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
         <div class="floors">
           <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i)">{{ i + 1 }}</button>
         </div>
@@ -161,7 +161,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <span v-else>{{ T('allDone') }}</span>
     </div>
     <div v-if="menuOpen" class="menu">
-      <h1><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
+      <h1 @click="titleTap"><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
       <div class="floors">
         <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i); menuOpen = false">{{ i + 1 }}</button>
       </div>
@@ -3478,7 +3478,11 @@ createApp({
     let tipTimer = 0;
     const hasTwo = ref(false);
     const doneCount = computed(() => Object.keys(done.value).length);
-    const unlocked = computed(() => Math.min(FLOORS.length - 1, Math.max(0, ...Object.keys(done.value).map(Number).map(n => n + 1), 0)));
+    // (five quick taps on the title open every floor, for trying them out; five more close them again)
+    const allOpen = ref(false);
+    let taps = [];
+    function titleTap() { const now = Date.now(); taps = [...taps.filter(t => now - t < 2000), now]; if (taps.length >= 5) { taps = []; allOpen.value = !allOpen.value; save(); } }
+    const unlocked = computed(() => allOpen.value ? FLOORS.length - 1 : Math.min(FLOORS.length - 1, Math.max(0, ...Object.keys(done.value).map(Number).map(n => n + 1), 0)));
     const statusText = computed(() => {
       if (won.value) return T('floorDone');
       if (lostKind.value) return T(lostKind.value);
@@ -3499,13 +3503,15 @@ createApp({
         if (typeof v.sound === 'boolean') soundOn.value = v.sound;
         stickRight.value = v.stickRight === true; twoP.value = v.twoP === true;
         if (byId(v.floor) >= 0) floor.value = byId(v.floor);
+        allOpen.value = v.all === true;
       } catch (e) {}
       // the gallery passes its language along
       const q = new URLSearchParams(location.search).get('lang');
       if (STRINGS.back[q]) lang.value = q;
+      if (new URLSearchParams(location.search).has('all')) allOpen.value = true;
       Sound.set(soundOn.value);
     }
-    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: Object.keys(done.value).map(i => FLOORS[i].id), sound: soundOn.value, stickRight: stickRight.value, twoP: twoP.value, floor: FLOORS[floor.value].id })); } catch (e) {} };
+    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ lang: lang.value, done: Object.keys(done.value).map(i => FLOORS[i].id), sound: soundOn.value, stickRight: stickRight.value, twoP: twoP.value, floor: FLOORS[floor.value].id, all: allOpen.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
       // the house floors keep the room they had before the grove came first
@@ -3693,7 +3699,7 @@ createApp({
     onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('pointerup', firstTouch, true); window.addEventListener('click', firstTouch, true); document.addEventListener('fullscreenchange', onFullChange); document.addEventListener('webkitfullscreenchange', onFullChange); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove), world = computed(() => FLOORS[floor.value].grove ? 'harvest' : FLOORS[floor.value].library ? 'library' : 'title');
-    return { actIcon, inGrove, world, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
+    return { titleTap, actIcon, inGrove, world, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
       goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, tipText, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
