@@ -99,7 +99,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
     <div class="desk">
       <div class="desk-head">
-        <h1><span class="a">{{ T(inGrove ? 'harvest1' : 'title1') }}</span> <span class="b">{{ T(inGrove ? 'harvest2' : 'title2') }}</span></h1>
+        <h1><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
         <div class="floors">
           <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i)">{{ i + 1 }}</button>
         </div>
@@ -161,7 +161,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <span v-else>{{ T('allDone') }}</span>
     </div>
     <div v-if="menuOpen" class="menu">
-      <h1><span class="a">{{ T(inGrove ? 'harvest1' : 'title1') }}</span> <span class="b">{{ T(inGrove ? 'harvest2' : 'title2') }}</span></h1>
+      <h1><span class="a">{{ T(world + '1') }}</span> <span class="b">{{ T(world + '2') }}</span></h1>
       <div class="floors">
         <button v-for="(f, i) in FLOORS" :key="i" class="fl-btn" :class="{ active: floor === i, done: done[i] }" :disabled="i > unlocked" @click="goFloor(i); menuOpen = false">{{ i + 1 }}</button>
       </div>
@@ -211,6 +211,9 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // onto a mattress), V where the van is loaded (a floor with the van is done when everything is loaded and both are
 // by it), L a floor lamp and l the light switch (on a dark floor), e an empty olive crate to fill from a net (the
 // tractor wants it full), m an empty big bin (anyone can carry it; filled at a net it's a full one, too heavy to carry)
+// the library: u n a rolling ladder leaning right / left, on a rail along the shelves (it can't be picked up, only
+// slid along, as far as the floor it stands on goes); c a tall bookcase (a column of c, standing on the floor), which
+// only Oded can tip over: it falls the way he pushes and lies there as a bridge as long as it was tall
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
 const CAT_W = 30, CAT_H = 28, CAT_V = 60, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
@@ -222,7 +225,7 @@ function parseFloor(f) {
     links: f.links || {}, won: false, wonT: 0, lost: false, lostT: 0, active: f.map.join('').includes('G') ? 'guy' : 'oded', events: [],
     creaks: {}, debris: [], seesaws: [], lifts: [], locked: f.map.join('').includes('K'), hasKey: false, found: [],
     mats: [], fans: [], cats: [], trucks: [], sofas: [], lamps: [], switches: [], van: null, pair: null, say: null, dark: !!f.dark, lightsOn: false,
-    grove: !!f.grove, birthday: !!f.birthday, ladders: [], nets: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
+    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, ladders: [], nets: [], cases: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
   const liftCells = { P: [], Q: [] }, runs = { M: [], Y: [], V: [] };
   f.map.forEach((row, r) => {
     s.tiles.push([]);
@@ -244,6 +247,8 @@ function parseFloor(f) {
       if (ch === 'U') s.fans.push({ x: x + 1, y: y + TILE - MAT_H, w: TILE - 2, h: MAT_H, dir: 0, weight: 0 });
       if (ch === 'k') s.cats.push({ x: x + (TILE - CAT_W) / 2, y: y + TILE - CAT_H, w: CAT_W, h: CAT_H, vy: 0, ground: true, weight: 1, face: -1, state: 'sleep', t: 0, dist: 0 });
       if (ch === 'H' || ch === 'h') s.ladders.push({ x: x + (TILE - LADDER_W) / 2, y: y + TILE - LADDER_H, w: LADDER_W, h: LADDER_H, face: ch === 'H' ? 1 : -1, held: false });
+      if (ch === 'u' || ch === 'n') s.ladders.push({ x: x + (TILE - LADDER_W) / 2, y: y + TILE - LADDER_H, w: LADDER_W, h: LADDER_H, face: ch === 'u' ? 1 : -1, held: false, rail: true });
+      if (ch === 'c') { s.tiles[r][c] = '|'; const k = s.cases.find(k => k.col === c && k.bottom === r - 1); if (k) k.bottom = r; else s.cases.push({ col: c, top: r, bottom: r, fallT: null, dir: 0 }); }
       if (ch === 'N') s.nets.push({ x: x + (TILE - NET_ROLL) / 2, y: y + TILE - NET_H, w: NET_ROLL, h: NET_H, rolled: true, held: false });
       if (ch === 'i' || ch === 'I') s.trucks.push({ x: x + (TILE - BARROW_W) / 2, y: y + TILE - BARROW_H, w: BARROW_W, h: BARROW_H, vy: 0, ground: true, weight: 0, face: ch === 'i' ? 1 : -1, held: null, barrow: true });
       if (ch === 'T' || ch === 't') s.trucks.push({ x: x + 1, y: y + TILE - TRUCK_H, w: TRUCK_W, h: TRUCK_H, vy: 0, ground: true, weight: 0, face: ch === 'T' ? 1 : -1, held: null });
@@ -256,6 +261,7 @@ function parseFloor(f) {
     });
   });
   for (const c of s.crates) if (c.big && c.olive) c.weight = HEAVY;
+  for (const l of s.ladders.filter(l => l.rail)) railRange(s, l);
   // the lift: two platforms on one rope over two pulleys; f.lift gives the highest and lowest rows a platform's top
   // reaches
   if (liftCells.P.length && liftCells.Q.length) {
@@ -290,7 +296,7 @@ function solidAt(s, c, r, fromAbove) {
   if (c < 0 || c >= COLS || r < 0) return true;
   if (r >= ROWS) return false;
   const t = s.tiles[r][c];
-  if (t === '#' || t === '~') return true;
+  if (t === '#' || t === '~' || t === '|' || t === '=') return true;
   if (t === '-') return fromAbove;
   if (DOORS.includes(t)) return !doorOpen(s, t);
   return false;
@@ -390,9 +396,10 @@ function act(s) {
   if (!ch || s.won || s.lost || !ch.ground || ch.opening) return;
   if (ch.sofa) return dropSofa(s);
   if (ch.dolly) return letGo(s, ch);
+  if (ch.slide) { ch.slide = null; return s.events.push('put'); }
   if (ch.ladder) return standLadder(s, ch);
   if (ch.net) return spreadNet(s, ch);
-  if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch))) return;
+  if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch) || grabRail(s, ch) || tipCase(s, ch))) return;
   if (ch.carry && fillCrate(s, ch)) return;
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
@@ -457,6 +464,7 @@ function jump(s) {
   const ch = s.chars[s.active];
   if (!ch || s.won || s.lost || !ch.ground || ch.opening) return;
   if (ch.sofa || ch.dolly) return s.events.push('nope');
+  if (ch.slide) ch.slide = null;
   if (!ch.ladder && climb(s, ch)) return;
   ch.bounced = false;
   ch.vy = -CHAR[ch.who].jump * (ch.carry ? 0.88 : 1); ch.ground = false; s.events.push('jump');
@@ -503,14 +511,15 @@ function step(s, input) {
       const far = ch.x + ch.w / 2 < c.x + c.w / 2 ? 1 : -1;
       s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t, n: s.found.length, rest: { x: far > 0 ? c.x + c.w + 9 : c.x - 9, y: c.y + c.h } });
     }
-    if (dir && !ch.climb && ch.ground && !ch.ladder && !ch.dolly) climbDown(s, ch, dir);
+    if (dir && !ch.climb && ch.ground && !ch.ladder && !ch.dolly && !ch.slide) climbDown(s, ch, dir);
     if (ch.climb) { climbStep(s, ch); continue; }
     const speed = k.speed * (ch.carry || ch.ladder ? 0.85 : ch.dolly ? DOLLY_V : 1);
     if (!ch.sofa) ch.vx = dir * speed;
-    if (dir && !ch.dolly) ch.face = dir;
+    if (dir && !ch.dolly && !ch.slide) ch.face = dir;
     ch.hitWall = false;
     const x0 = ch.x;
     if (ch.dolly) wheel(s, ch, ch.vx * STEP);
+    else if (ch.slide) slideLadder(s, ch, ch.vx * STEP);
     else {
       ch.canStep = ch.ground;
       if (!ch.sofa) move(s, ch, ch.vx * STEP, 0);
@@ -876,6 +885,55 @@ function toggleLight(s, ch) {
   s.events.push('click');
   return true;
 }
+// ── the library ──
+// a rolling ladder runs along its rail as far as the floor under it goes, up to a wall or a bookcase on either side
+function railRange(s, l) {
+  const r = Math.floor((l.y + l.h - 1) / TILE), c0 = Math.floor((l.x + l.w / 2) / TILE);
+  const open = c => c >= 0 && c < COLS && !solidAt(s, c, r, false) && solidAt(s, c, r + 1, true);
+  let a = c0, b = c0;
+  while (open(a - 1)) a--;
+  while (open(b + 1)) b++;
+  l.min = a * TILE + 4; l.max = (b + 1) * TILE - 4 - l.w;
+}
+// at a rolling ladder in front (or right at it): they take hold of it, and it slides along with them
+function grabRail(s, ch) {
+  const mid = ch.x + ch.w / 2 + ch.face * 12;
+  const l = s.ladders.find(l => l.rail && Math.abs(l.y + l.h - (ch.y + ch.h)) < 6 && mid > l.x - 16 && mid < l.x + l.w + 16);
+  if (!l) return false;
+  ch.slide = l; l.off = l.x - ch.x; ch.face = l.x + l.w / 2 > ch.x + ch.w / 2 ? 1 : -1;
+  s.events.push('lift');
+  return true;
+}
+function slideLadder(s, ch, dx) {
+  const l = ch.slide;
+  if (!ch.ground || Math.abs(l.y + l.h - (ch.y + ch.h)) > 4) { ch.slide = null; return; }
+  if (!dx) return;
+  const x0 = ch.x;
+  move(s, ch, dx, 0);
+  const want = ch.x + l.off, x = Math.max(l.min, Math.min(l.max, want));
+  if (x !== want) { ch.x = x - l.off; ch.hitWall = true; }
+  if (hits(s, ch, ch.x, ch.y)) ch.x = x0;
+  l.x = ch.x + l.off; l.moveT = s.t;
+}
+// a tall bookcase in front, its foot at their feet: Oded tips it over the way he faces, when there's room on the
+// floor for it to lie (Guy only rocks it)
+const caseAt = (s, ch) => { const c = Math.floor((ch.x + ch.w / 2 + ch.face * (ch.w / 2 + 10)) / TILE); return s.cases.find(k => !k.dir && k.col === c && Math.abs((k.bottom + 1) * TILE - (ch.y + ch.h)) < 6); };
+function tipCase(s, ch) {
+  const k = caseAt(s, ch);
+  if (!k) return false;
+  if (ch.weight < HEAVY) { k.rockT = s.t; s.say = { what: 'caseLight', t: s.t }; s.events.push('nope'); return true; }
+  const h = k.bottom - k.top + 1, cells = [];
+  for (let i = 1; i <= h; i++) cells.push(k.col + ch.face * i);
+  const room = cells.every(c => c > 0 && c < COLS - 1 && s.tiles[k.bottom][c] === '.') &&
+    ![...charList(s), ...s.crates.filter(c => !c.held), ...s.ladders.filter(l => !l.held)].some(o => cells.some(c => overlap(o, { x: c * TILE, y: k.bottom * TILE, w: TILE, h: TILE })));
+  if (!room) { s.say = { what: 'caseRoom', t: s.t }; s.events.push('nope'); return true; }
+  for (let r = k.top; r <= k.bottom; r++) s.tiles[r][k.col] = '.';
+  for (const c of cells) s.tiles[k.bottom][c] = '=';
+  k.dir = ch.face; k.fallT = s.t; k.cells = cells; ch.putT = s.t;
+  s.events.push('thud');
+  for (const l of s.ladders.filter(l => l.rail)) railRange(s, l);
+  return true;
+}
 // ── the olive grove ──
 // a crate landing on a spread net is caught
 const onNet = (s, c) => s.nets.some(n => !n.held && !n.rolled && c.x + c.w / 2 > n.x && c.x + c.w / 2 < n.x + n.w && Math.abs(n.y + n.h - (c.y + c.h)) < 8);
@@ -901,8 +959,8 @@ function spreadNet(s, ch) {
 // standing at the top of a ladder, on what it leans on: they can pull it up after them
 const ladderBelow = (s, ch) => s.ladders.find(l => { if (l.held) return false; const t = ladderTop(s, l, ch); return t && Math.abs(t.y + ch.h - (ch.y + ch.h)) < 6 && Math.abs(t.x - ch.x) < 40; });
 function takeLadder(s, ch) {
-  const l = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - (ch.y + ch.h)) < 6 && Math.abs(l.x + l.w / 2 - (ch.x + ch.w / 2 + ch.face * 14)) < 18) || ladderBelow(s, ch);
-  if (!l || ch.carry) return false;
+  const l = s.ladders.find(l => !l.held && !l.rail && Math.abs(l.y + l.h - (ch.y + ch.h)) < 6 && Math.abs(l.x + l.w / 2 - (ch.x + ch.w / 2 + ch.face * 14)) < 18) || ladderBelow(s, ch);
+  if (!l || l.rail || ch.carry) return false;
   l.held = true; ch.ladder = l; ch.putT = s.t; s.events.push('lift');
   return true;
 }
@@ -934,7 +992,7 @@ function ladderTop(s, l, ch) {
   for (const reach of [6, 18]) {
     const c = Math.floor((edge + l.face * reach) / TILE);
     for (let r = Math.floor((l.y - 20) / TILE); r <= Math.floor((l.y + 28) / TILE); r++) {
-      const top = s.tiles[r] && (s.tiles[r][c] === '#' || s.tiles[r][c] === '-');
+      const top = s.tiles[r] && '#-=|'.includes(s.tiles[r][c]);
       if (!top || (s.tiles[r - 1] && s.tiles[r - 1][c] !== '.')) continue;
       const x = l.face > 0 ? c * TILE + 2 : (c + 1) * TILE - ch.w - 2, y = r * TILE - ch.h;
       if (!hits(s, ch, x, y)) return { x, y };
@@ -1003,8 +1061,10 @@ function fillCrate(s, ch) {
 function groveHint(s) {
   const ch = s.chars[s.active];
   if (s.grove && ch && ch.ground && ch.carry && ch.carry.fill && !ch.carry.olive && !s.won) { const n = fullNetAt(s, ch); if (n) return { what: 'fill', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 }; }
-  if (!s.grove || !ch || !ch.ground || ch.climb || ch.carry || ch.dolly || s.won || s.lost) return null;
+  if (!(s.grove || s.library) || !ch || !ch.ground || ch.climb || ch.carry || ch.dolly || s.won || s.lost) return null;
   const feet = ch.y + ch.h, mid = ch.x + ch.w / 2;
+  const k = caseAt(s, ch);
+  if (k && ch.weight >= HEAVY) return { what: 'tip', thing: 'case', x: (k.col + 0.5) * TILE, y: k.top * TILE - 14 };
   if (ch.ladder) return { what: 'stand', thing: 'ladder', x: mid + ch.face * 20, y: ch.y - 8 };
   if (ch.net) return { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 };
   const front = mid + ch.face * 16;
@@ -1014,9 +1074,12 @@ function groveHint(s) {
   if (n && !s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return { what: n.rolled ? 'take' : 'roll', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 };
   const l = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - feet) < 6 && mid > l.x - 22 && mid < l.x + l.w + 22);
   if (l && ladderTop(s, l, ch)) return { what: 'climb', thing: 'ladder', x: l.x + l.w / 2, y: l.y - 14 };
+  if (ch.slide) return null;
+  const rl = s.ladders.find(l => l.rail && Math.abs(l.y + l.h - feet) < 6 && mid + ch.face * 12 > l.x - 16 && mid + ch.face * 12 < l.x + l.w + 16);
+  if (rl) return { what: 'slide', thing: 'ladder', x: rl.x + rl.w / 2, y: rl.y - 14 };
   const up = !ch.carry && ladderBelow(s, ch);
   if (up) return { what: 'pull', thing: 'ladder', x: up.x + up.w / 2, y: ch.y - 8 };
-  const lt = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - feet) < 6 && Math.abs(l.x + l.w / 2 - (mid + ch.face * 14)) < 18);
+  const lt = s.ladders.find(l => !l.held && !l.rail && Math.abs(l.y + l.h - feet) < 6 && Math.abs(l.x + l.w / 2 - (mid + ch.face * 14)) < 18);
   if (lt) return { what: 'take', thing: 'ladder', x: lt.x + lt.w / 2, y: lt.y - 14 };
   const b = s.trucks.find(b => b.barrow && !b.held && b.face === ch.face && Math.abs(b.y + b.h - feet) < 4 && (ch.face > 0 ? b.x - (ch.x + ch.w) : ch.x - (b.x + b.w)) < HOLD_GAP(ch, b) + 6 && (ch.face > 0 ? b.x - (ch.x + ch.w) : ch.x - (b.x + b.w)) > -3);
   if (b) return { what: 'hold', thing: 'barrow', x: b.x + b.w / 2, y: b.y - 34 };
@@ -1609,6 +1672,71 @@ const FLOORS = [
       '#GO..MM.L.?....VVV..',
       '#######.############',
     ] },
+  // ── the library ──
+  { name: { en: 'The rolling ladder', he: 'הסולם המתגלגל', es: 'La escalera con ruedas' }, library: true,
+    tip: { en: 'Library ladders run on a rail. ↓ or X beside it to take hold, walk to slide it along, and ↑ to climb it once it reaches the gallery.', he: 'סולמות בספרייה נוסעים על מסילה. ↓ או X לידו כדי לאחוז בו, הולכים כדי להחליק אותו, ו־↑ כדי לטפס כשהוא מגיע ליציע.', es: 'Las escaleras de biblioteca corren por un riel. ↓ o X a su lado para agarrarla, camina para deslizarla y ↑ para subir cuando llegue a la galería.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#..............E...#',
+      '#...........########',
+      '#...........########',
+      '#GOu........########',
+      '####################',
+    ] },
+  { name: { en: 'Timber!', he: 'נופל!', es: '¡Que cae!' }, library: true,
+    tip: { en: 'Too far to jump. Oded can tip the tall bookcase over (↓ or X beside it): it falls the way he pushes and makes a bridge. Guy is too light to.', he: 'רחוק מדי לקפוץ. עודד יכול להפיל את כוננית הספרים הגבוהה (↓ או X לידה): היא נופלת לכיוון שהוא דוחף ונהיית גשר. גיא קל מדי בשביל זה.', es: 'Está demasiado lejos para saltar. Oded puede tumbar la estantería alta (↓ o X a su lado): cae hacia donde empuja y hace de puente. Guy pesa demasiado poco.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#.....c............#',
+      '#.....c............#',
+      '#.....c............#',
+      '#.....c............#',
+      '#GO...c..........E.#',
+      '#######....#########',
+      '#######....#########',
+      '#######....#########',
+      '####################',
+    ] },
+  { name: { en: 'Up and over', he: 'למעלה ומעבר', es: 'Arriba y al otro lado' }, library: true,
+    tip: { en: 'Slide the ladder to the gallery and climb up. From there, Oded can tip the bookcase into a bridge to the door.', he: 'מחליקים את הסולם עד היציע ומטפסים. משם עודד יכול להפיל את הכוננית לגשר עד הדלת.', es: 'Desliza la escalera hasta la galería y sube. Desde allí, Oded puede tumbar la estantería para hacer un puente hasta la puerta.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#........c.........#',
+      '#........c.........#',
+      '#........c.........#',
+      '#........c.........#',
+      '#........c.......E.#',
+      '#.....####....######',
+      '#.....####....######',
+      '#GOu..####....######',
+      '####################',
+    ] },
+  { name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
+    tip: { en: 'The boxes of books are up in the gallery, and the van takes them in order: 1, 2, then the fragile one. Oded can tip the bookcase that’s in Guy’s way, but only onto clear floor: the ladder has to move first.', he: 'ארגזי הספרים למעלה ביציע, והמשאית לוקחת אותם לפי הסדר: 1, 2 ואז השביר. עודד יכול להפיל את הכוננית שחוסמת את גיא, אבל רק על רצפה פנויה: קודם צריך להזיז את הסולם.', es: 'Las cajas de libros están en la galería y el camión las carga en orden: 1, 2 y luego la frágil. Oded puede tumbar la estantería que le corta el paso a Guy, pero solo sobre suelo libre: primero hay que mover la escalera.' },
+    map: [
+      '####################',
+      '#...................',
+      '#...................',
+      '#...................',
+      '#...................',
+      '#...................',
+      '#...................',
+      '#.R21.........c.....',
+      '#######.......c.....',
+      '#######.......c.....',
+      '#######..G..n.c.OVVV',
+      '####################',
+    ] },
 ];
 
 const { createApp, ref, computed, watchEffect, onMounted, onBeforeUnmount } = Vue;
@@ -1948,15 +2076,101 @@ function inTray(ctx, load, [mx, my], ang, len, deep) {
 function ledgeOf(s, l) {
   const c = Math.floor(((l.face > 0 ? l.x + l.w : l.x) + l.face * 6) / TILE);
   for (let r = Math.floor((l.y - 20) / TILE); r <= Math.floor((l.y + 28) / TILE); r++)
-    if (s.tiles[r] && '#-'.includes(s.tiles[r][c]) && s.tiles[r - 1] && s.tiles[r - 1][c] === '.') return r * TILE;
+    if (s.tiles[r] && '#-=|'.includes(s.tiles[r][c]) && s.tiles[r - 1] && s.tiles[r - 1][c] === '.') return r * TILE;
   return l.y;
+}
+// ── the library (drawn here until it has pictures of its own) ──
+const SPINES = ['#7f1d1d', '#1e3a5f', '#14532d', '#78350f', '#4c1d95', '#a16207', '#334155', '#9f1239', '#0f766e', '#57534e'];
+// a stretch of shelving: a dark wood frame, a shelf every tile, books of all heights and colours standing on each
+// (the same books each time for the same seed)
+function bookcase(ctx, x, y, w, h, seed, crown = false) {
+  let k = seed * 9301 + 49297;
+  const rnd = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+  ctx.fillStyle = '#3b2414'; ctx.fillRect(x, y, w, h);
+  for (let sy = y; sy < y + h - 1; sy += TILE) {
+    const bot = Math.min(y + h, sy + TILE) - 4;
+    for (let bx = x + 3; bx < x + w - 5;) {
+      const bw = 3 + Math.floor(rnd() * 4), bh = Math.min(bot - sy - 5, 14 + rnd() * 12);
+      if (bx + bw > x + w - 3) break;
+      if (rnd() < 0.12) { bx += bw; continue; }
+      ctx.fillStyle = SPINES[Math.floor(rnd() * SPINES.length)]; ctx.fillRect(bx, bot - bh, bw, bh);
+      ctx.fillStyle = 'rgba(255, 220, 150, 0.35)'; ctx.fillRect(bx, bot - bh + 3, bw, 1.2);
+      bx += bw + (rnd() < 0.2 ? 1 : 0);
+    }
+    ctx.fillStyle = '#6b4226'; ctx.fillRect(x, bot, w, 4);
+    ctx.fillStyle = '#8a5a34'; ctx.fillRect(x, bot, w, 1.2);
+  }
+  ctx.strokeStyle = '#6b4226'; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.strokeRect(x, y, w, h);
+  if (crown) { ctx.fillStyle = '#7a4c2a'; ctx.fillRect(x - 3, y - 5, w + 6, 6); ctx.strokeRect(x - 3, y - 5, w + 6, 6); }
+}
+// the reading room: green walls lined to the ceiling with shelves, faded into the distance; two tall arched windows
+// and a brass lamp hanging between them; wood panelling below
+function libraryWall(ctx, s) {
+  ctx.fillStyle = '#1d2b24'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 7; i++) bookcase(ctx, 14 + i * 92, 10, 80, H - 84, 40 + i, true);
+  ctx.fillStyle = 'rgba(20, 32, 28, 0.62)'; ctx.fillRect(0, 0, W, H);
+  for (const wx of [W * 0.3, W * 0.7]) {
+    const x = wx - 34, y = 52, w = 68, h = 150;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + w / 2); ctx.arc(wx, y + w / 2, w / 2, Math.PI, 0); ctx.lineTo(x + w, y + h); ctx.closePath();
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#9cc3d8'); g.addColorStop(1, '#e6d9b0');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#5a3a22'; ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.clip(); ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(wx, y); ctx.lineTo(wx, y + h); for (let yy = y + 50; yy < y + h; yy += 34) { ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); } ctx.stroke(); ctx.restore();
+    const glow = ctx.createRadialGradient(wx, y + h, 10, wx, y + h + 30, 160); glow.addColorStop(0, 'rgba(255, 236, 180, 0.22)'); glow.addColorStop(1, 'rgba(255, 236, 180, 0)');
+    ctx.fillStyle = glow; ctx.fillRect(wx - 170, y, 340, H);
+  }
+  ctx.strokeStyle = '#a17a3a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, 70); ctx.stroke();
+  ctx.fillStyle = '#1f5f3a'; ctx.beginPath(); ctx.moveTo(W / 2 - 22, 84); ctx.quadraticCurveTo(W / 2, 62, W / 2 + 22, 84); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+  const lamp = ctx.createRadialGradient(W / 2, 86, 2, W / 2, 110, 120); lamp.addColorStop(0, 'rgba(255, 214, 130, 0.5)'); lamp.addColorStop(1, 'rgba(255, 214, 130, 0)');
+  ctx.fillStyle = lamp; ctx.fillRect(W / 2 - 130, 80, 260, 160);
+  const py = H - TILE - 70; ctx.fillStyle = '#4a2e1a'; ctx.fillRect(0, py, W, H - py);
+  ctx.strokeStyle = '#2e1c10'; ctx.lineWidth = 2; for (let x = 0; x < W; x += 64) ctx.strokeRect(x + 6, py + 10, 52, 46);
+  ctx.fillStyle = '#6b4226'; ctx.fillRect(0, py - 4, W, 6);
+}
+// the brass rail a rolling ladder hangs from, along the shelves as far as it can run
+function drawRails(ctx, s) {
+  for (const l of s.ladders.filter(l => l.rail)) {
+    const y = l.y + 3;
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(l.min - 4, y); ctx.lineTo(l.max + l.w + 4, y); ctx.stroke();
+    ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#c9a24a'; for (const x of [l.min - 4, l.max + l.w + 4]) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.stroke(); }
+  }
+}
+// the tall bookcases: standing (rocking a little when Guy tries), toppling over about the foot on the side it was
+// pushed, and lying where it fell with a few books thrown out
+const FALL_T = 0.45;
+function drawCases(ctx, s) {
+  for (const k of s.cases) {
+    const h = (k.bottom - k.top + 1) * TILE, foot = (k.bottom + 1) * TILE;
+    if (!k.dir) {
+      const r = s.t - (k.rockT ?? -9), a = r < 0.6 ? 0.03 * Math.sin(r * 30) * (1 - r / 0.6) : 0;
+      ctx.save(); ctx.translate(k.col * TILE + TILE / 2, foot); ctx.rotate(a); bookcase(ctx, -TILE / 2, -h, TILE, h, k.col * 3 + 1, true); ctx.restore();
+      continue;
+    }
+    const t = Math.min(1, (s.t - k.fallT) / FALL_T), px = (k.col + (k.dir > 0 ? 1 : 0)) * TILE;
+    ctx.save(); ctx.translate(px, foot); ctx.rotate(k.dir * Math.PI / 2 * t * t);
+    bookcase(ctx, k.dir > 0 ? -TILE : 0, -h, TILE, h, k.col * 3 + 1, true); ctx.restore();
+    if (t >= 1) for (let i = 0; i < 4; i++) {
+      const bx = px + k.dir * (12 + i * (h - 20) / 3), by = foot - TILE - 3;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate((i % 2 ? 0.5 : -0.3) * k.dir);
+      ctx.fillStyle = SPINES[(k.col + i * 3) % SPINES.length]; ctx.fillRect(-8, -3, 16, 5); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(-8, -3, 16, 5); ctx.restore();
+    }
+  }
 }
 // ladders standing (leaning a little toward what they lean on) and nets, rolled or spread, that nobody is holding
 function drawGroveThings(ctx, s) {
   for (const l of s.ladders) {
     if (l.held || !ready('ladder')) continue;
     const im = IMG.ladder, foot = l.y + l.h, h = Math.max(l.h, foot - ledgeOf(s, l)) + 6, w = h * im.naturalWidth / im.naturalHeight;
-    ctx.save(); ctx.translate(l.x + l.w / 2, foot); ctx.rotate(l.face * 0.1); ctx.scale(l.face, 1); ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+    ctx.save(); ctx.translate(l.x + l.w / 2, foot); ctx.rotate(l.face * 0.1); ctx.scale(l.face, 1); ctx.drawImage(im, -w / 2, -h, w, h);
+    // a rolling one: little wheels at its feet, and a hook at the top round the rail
+    if (l.rail) {
+      const spin = ((l.x - (l.min || 0)) / 4) % (2 * Math.PI);
+      for (const x of [-w / 2 + 4, w / 2 - 4]) { ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.arc(x, -3, 4, 0, 7); ctx.fill(); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, -3); ctx.lineTo(x + 3.5 * Math.cos(spin), -3 + 3.5 * Math.sin(spin)); ctx.stroke(); }
+      ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(w / 2 - 6, -h + 3 - (foot - h - l.y), 5, Math.PI, 0); ctx.stroke();
+    }
+    ctx.restore();
   }
   for (const n of s.nets) {
     if (n.held) continue;
@@ -1984,9 +2198,10 @@ const HINT = {
   spread: { en: 'spread the net', he: 'לפרוש את הרשת', es: 'extender la red' }, roll: { en: 'roll up', he: 'לגלגל', es: 'enrollar' },
   shake: { en: 'shake', he: 'לנער', es: 'sacudir' }, climb: { en: 'climb', he: 'לטפס', es: 'subir' }, pull: { en: 'pull it up', he: 'למשוך למעלה', es: 'subirla' }, hold: { en: 'hold', he: 'לאחוז', es: 'agarrar' },
   fill: { en: 'fill the crate', he: 'למלא את הארגז', es: 'llenar la caja' },
+  slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
 };
 // what the action button shows on a phone: what it will do here
-const ACT_ICON = { ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒' };
+const ACT_ICON = { ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚' };
 const actIconOf = s => { const h = s && groveHint(s); return h && h.what !== 'climb' ? ACT_ICON[h.thing] : '📦'; };
 function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   const h = groveHint(s); if (!h) return;
@@ -2220,7 +2435,7 @@ function artBackdrop(ctx, s, theme) {
   if (s.grove) return groveBackdrop(ctx, s);
   const solid = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS && s.tiles[r][c] === '#';
   const ground = H - TILE;
-  ctx.drawImage(IMG[s.room || 'roomPatterned'], 0, 0, W, H);
+  if (s.library) libraryWall(ctx, s); else ctx.drawImage(IMG[s.room || 'roomPatterned'], 0, 0, W, H);
   if (theme === 'evening') {
     ctx.fillStyle = 'rgba(28, 18, 52, 0.55)'; ctx.fillRect(0, 0, W, H);
     for (const x of [W * 0.12, W * 0.36, W * 0.64, W * 0.88]) { const g = ctx.createRadialGradient(x, H * 0.36, 4, x, H * 0.4, 120); g.addColorStop(0, 'rgba(255, 196, 110, 0.42)'); g.addColorStop(1, 'rgba(255, 196, 110, 0)'); ctx.fillStyle = g; ctx.fillRect(x - 130, 0, 260, H); }
@@ -2250,6 +2465,7 @@ function artBackdrop(ctx, s, theme) {
     const piece = full && w === 1 && h === 3 ? 'shelf1x3' : full && w === 2 && h === 3 ? 'shelf2x3' : full && w === 3 && h === 2 ? 'drawers3x2' : full && w === 4 && h === 2 ? 'sideboard4x2' : null;
     if (piece) { ctx.drawImage(IMG[piece], x, y, w * TILE, h * TILE); continue; }
     if (rows.includes(1)) { innerWall(ctx, s, cells); continue; }
+    if (s.library) { for (const [a, b] of cells) bookcase(ctx, b * TILE, a * TILE, TILE, TILE, a * 5 + b); continue; }
     // stacked boxes, bottom rows first so each sits on the one below
     for (const [a, b] of cells.sort((p, q) => q[0] - p[0])) ctx.drawImage(IMG['box' + (1 + (a * 3 + b * 7) % 3)], b * TILE, a * TILE, TILE, TILE);
   }
@@ -2261,7 +2477,7 @@ function backdrop(s, sharp, theme) {
   if (have && have.k === k && have.theme === theme && have.room === s.room) return have.cv;
   const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
   const ctx = cv.getContext('2d'); ctx.scale(k, k);
-  if (ART_LOOKS.includes(theme)) { artBackdrop(ctx, s, theme); backdrops.set(s.tiles, { k, cv, theme, room: s.room }); return cv; }
+  if (s.library || ART_LOOKS.includes(theme)) { artBackdrop(ctx, s, theme); backdrops.set(s.tiles, { k, cv, theme, room: s.room }); return cv; }
   const solid = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS && s.tiles[r][c] === '#';
   const edge = (r, c) => r === 0 || c === 0 || c === COLS - 1 || r === ROWS - 1;
   if (theme === 'classic') {
@@ -2773,7 +2989,8 @@ function drawFinds(ctx, s, now) {
 // the exit door (a good head taller than Oded), pipes coming out of the wall, crates and balls
 const EXIT_H = 112;
 function drawArtParts(ctx, s, now) {
-  if (s.grove) drawGroveThings(ctx, s);
+  if (s.library) { drawRails(ctx, s); drawCases(ctx, s); }
+  if (s.grove || s.library) drawGroveThings(ctx, s);
   for (const d of Object.values(s.doors)) {
     if (s.grove) { farmGate(ctx, d); continue; }
     const top = Math.min(...d.cells.map(([r]) => r)) * TILE, bottom = (Math.max(...d.cells.map(([r]) => r)) + 1) * TILE, x = d.cells[0][1] * TILE, hh = bottom - top;
@@ -2939,6 +3156,8 @@ const STRINGS = {
   title2: { en: 'DAY', he: 'מעבר דירה', es: 'MUDANZA' },
   harvest1: { en: 'HARVEST', he: 'יום', es: 'DÍA DE' },
   harvest2: { en: 'DAY', he: 'במסיק', es: 'COSECHA' },
+  library1: { en: 'LIBRARY', he: 'יום', es: 'DÍA DE' },
+  library2: { en: 'DAY', he: 'בספרייה', es: 'BIBLIOTECA' },
   floor: { en: 'Floor', he: 'קומה', es: 'Piso' },
   doneCount: { en: 'Done', he: 'הושלמו', es: 'Hechos' },
   floorDone: { en: 'Floor done!', he: 'הקומה הושלמה!', es: '¡Piso hecho!' },
@@ -2960,6 +3179,8 @@ const STRINGS = {
   sayOrder: { en: 'Box {n} goes in first', he: 'קודם ארגז {n}', es: 'Primero va la caja {n}' },
   say_cat: { en: 'Not with the cat in the van!', he: 'לא כשהחתול במשאית!', es: '¡No con el gato en el camión!' },
   say_heavy: { en: 'Too heavy to lift: the big bins go in the wheelbarrow, and a full one is for Oded', he: 'כבד מדי להרים: המכלים הגדולים נכנסים למריצה, ומריצה מלאה היא בשביל עודד', es: 'Demasiado pesado: los contenedores grandes van en la carretilla, y una llena es cosa de Oded' },
+  say_caseLight: { en: 'Guy is too light to tip the bookcase over: Oded can', he: 'גיא קל מדי בשביל להפיל את כוננית הספרים: עודד יכול', es: 'Guy pesa poco para tumbar la estantería: Oded sí puede' },
+  say_caseRoom: { en: 'No room on the floor for the bookcase to lie down that way', he: 'אין מספיק מקום על הרצפה שהכוננית תשכב לכיוון הזה', es: 'No hay sitio en el suelo para que la estantería caiga hacia ese lado' },
   say_fewOlives: { en: 'Only a few olives fell: Guy is too light to shake the tree properly. That’s a job for Oded', he: 'נפלו רק כמה זיתים: גיא קל מדי בשביל לנער את העץ כמו שצריך. זאת עבודה לעודד', es: 'Solo cayeron unas pocas aceitunas: Guy pesa poco para sacudir bien el árbol. Eso es cosa de Oded' },
   say_netFirst: { en: 'The olives fell in the grass! Spread the net under the tree first', he: 'הזיתים נפלו לדשא! קודם פורשים את הרשת מתחת לעץ', es: '¡Las aceitunas cayeron en la hierba! Primero extiende la red bajo el árbol' },
   say_netFull: { en: 'The net is full of olives: bring an empty crate to it', he: 'הרשת מלאה זיתים: מביאים אליה ארגז ריק', es: 'La red está llena de aceitunas: tráele una caja vacía' },
@@ -3262,8 +3483,8 @@ createApp({
     }
     onMounted(() => { document.body.classList.toggle('phone-mode', phone.value); load(); start(); window.addEventListener('resize', fitStage); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('pointerup', firstTouch, true); window.addEventListener('click', firstTouch, true); document.addEventListener('fullscreenchange', onFullChange); document.addEventListener('webkitfullscreenchange', onFullChange); raf = requestAnimationFrame(frame); document.documentElement.lang = lang.value; });
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
-    const inGrove = computed(() => !!FLOORS[floor.value].grove);
-    return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
+    const inGrove = computed(() => !!FLOORS[floor.value].grove), world = computed(() => FLOORS[floor.value].grove ? 'harvest' : FLOORS[floor.value].library ? 'library' : 'title');
+    return { actIcon, inGrove, world, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
       goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, tipText, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
