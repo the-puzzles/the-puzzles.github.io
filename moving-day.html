@@ -3363,7 +3363,7 @@ const STRINGS = {
   jump: { en: 'Jump', he: 'קפיצה', es: 'Saltar' },
   crate: { en: 'Pick up or put down a crate', he: 'להרים או להניח ארגז', es: 'Levantar o dejar una caja' },
   switch: { en: 'Switch between Guy and Oded', he: 'להחליף בין גיא לעודד', es: 'Cambiar entre Guy y Oded' },
-  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · R restart · Enter next floor', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · R מחדש · Enter לקומה הבאה', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · R reiniciar · Enter siguiente piso' },
+  keys: { en: '← → walk · ↑ / Space jump · ↓ / X crate · Tab switch · hold V see the whole floor · Z close on both · R restart · Enter next floor', he: '← → הליכה · ↑ / רווח קפיצה · ↓ / X ארגז · Tab החלפה · להחזיק V לראות את כל הקומה · Z זום על שניהם · R מחדש · Enter לקומה הבאה', es: '← → caminar · ↑ / Espacio saltar · ↓ / X caja · Tab cambiar · mantén V para ver todo el piso · Z acercar a los dos · R reiniciar · Enter siguiente piso' },
   menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
   locked: { en: 'The door is locked. The key is in one of the crates.', he: 'הדלת נעולה. המפתח באחד הארגזים.', es: 'La puerta está cerrada. La llave está en una de las cajas.' },
   sayOrder: { en: 'Box {n} goes in first', he: 'קודם ארגז {n}', es: 'Primero va la caja {n}' },
@@ -3390,7 +3390,7 @@ const STRINGS = {
   twoP: { en: '👥 2 players', he: '👥 2 שחקנים', es: '👥 2 jugadores' },
   keysWho: { en: 'The arrows move {a} and W A S D move {b} (Tab swaps them).', he: 'החיצים מזיזים את {a} ו־W A S D את {b} (Tab מחליף ביניהם).', es: 'Las flechas mueven a {a} y W A S D a {b} (Tab los intercambia).' },
   twoPlaying: { en: 'Two players', he: 'שני שחקנים', es: 'Dos jugadores' },
-  keys2: { en: '{a}: ← → walk · ↑ jump · ↓ crate — {b}: A D walk · W jump · S crate — Tab swaps them — hold V see the whole floor · R restart · Enter next floor', he: '{a}: ← → הליכה · ↑ קפיצה · ↓ ארגז — {b}: A D הליכה · W קפיצה · S ארגז — Tab מחליף ביניהם — להחזיק V לראות את כל הקומה · R מחדש · Enter לקומה הבאה', es: '{a}: ← → caminar · ↑ saltar · ↓ caja — {b}: A D caminar · W saltar · S caja — Tab los intercambia — mantén V para ver todo el piso · R reiniciar · Enter siguiente piso' },
+  keys2: { en: '{a}: ← → walk · ↑ jump · ↓ crate — {b}: A D walk · W jump · S crate — Tab swaps them — hold V see the whole floor · Z close on both · R restart · Enter next floor', he: '{a}: ← → הליכה · ↑ קפיצה · ↓ ארגז — {b}: A D הליכה · W קפיצה · S ארגז — Tab מחליף ביניהם — להחזיק V לראות את כל הקומה · Z זום על שניהם · R מחדש · Enter לקומה הבאה', es: '{a}: ← → caminar · ↑ saltar · ↓ caja — {b}: A D caminar · W saltar · S caja — Tab los intercambia — mantén V para ver todo el piso · Z acercar a los dos · R reiniciar · Enter siguiente piso' },
   playing: { en: 'Moving {who}', he: 'זז עכשיו: {who}', es: 'Moviendo a {who}' },
 };
 
@@ -3434,7 +3434,7 @@ createApp({
       const k = Math.min(w / ((w < 520 ? 8.5 : 11) * TILE), Math.max(200, room) / viewH);
       st.style.height = Math.round(Math.max(200, Math.min(viewH * k, room > 200 ? room : viewH * k))) + 'px';
     }
-    const overview = ref(false);
+    const overview = ref(false), closeUp = ref(false);
     // a floor with a key: 'locked' until it's found, then 'found' for a moment
     const keyState = ref(null);
     // a word from the floor for a moment (the van refusing a box, the sofa needing both)
@@ -3610,6 +3610,7 @@ createApp({
       // a floor done: Enter (or N) goes on to the next one
       if ((k === 'Enter' || k === 'n' || k === 'N') && won.value && floor.value < FLOORS.length - 1) goFloor(floor.value + 1);
       if (k === 'v' || k === 'V') overview.value = true;
+      if (k === 'z' || k === 'Z') closeUp.value = !closeUp.value;
     }
     const kd = e => onKey(e, true), ku = e => onKey(e, false);
     function frame(ts) {
@@ -3649,14 +3650,19 @@ createApp({
       // (two players: the view keeps both in it, drawing back as they part, as far as the whole floor)
       const pair = both.value && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded] : null;
       const span = pair ? Math.abs(pair[0].x - pair[1].x) + 6 * TILE : 0, mid2 = pair ? (pair[0].x + pair[1].x) / 2 + pair[0].w / 2 : 0;
-      const kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 8.5 : 11) * TILE), pair ? cv.width / span : Infinity));
+      let kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 8.5 : 11) * TILE), pair ? cv.width / span : Infinity));
+      // Z: as close as the camera can come with both of them still in view (room over their heads for what they say)
+      const close = closeUp.value && !whole && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded] : null;
+      const box = close && { x1: Math.min(...close.map(c => c.x)), x2: Math.max(...close.map(c => c.x + c.w)), y1: Math.min(...close.map(c => c.y)), y2: Math.max(...close.map(c => c.y + c.h)) };
+      if (close) kWant = Math.max(Math.min(cv.width / W, room / H), Math.min(cv.width / (box.x2 - box.x1 + 3 * TILE), room / (box.y2 - box.y1 + 3.5 * TILE), room / (4.5 * TILE)));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
       const vw = cv.width / cam.k, vh = cv.height / cam.k;
       // where the view is bigger than the floor, the floor sits in the middle; otherwise it keeps the ground in view
       const fit = (v, lo, size, view) => view >= size - lo ? lo + (size - lo - view) / 2 : Math.max(lo, Math.min(size - view, v));
-      const tx = whole ? fit(0, 0, W, vw) : fit((pair ? mid2 : ch.x + ch.w / 2) - vw / 2, 0, W, vw);
+      let tx = whole ? fit(0, 0, W, vw) : fit((pair ? mid2 : ch.x + ch.w / 2) - vw / 2, 0, W, vw);
       const seen = room / cam.k;
-      const ty = phone.value ? (whole || seen >= viewH ? H - seen : Math.max(Math.min(top, H - seen), Math.min(H - seen, ch.y + ch.h / 2 - seen * 0.55))) : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
+      let ty = phone.value ? (whole || seen >= viewH ? H - seen : Math.max(Math.min(top, H - seen), Math.min(H - seen, ch.y + ch.h / 2 - seen * 0.55))) : whole ? fit(0, 0, H, vh) : fit(H - vh, top, H, vh);
+      if (close) { tx = fit((box.x1 + box.x2) / 2 - vw / 2, 0, W, vw); ty = fit((box.y1 + box.y2) / 2 - TILE * 0.6 - vh / 2, 0, H, vh); }
       cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
       if (Math.abs(cam.k - kWant) < 0.002) { cam.x = whole ? tx : fit(cam.x, 0, W, vw); }
       const k = cam.k;
