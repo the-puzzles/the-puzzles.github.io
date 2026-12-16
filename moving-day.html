@@ -53,9 +53,11 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .hud-top { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; align-items: center; justify-content: space-between; }
 .hud-top .hud-title { margin-left: auto; }
 .hud-title { color: #e6edf3; font-weight: 800; font-size: .9rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the stick in the middle, or as near it as the buttons on the right leave room for on a narrow screen */
-.hud-left { left: clamp(max(12px, env(safe-area-inset-left)), calc(50vw - 88px), calc(100vw - 176px - 184px)); bottom: max(14px, env(safe-area-inset-bottom)); }
+/* the stick in the bottom corner on one side, the buttons in the other (which side is the player's choice) */
+.hud-left { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
 .hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.phone.swapped .hud-left { left: auto; right: max(12px, env(safe-area-inset-right)); }
+.phone.swapped .hud-right { right: auto; left: max(12px, env(safe-area-inset-left)); flex-direction: row-reverse; }
 .movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff50; background: #0d111740; touch-action: none; -webkit-touch-callout: none; color: #ffffffd0; font-size: 1.4rem; }
 .movepad .arrow { position: absolute; top: calc(50% - .7em); line-height: 1.4; } .movepad .arrow.l { left: 16px; } .movepad .arrow.r { right: 16px; }
 .movepad .arrow.u { top: 6px; left: calc(50% - .5em); width: 1em; text-align: center; font-size: 1.1rem; }
@@ -124,7 +126,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
   </template>
   <!-- the phone -->
-  <div v-else class="phone">
+  <div v-else class="phone" :class="{ swapped: stickRight }">
     <div class="stage" ref="stageEl">
       <canvas ref="canvasEl" @pointerdown="stageTap"></canvas>
     </div>
@@ -165,6 +167,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
       </div>
       <div class="row">
+        <button class="lang-btn" @click="swapSides">⇆ {{ T(stickRight ? 'stickLeft' : 'stickRight') }}</button>
         <button class="lang-btn" @click="toggleSound">{{ soundOn ? '🔊' : '🔇' }}</button>
         <button class="lang-btn" :class="{ active: lang === 'en' }" @click="setLang('en')">EN</button>
         <button class="lang-btn" :class="{ active: lang === 'he' }" @click="setLang('he')">עב</button>
@@ -2819,6 +2822,8 @@ const Sound = (() => {
 const STRINGS = {
   back: { en: 'All Games', he: 'כל המשחקים', es: 'Todos los juegos' },
   sound: { en: 'Sound', he: 'צליל', es: 'Sonido' },
+  stickRight: { en: 'Stick on the right', he: 'ג׳ויסטיק מימין', es: 'Palanca a la derecha' },
+  stickLeft: { en: 'Stick on the left', he: 'ג׳ויסטיק משמאל', es: 'Palanca a la izquierda' },
   title1: { en: 'MOVING', he: 'יום', es: 'DÍA DE' },
   title2: { en: 'DAY', he: 'מעבר דירה', es: 'MUDANZA' },
   harvest1: { en: 'HARVEST', he: 'יום', es: 'DÍA DE' },
@@ -2861,7 +2866,7 @@ const STRINGS = {
 
 createApp({
   setup() {
-    const lang = ref('en'), soundOn = ref(true), floor = ref(0), done = ref({}), won = ref(false), active = ref('guy'), lostKind = ref(null);
+    const lang = ref('en'), soundOn = ref(true), stickRight = ref(false), floor = ref(0), done = ref({}), won = ref(false), active = ref('guy'), lostKind = ref(null);
     const held = ref({ left: false, right: false });
     const canvasEl = ref(null), stageEl = ref(null);
     const T = k => STRINGS[k][lang.value] || STRINGS[k].en;
@@ -2935,6 +2940,8 @@ createApp({
       if (keyState.value === 'found') return '🔑 ' + T('gotKey');
       return L(FLOORS[floor.value].name) + (hasTwo.value ? ' · ' + T('playing').replace('{who}', T(active.value)) : '');
     });
+    // the phone's stick and buttons change sides (the stick is for the left thumb unless they'd rather the right)
+    function swapSides() { stickRight.value = !stickRight.value; save(); }
     function load() {
       try {
         const v = JSON.parse(localStorage.getItem('movingday-save') || '{}');
@@ -2943,6 +2950,7 @@ createApp({
         const was = v.grove ? 0 : FLOORS.filter(f => f.grove).length;
         if (v.done) done.value = Object.fromEntries(Object.keys(v.done).map(k => [+k + was, true]));
         if (typeof v.sound === 'boolean') soundOn.value = v.sound;
+        stickRight.value = v.stickRight === true;
         if (Number.isInteger(v.floor) && FLOORS[v.floor + was]) floor.value = v.floor + was;
       } catch (e) {}
       // the gallery passes its language along
@@ -2950,7 +2958,7 @@ createApp({
       if (STRINGS.back[q]) lang.value = q;
       Sound.set(soundOn.value);
     }
-    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ grove: true, lang: lang.value, done: done.value, sound: soundOn.value, floor: floor.value })); } catch (e) {} };
+    const save = () => { try { localStorage.setItem('movingday-save', JSON.stringify({ grove: true, lang: lang.value, done: done.value, sound: soundOn.value, stickRight: stickRight.value, floor: floor.value })); } catch (e) {} };
     function start() {
       s = parseFloor(FLOORS[floor.value]);
       // the house floors keep the room they had before the grove came first
@@ -3098,7 +3106,7 @@ createApp({
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove);
     return { actIcon, inGrove, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
