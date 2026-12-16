@@ -42,8 +42,9 @@ const ROUTES = [
   // crate is Oded's step up to the exit
   [['who', 'guy'], ['to', 6.4], ['face', 'right'], ['act', 1.2], ['wait', 3], ['face', 'right'], ['act', 0.3], ['hop', 15.4], ['face', 'right'], ['act', 0.5],
     ['who', 'oded'], ['hop', 18.5], ['who', 'guy'], ['hop', 18.5]],
-  // 17: a crate on the hand truck, pushed through the low gap: it rolls on onto the button
-  [['who', 'guy'], ['to', 12.4], ['face', 'left'], ['act', 0.3], ['to', 10.8], ['face', 'left'], ['act', 0.4], ['hold', 'left', 3.5], ['wait', 1.5],
+  // 17: Guy takes the hand truck's handle, wheels it into the nook (the nose lifts the crate on) and pulls it back
+  // out onto the button
+  [['who', 'guy'], ['to', 8.5], ['face', 'left'], ['act', 0.3], ['hold', 'left', 3.5], ['to', 14.3], ['act', 0.3],
     ['to', 17.5], ['who', 'oded'], ['to', 17.5]],
   // 18: the crate on the button, then both carry the sofa to the van
   [['who', 'guy'], ['face', 'right'], ['act', 0.3], ['face', 'left'], ['act', 0.4], ['to', 4.6], ['face', 'right'], ['who', 'oded'], ['to', 8.5],
@@ -74,7 +75,9 @@ const SHORTCUTS = [
   [13, 'Guy holds the button on the ledge himself', [['who', 'guy'], ['to', 6.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 5.5], ['who', 'oded'], ['to', 17.5], ['who', 'guy'], ['hop', 17.5]]],
   [14, 'Guy walks into the wind without a crate', [['who', 'guy'], ['hop', 4.5], ['wait', 0.6], ['hold', 'right', 0.4], ['wait', 0.5], ['face', 'right'], ['act', 0.3], ['to', 7.4], ['face', 'right'], ['act', 0.5], ['to', 5.4], ['jump', 'right', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 16.5]]],
   [15, 'the crate opened from the wrong side', [['who', 'guy'], ['hop', 8.4], ['face', 'left'], ['act', 1.2], ['wait', 3], ['face', 'left'], ['act', 0.3], ['hop', 15.4], ['face', 'right'], ['act', 0.5], ['who', 'oded'], ['hop', 18.5], ['who', 'guy'], ['hop', 18.5]]],
-  [16, 'the truck pushed through with nothing on it', [['who', 'guy'], ['hop', 10.8], ['hold', 'left', 3.5], ['wait', 1.5], ['to', 17.5], ['who', 'oded'], ['to', 17.5]]],
+  [16, 'the empty truck pulled onto the button', [['who', 'guy'], ['to', 8.5], ['face', 'left'], ['act', 0.3], ['hold', 'left', 0.5], ['to', 14.3], ['act', 0.3], ['to', 17.5], ['who', 'oded'], ['to', 17.5]]],
+  [16, 'Oded holds the button for Guy', [['who', 'oded'], ['to', 13.5], ['who', 'guy'], ['to', 17.5]]],
+  [16, 'walking into the truck shoves it in', [['who', 'guy'], ['to', 8.5], ['hold', 'left', 3], ['hop', 14.3], ['to', 17.5], ['who', 'oded'], ['to', 17.5]]],
   [17, 'Guy carries the sofa alone', [['who', 'guy'], ['face', 'right'], ['act', 0.3], ['face', 'left'], ['act', 0.4], ['to', 4.6], ['face', 'right'], ['act', 0.3], ['hold', 'right', 4], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 17]]],
   [18, 'box 3 first', [['who', 'guy'], ['to', 5.4], ['face', 'right'], ['act', 0.3], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]]],
   [19, 'the fragile box loaded with the cat still in the van', [['who', 'guy'], ['face', 'left'], ['act', 0.2], ['to', 5.9], ['jump'], ['wait', 0.7], ['hold', 'left', 0.5], ['wait', 0.6], ['to', 4.4], ['face', 'left'], ['act', 0.3], ['jump', 'right', 0.9], ['wait', 0.8], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['to', 6.4], ['jump', 'right', 0.6], ['hop', 17]]],
@@ -201,4 +204,28 @@ test('a box set down short of the van doors still goes in', () => {
 test('the seesaw hands control to whoever it throws', () => {
   const s = play(8, [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3]]);
   assert.strictEqual(s.active, 'guy');
+});
+
+test('the hand truck only moves by its handle, and its nose lifts on a stack its holder can manage', () => {
+  // floor 17: the truck's handle on its right; the nook's crate brought out to column 5, with another on it
+  const setup = who => {
+    const s = G.parseFloor(G.FLOORS[16]), t = s.trucks[0], c = s.crates[0];
+    c.x += 3 * G.TILE;
+    s.crates.push({ ...c, y: c.y - c.h - 0.5, ground: false });
+    for (let i = 0; i < 30; i++) G.step(s, {});
+    s.active = who;
+    const ch = s.chars[who]; ch.x = t.x + t.w + 4; ch.face = -1;
+    return { s, t, ch };
+  };
+  const walkIn = setup('guy');
+  for (let i = 0; i < 60; i++) G.step(walkIn.s, { left: true });
+  assert.strictEqual(walkIn.t.x, 7 * G.TILE + 1, 'walking into it doesn’t shove it');
+  const wheel = who => { const r = setup(who); G.act(r.s); for (let i = 0; i < 90; i++) G.step(r.s, { left: true }); return r; };
+  const guy = wheel('guy'), oded = wheel('oded');
+  assert.ok(guy.ch.dolly, 'Guy holds it');
+  assert.ok(guy.s.crates.every(c => c.x === 5 * G.TILE + 3), 'Guy leaves the stack of two where it is');
+  assert.ok(oded.s.crates.every(c => Math.abs(c.x - (oded.t.x + 2)) < 1), 'Oded’s truck takes both');
+  for (let i = 0; i < 240; i++) G.step(oded.s, { right: true });
+  assert.ok(oded.s.crates.every(c => Math.abs(c.x - (oded.t.x + 2)) < 1) && oded.t.x > 9 * G.TILE, 'and they go along with it');
+  assert.ok(oded.t.x - (oded.ch.x - oded.t.w - 1) < 1 && oded.ch.face === 1, 'pulling, Oded walks ahead of it facing the way he goes');
 });

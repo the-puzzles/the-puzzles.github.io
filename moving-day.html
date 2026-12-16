@@ -197,7 +197,7 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // onto a mattress), V where the van is loaded (a floor with the van is done when everything is loaded and both are
 // by it), L a floor lamp and l the light switch (on a dark floor)
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
-const CAT_W = 30, CAT_H = 28, CAT_V = 60, TRUCK_W = 30, TRUCK_H = 12, ROLL_DEC = 80, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
+const CAT_W = 30, CAT_H = 28, CAT_V = 60, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 
 function parseFloor(f) {
   if (f.map.length !== ROWS || f.map.some(r => r.length !== COLS)) throw new Error('a floor must be ' + COLS + ' × ' + ROWS);
@@ -225,7 +225,7 @@ function parseFloor(f) {
       if (ch === 'F' || ch === 'J') s.fans.push({ x: x + 7, y: y + TILE - 26, w: 18, h: 26, dir: ch === 'F' ? 1 : -1, weight: 0 });
       if (ch === 'U') s.fans.push({ x: x + 1, y: y + TILE - MAT_H, w: TILE - 2, h: MAT_H, dir: 0, weight: 0 });
       if (ch === 'k') s.cats.push({ x: x + (TILE - CAT_W) / 2, y: y + TILE - CAT_H, w: CAT_W, h: CAT_H, vy: 0, ground: true, weight: 1, face: -1, state: 'sleep', t: 0, dist: 0 });
-      if (ch === 'T') s.trucks.push({ x: x + 1, y: y + TILE - TRUCK_H, w: TRUCK_W, h: TRUCK_H, vx: 0, vy: 0, ground: true, weight: 0, face: 1 });
+      if (ch === 'T' || ch === 't') s.trucks.push({ x: x + 1, y: y + TILE - TRUCK_H, w: TRUCK_W, h: TRUCK_H, vy: 0, ground: true, weight: 0, face: ch === 'T' ? 1 : -1, held: null });
       if (ch === 'L') s.lamps.push({ x: x + TILE / 2, y: y + TILE, on: false });
       if (ch === 'l') s.switches.push({ x: x + TILE / 2, y: y + TILE / 2, on: false });
       if (ch === 'E') s.exit = { x, y: y - TILE, w: TILE, h: 2 * TILE };
@@ -367,7 +367,8 @@ function act(s) {
   const ch = s.chars[s.active];
   if (!ch || s.won || s.lost || !ch.ground || ch.opening) return;
   if (ch.sofa) return dropSofa(s);
-  if (!ch.carry && liftSofa(s, ch)) return;
+  if (ch.dolly) return letGo(s, ch);
+  if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch))) return;
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
     const c = ch.carry, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - CRATE - 1;
@@ -424,7 +425,7 @@ function act(s) {
 function jump(s) {
   const ch = s.chars[s.active];
   if (!ch || s.won || s.lost || !ch.ground || ch.opening) return;
-  if (ch.sofa) return s.events.push('nope');
+  if (ch.sofa || ch.dolly) return s.events.push('nope');
   ch.bounced = false;
   ch.vy = -CHAR[ch.who].jump * (ch.carry ? 0.88 : 1); ch.ground = false; s.events.push('jump');
 }
@@ -460,15 +461,17 @@ function step(s, input) {
       const far = ch.x + ch.w / 2 < c.x + c.w / 2 ? 1 : -1;
       s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t, n: s.found.length, rest: { x: far > 0 ? c.x + c.w + 9 : c.x - 9, y: c.y + c.h } });
     }
-    const speed = k.speed * (ch.carry ? 0.85 : 1);
+    const speed = k.speed * (ch.carry ? 0.85 : ch.dolly ? DOLLY_V : 1);
     if (!ch.sofa) ch.vx = dir * speed;
-    if (dir) ch.face = dir;
-    if (dir && ch.ground) pushTruck(s, ch, dir);
+    if (dir && !ch.dolly) ch.face = dir;
     ch.hitWall = false;
     const x0 = ch.x;
-    ch.canStep = ch.ground;
-    if (!ch.sofa) move(s, ch, ch.vx * STEP, 0);
-    ch.canStep = false;
+    if (ch.dolly) wheel(s, ch, ch.vx * STEP);
+    else {
+      ch.canStep = ch.ground;
+      if (!ch.sofa) move(s, ch, ch.vx * STEP, 0);
+      ch.canStep = false;
+    }
     if (ch.ground) ch.dist += Math.abs(ch.x - x0);
     const wind = windOn(s, ch);
     if (wind) move(s, ch, wind * STEP, 0);
@@ -508,12 +511,6 @@ function step(s, input) {
     }
   }
   for (const t of s.trucks) {
-    // a truck let go of rolls on, slowing, until something stops it
-    if (!t.pushed && t.vx) {
-      const dx = t.vx * STEP, d = rollTruck(s, t, dx, null);
-      t.vx = Math.abs(d) < Math.abs(dx) * 0.99 ? 0 : Math.sign(t.vx) * Math.max(0, Math.abs(t.vx) - ROLL_DEC * STEP);
-    }
-    t.pushed = false;
     t.vy = Math.min(900, t.vy + GRAV * STEP); t.on = null;
     t.ground = move(s, t, 0, t.vy * STEP);
     if (t.ground) t.vy = 0;
@@ -652,13 +649,65 @@ function upTop(s, f) {
 function updraft(s, b) {
   return light(b) && s.fans.some(f => !f.dir && b.x + b.w / 2 > f.x - 4 && b.x + b.w / 2 < f.x + f.w + 4 && b.y + b.h <= f.y + 1 && b.y + b.h > upTop(s, f));
 }
-// the hand truck: pushed by walking into it, it moves with whatever is on it
-function pushTruck(s, ch, dir) {
-  const t = s.trucks.find(t => (dir > 0 ? Math.abs(t.x - (ch.x + ch.w)) < 1.5 : Math.abs(ch.x - (t.x + t.w)) < 1.5) && t.y < ch.y + ch.h && t.y + t.h > ch.y + ch.h - 20);
-  if (!t || stackOn(s, t) > (ch.weight >= HEAVY ? 99 : 1)) return;
-  const v = CHAR[ch.who].speed * 0.85;
-  ch.vx = dir * v; t.vx = dir * v; t.pushed = true; t.face = dir;
-  rollTruck(s, t, dir * v * STEP, ch);
+// the hand truck: it only moves while someone holds its handle (the side away from its nose), tipped back on its
+// wheel; holding it they walk slower and can't jump. Taking it up, or wheeling it nose first against a crate standing
+// on the floor, slides the nose under that crate and lifts it on.
+// tipped back, its handle leans toward them: they stand this far from the wheel end of its box
+const HOLD_GAP = 10;
+const DOLLY_CAP = ch => ch.weight >= HEAVY ? 99 : 1;
+function grabTruck(s, ch) {
+  const feet = ch.y + ch.h, gap = t => ch.face > 0 ? t.x - (ch.x + ch.w) : ch.x - (t.x + t.w);
+  const t = s.trucks.find(t => !t.held && t.ground && t.face === ch.face && Math.abs(t.y + t.h - feet) < 4 && gap(t) > -3 && gap(t) < HOLD_GAP + 6);
+  if (!t) return false;
+  if (stackOn(s, t) > DOLLY_CAP(ch)) { s.events.push('nope'); return true; }
+  const x = t.face > 0 ? t.x - ch.w - HOLD_GAP : t.x + t.w + HOLD_GAP;
+  if (hits(s, ch, x, ch.y)) return false;
+  ch.x = x; ch.dolly = t; t.held = ch;
+  s.events.push('lift');
+  scoop(s, t, ch);
+  return true;
+}
+function letGo(s, ch) {
+  const t = ch.dolly; if (!t) return;
+  t.held = null; ch.dolly = null; ch.putT = s.t; s.events.push('put');
+}
+// the crate at the nose comes on with any crates stacked on it, if the holder can manage them all
+function scoop(s, t, ch) {
+  if (restingOn(s, t).length) return;
+  const gap = c => t.face > 0 ? c.x - (t.x + t.w) : t.x - (c.x + c.w);
+  const c = s.crates.find(c => !c.held && c.ground && Math.abs(c.y + c.h - (t.y + t.h)) < 2 && gap(c) > -2 && gap(c) < 6);
+  if (!c) return;
+  const stack = [c], add = b => { for (const o of restingOn(s, b)) if (s.crates.includes(o) && !stack.includes(o)) { stack.push(o); add(o); } };
+  add(c);
+  if (stack.reduce((w, o) => w + o.weight, 0) > DOLLY_CAP(ch)) return;
+  const dx = t.x + (t.w - c.w) / 2 - c.x, dy = t.y - (c.y + c.h);
+  if (stack.some(o => hits(s, o, o.x + dx, o.y + dy) || charList(s).some(p => overlap({ x: o.x + dx, y: o.y + dy, w: o.w, h: o.h }, p)))) return;
+  // set straight down on it, so it rides along from the very next step
+  for (const o of stack) Object.assign(o, { x: o.x + dx, y: o.y + dy, vy: 0 });
+  c.on = t; c.ground = true;
+  s.events.push('lift');
+}
+// wheeling: pushing, the truck goes first and they follow; pulling, they step back and it follows
+function wheel(s, ch, dx) {
+  const t = ch.dolly;
+  if (!ch.ground || !t.ground || Math.abs(t.y + t.h - (ch.y + ch.h)) > 4) return letGo(s, ch);
+  // pushing they face it; pulling they turn and walk on with it behind them
+  if (!dx) return;
+  ch.face = Math.sign(dx);
+  if (Math.sign(dx) === t.face) {
+    const d = rollTruck(s, t, dx, ch), x0 = ch.x;
+    if (d) move(s, ch, d, 0);
+    // they couldn't follow it all the way: it comes back to their hands
+    if (ch.x - x0 !== d) rollTruck(s, t, ch.x - x0 - d, ch);
+    if (!d || ch.x === x0) ch.hitWall = true;
+    scoop(s, t, ch);
+  } else {
+    const x0 = ch.x;
+    move(s, ch, dx, 0);
+    const d = rollTruck(s, t, ch.x - x0, ch);
+    ch.x = x0 + d;
+    if (!d) ch.hitWall = true;
+  }
 }
 function rollTruck(s, t, dx, pusher) {
   const riders = [], add = b => { for (const o of restingOn(s, b)) if (!riders.includes(o)) { riders.push(o); add(o); } };
@@ -1025,7 +1074,7 @@ const FLOORS = [
       '####################',
     ] },
   { name: { en: 'Rolling', he: 'מתגלגלים', es: 'Rodando' },
-    tip: { en: 'Nobody fits through the low gap, but the hand truck does. Put a crate on it and push: let go and it rolls on.', he: 'אף אחד לא עובר בפתח הנמוך, אבל העגלה כן. שימו עליה ארגז ודחפו: כשעוזבים, היא ממשיכה להתגלגל.', es: 'Nadie cabe por el hueco bajo, pero la carretilla sí. Pon una caja encima y empuja: al soltarla, sigue rodando.' },
+    tip: { en: 'The crate in the low nook is out of reach, but the hand truck fits under there. Take its handle (↓ or X), wheel it nose first against the crate to lift it on, then pull it back out onto the button.', he: 'הארגז בגומחה הנמוכה רחוק מדי, אבל העגלה נכנסת לשם. תופסים בידית (↓ או X), מסיעים אותה עם האף אל הארגז כדי להעמיס אותו, ואז מושכים אותה החוצה אל הכפתור.', es: 'La caja del hueco bajo queda fuera de alcance, pero la carretilla cabe ahí. Toma el asa (↓ o X), llévala con la punta contra la caja para cargarla y luego tira de ella hasta el botón.' },
     map: [
       '####################',
       '#..#...........#...#',
@@ -1037,7 +1086,7 @@ const FLOORS = [
       '#..#...........#...#',
       '#..#...........A...#',
       '#..............A...#',
-      '#a.......T.C.GOA.E.#',
+      '#.C....t..G..aOA.E.#',
       '####################',
     ] },
   { name: { en: 'Heave!', he: 'אחת, שתיים, הופ!', es: '¡Arriba!' },
@@ -1522,7 +1571,10 @@ function drawFloor(ctx, s, now, sharp, theme) {
   for (const c of loose) {
     const under = loose.find(o => o !== c && Math.abs(o.y - (c.y + c.h)) < 2 && Math.abs(o.x - c.x) < c.w * 0.6);
     sink.set(c, under ? (sink.get(under) || 0) + 0.28 * c.w : 0);
-    if (!beingSearched(s, c)) { drawCrate(ctx, c.x, c.y + sink.get(c), c.w); crateMarks(ctx, c); }
+    if (beingSearched(s, c)) continue;
+    ctx.save(); leanOnDolly(ctx, s, c);
+    drawCrate(ctx, c.x, c.y + sink.get(c), c.w); crateMarks(ctx, c);
+    ctx.restore();
   }
   drawFinds(ctx, s, now);
   for (const b of s.balls) {
@@ -1533,6 +1585,32 @@ function drawFloor(ctx, s, now, sharp, theme) {
     ctx.fillStyle = '#0b0614';
     for (const k of [0, 1, 2]) { const a = b.spin + k * 0.6; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * 4, b.y + Math.sin(a) * 4, 1.4, 0, 7); ctx.fill(); }
   }
+}
+// the hand truck picture (truck-0, 400 × 667, drawn 58 high): its wheel's middle, the grip, and the front of the
+// upright where it meets the plate. Held, it's drawn tipped back about its wheel, so the grip comes back toward the
+// holder's hands and the load leans with the plate.
+const DOLLY = {
+  k: 58 / 667, wheel: [75, 591], grip: [105, 30], heel: [192, 647], tilt: 0.38,
+  // a point of the picture, in the world, for a truck standing or tipped back
+  at(t, [px, py]) {
+    const k = this.k, a = t.held ? this.tilt : 0, cx = -3 + this.wheel[0] * k, floor = t.y + t.h + 1;
+    const dx = (px - this.wheel[0]) * k, dy = (py - this.wheel[1]) * k;
+    const x = cx + dx * Math.cos(a) + dy * Math.sin(a), y = floor - (667 - this.wheel[1]) * k - dx * Math.sin(a) + dy * Math.cos(a);
+    return { x: t.face > 0 ? t.x + x : t.x + t.w - x, y };
+  },
+  // the x on a crate riding the truck that lies against the upright
+  load(t) { return t.face > 0 ? t.x + (t.w - CRATE) / 2 : t.x + (t.w + CRATE) / 2; },
+};
+// a stack on a hand truck is drawn on its plate, its back against the upright: down at the floor while the truck
+// stands (the plate in the picture is lower than the top of the truck's box), leaning back with it while it's held
+function leanOnDolly(ctx, s, c) {
+  const t = dollyUnder(s, c); if (!t) return;
+  const g = DOLLY.at(t, DOLLY.heel);
+  ctx.translate(g.x, g.y); if (t.held) ctx.rotate(-DOLLY.tilt * t.face); ctx.translate(-DOLLY.load(t), -t.y);
+}
+function dollyUnder(s, c) {
+  for (let o = c, n = 0; o && n < 6; o = o.on, n++) if (o.on && s.trucks.includes(o.on)) return o.on;
+  return null;
 }
 // how much lower each crate is drawn than where it is (a crate on a crate), so whoever stands on it is drawn lower too
 const crateSink = new Map();
@@ -1651,8 +1729,15 @@ function drawFurnishings(ctx, s, now) {
       ctx.globalAlpha = 1;
     }
   }
-  // the truck: its handle on the side it was last pushed from
-  for (const t of s.trucks) { const im = IMG.truck; if (!ready('truck')) continue; const h = 58, w = h * im.naturalWidth / im.naturalHeight; pic('truck', t.face > 0 ? t.x - 3 : t.x + t.w + 3 - w, t.y + t.h + 1, w, h, t.face < 0); }
+  // the hand truck, its nose toward t.face; tipped back on its wheel while someone holds the handle
+  for (const t of s.trucks) {
+    if (!ready('truck')) continue;
+    const im = IMG.truck, h = 58, w = h * im.naturalWidth / im.naturalHeight, c = DOLLY.at(t, DOLLY.wheel), k = DOLLY.k;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(t.held ? -DOLLY.tilt * t.face : 0);
+    if (t.face < 0) ctx.scale(-1, 1);
+    ctx.drawImage(im, -DOLLY.wheel[0] * k, -DOLLY.wheel[1] * k, w, h);
+    ctx.restore();
+  }
   for (const so of s.sofas) pic('sofa', so.x - 4, so.y + so.h + 2, so.w + 8);
   for (const k of s.cats) {
     const walk = k.state === 'walk', key = k.state === 'sleep' ? 'catSleep' : k.state === 'wake' ? 'catJump' : walk ? 'cat' + Math.floor(k.dist / 5) % 6 : 'catSit';
@@ -1728,8 +1813,10 @@ function drawArtParts(ctx, s, now) {
   for (const c of loose) {
     if (beingSearched(s, c)) continue;
     if (c.broken && ready('fragileBroken')) { const im = IMG.fragileBroken, w = 40, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 2 - h, w, h); continue; }
+    ctx.save(); leanOnDolly(ctx, s, c);
     ctx.drawImage(IMG[c.fragile && ready('fragile') ? 'fragile' : 'crate'], c.x - 1, c.y - 1, c.w + 2, c.h + 2);
     crateMarks(ctx, c);
+    ctx.restore();
   }
   for (const b of s.balls) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.drawImage(IMG.ball, -BALL_R - 1, -BALL_R - 1, 2 * BALL_R + 2, 2 * BALL_R + 2); ctx.restore(); }
 }
