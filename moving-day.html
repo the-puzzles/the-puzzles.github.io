@@ -1029,7 +1029,7 @@ const FLOORS = [
     scene: [{ what: 'passers', kinds: ['aNet', 'walker', 'bLadder'] }, oliveTree(2, 0), oliveTree(7, 2), oliveTree(10, 1), harvester(0, 1, 'harvest', 'morning', 1), harvester(1, 3, 'idle', 'hello'),
       harvester(6, 4.1, 'basket', null, -1), harvester(7, 5, 'idle', null), harvester(2, 6, 'harvest', 'harvest', 1), harvester(8, 8, 'harvest', null, -1),
       harvester(3, 8.9, 'basket', 'careful', -1), harvester(4, 11, 'harvest', null, -1), harvester(5, 11.8, 'basket', 'tractor', -1),
-      harvester(9, 2.3, 'idle', null, -1), harvester(10, 5.8, 'idle', null, 1), harvester(11, 9.6, 'idle', null, 1), { what: 'banner', col: 7.6 }, { what: 'banner', col: 3.2, lang: 'ar' }],
+      harvester(9, 2.3, 'idle', null, -1), harvester(10, 5.8, 'idle', null, 1), harvester(11, 9.6, 'idle', null, 1), { what: 'banner', col: 5.8 }, { what: 'banner', col: 15.4, lang: 'ar' }],
     map: [
       '####################',
       '#..................#',
@@ -1185,7 +1185,7 @@ const FLOORS = [
     scene: [{ what: 'passers', kinds: ['walker', 'aNet', 'bNet', 'aLadder', 'bLadder'] }, shaker(8, 2), loader(6, 2, 'bins'), oliveTree(4, 0), harvester(0, 5, 'harvest', 'party', -1), harvester(1, 3, 'harvest', null, 1),
       harvester(2, 7, 'harvest', null, 1), harvester(3, 9.3, 'basket', null, -1), harvester(4, 10.2, 'idle', null), harvester(5, 11, 'idle', null, -1),
       harvester(7, 12, 'idle', 'hello', -1), harvester(8, 4.6, 'idle', null, 1), harvester(9, 1.4, 'idle', null, 1), harvester(10, 11.8, 'idle', null, -1), harvester(11, 9.9, 'idle', null, 1),
-      { what: 'picnic', col: 5.5 }, { what: 'cake', col: 5.5, row: 10 }, { what: 'banner', col: 5 }, { what: 'banner', col: 9.4, lang: 'ar' }],
+      { what: 'picnic', col: 5.5 }, { what: 'cake', col: 5.5, row: 10 }, { what: 'banner', col: 5.6 }, { what: 'banner', col: 15.4, lang: 'ar' }],
     map: [
       '####################',
       '#..................#',
@@ -1965,24 +1965,29 @@ function drawSceneFront(ctx, s, L) {
     ctx.beginPath(); ctx.moveTo(x - 3, y + 8); ctx.lineTo(x + 1, y + 13); ctx.lineTo(x + 4, y + 8); ctx.fill();
     ctx.fillStyle = INK; ctx.fillText(text, x, y + 0.5); ctx.globalAlpha = 1; ctx.direction = 'ltr';
   }
-  if (!(s.won && s.birthday)) { ctx.textBaseline = 'alphabetic'; return; }
-  const t = Math.min(1, s.wonT / 0.7), drop = (1 - t) ** 2 * 120;
+  ctx.textBaseline = 'alphabetic';
+}
+// at a birthday, the banners come down behind everyone, tall enough for the cloth to hang over their heads
+let sceneL = o => o.en;
+function drawBanners(ctx, s) {
+  if (!(s.won && s.birthday)) return;
+  const t = Math.min(1, s.wonT / 0.7), drop = (1 - t) ** 2 * 160;
   for (const b of s.scene.filter(o => o.what === 'banner')) {
-    const im = IMG.banner, w = 132, h = w * im.naturalHeight / im.naturalWidth, x = (b.col + 0.5) * TILE - w / 2, y = (b.row || ROWS - 1) * TILE + 2 - h - drop;
+    const im = IMG.banner, w = 190, h = w * im.naturalHeight / im.naturalWidth, x = (b.col + 0.5) * TILE - w / 2, y = (b.row || ROWS - 1) * TILE + 2 - h - drop;
     ctx.drawImage(im, x, y, w, h);
-    (b.lang ? BIRTHDAY[b.lang] : L(BIRTHDAY)).forEach((text, i) => curvedText(ctx, text, x + w / 2, y + h * (0.17 + i * 0.13), w * 0.7, 3 - i));
-    for (const [dx, k] of [[-0.08, 'balloons'], [1.02, 'balloons3']]) { const bi = IMG[k], bh = 54, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, x + dx * w - bw / 2, y - 26 - Math.sin(s.t * 2 + dx * 5) * 2, bw, bh); }
+    (b.lang ? BIRTHDAY[b.lang] : sceneL(BIRTHDAY)).forEach((text, i) => curvedText(ctx, text, x + w / 2, y + h * (0.17 + i * 0.13), w * 0.7, 4 - i, 17));
+    for (const [dx, k] of [[-0.06, 'balloons'], [1.02, 'balloons3']]) { const bi = IMG[k], bh = 70, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, x + dx * w - bw / 2, y - 30 - Math.sin(s.t * 2 + dx * 5) * 2, bw, bh); }
   }
   ctx.textBaseline = 'alphabetic';
 }
 const BIRTHDAY = { en: ['Happy Birthday', 'Guy & Oded!'], he: ['יום הולדת שמח', 'גיא ועודד!'], es: ['¡Feliz cumpleaños,', 'Guy y Oded!'], ar: ['عيد ميلاد سعيد', 'غاي وعوديد!'] };
 // the banner's lettering follows the sag of its cloth, a letter at a time (so a Hebrew line is laid out right to left
 // by hand, the canvas no longer doing it)
-function curvedText(ctx, text, cx, cy, width, sag) {
+function curvedText(ctx, text, cx, cy, width, sag, start = 12) {
   // (Arabic letters join, so Arabic goes a word at a time, each word set whole, right to left)
   const he = /[\u0590-\u05FF]/.test(text), ar = /[\u0600-\u06FF]/.test(text);
   const chars = ar ? text.split(' ').reverse().flatMap((w, i) => i ? [' ', w] : [w]) : [...(he ? [...text].reverse().join('') : text)];
-  let size = 12;
+  let size = start;
   const font = () => `bold ${size}px ${ar ? '"Noto Naskh Arabic", Amiri, "Scheherazade New", "Geeza Pro", "Times New Roman", serif' : he ? '"Noto Serif Hebrew", "David Libre", "Frank Ruehl CLM", David, "Times New Roman", serif' : 'Georgia, "Palatino Linotype", "Book Antiqua", serif'}`;
   ctx.font = font();
   while (size > 7 && ctx.measureText(chars.join('')).width > width) { size -= 0.5; ctx.font = font(); }
@@ -2393,7 +2398,7 @@ function liftCeiling(tiles, l) {
   return (r + 1) * TILE;
 }
 function drawMechanics(ctx, s, now) {
-  if (s.grove) { drawWorkers(ctx, s); drawShakers(ctx, s); drawScene(ctx, s); }
+  if (s.grove) { drawWorkers(ctx, s); drawShakers(ctx, s); drawBanners(ctx, s); drawScene(ctx, s); }
   if (s.van) (s.grove ? drawTractor : drawVan)(ctx, s);
   drawFurnishings(ctx, s, now);
   for (const l of s.lifts) {
@@ -2976,6 +2981,7 @@ createApp({
       ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
       ctx.imageSmoothingQuality = 'high';
       // sharp enough for where the camera settles, not for the moment it's zooming
+      sceneL = L;
       drawFloor(ctx, s, now, Math.max(k, kWant), 'rooms');
       // the one you're not moving behind, the one you are in front
       const order = Object.values(s.chars).sort((a, b) => (a.who === s.active) - (b.who === s.active));
