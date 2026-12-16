@@ -1337,6 +1337,7 @@ function artBackdrop(ctx, s, theme) {
     const x = Math.min(...cols) * TILE, y = Math.min(...rows) * TILE, full = cells.length === w * h;
     const piece = full && w === 1 && h === 3 ? 'shelf1x3' : full && w === 2 && h === 3 ? 'shelf2x3' : full && w === 3 && h === 2 ? 'drawers3x2' : full && w === 4 && h === 2 ? 'sideboard4x2' : null;
     if (piece) { ctx.drawImage(IMG[piece], x, y, w * TILE, h * TILE); continue; }
+    if (rows.includes(1)) { innerWall(ctx, s, cells); continue; }
     // stacked boxes, bottom rows first so each sits on the one below
     for (const [a, b] of cells.sort((p, q) => q[0] - p[0])) ctx.drawImage(IMG['box' + (1 + (a * 3 + b * 7) % 3)], b * TILE, a * TILE, TILE, TILE);
   }
