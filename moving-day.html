@@ -2397,7 +2397,9 @@ function frameOf(s, ch) {
     // (seven steps; standing is the step with the feet closest together)
     return SHEET.netWalk + (moving ? Math.floor(ch.dist / 10) % 7 : ch.who === 'oded' ? 5 : 2);
   }
-  if (ch.dolly) return SHEET.push + (Math.abs(ch.vx) > 1 ? Math.floor(ch.dist / 12) % 6 : 6);
+  // hands on the hand truck or the library ladder: pushing it, the steps go forward; pulling it (walking backwards,
+  // still facing it), they go backwards
+  if (ch.dolly || ch.slide) { const k = Math.floor(ch.dist / 12) % 6; return SHEET.push + (Math.abs(ch.vx) < 1 ? 6 : Math.sign(ch.vx) === ch.face ? k : 5 - k); }
   // petting the cat: crouched, stroking it back and forth
   const petted = t - (ch.petT ?? -9);
   if (!moving && !ch.carry && petted < PET_ANIM) return SHEET.pet + Math.floor(petted * 9) % 7;
@@ -2420,7 +2422,7 @@ function frameOf(s, ch) {
   // left standing a while in the library, they take out a book and read
   if (moving || !ch.ground || ch.stillAt === undefined) ch.stillAt = t;
   const still = t - Math.max(ch.stillAt, ch.putT ?? -9, ch.petT ?? -9, ch.pushT ?? -9, ch.scaredT ?? -9, s.greet && s.greet.ch === ch ? s.greet.t + PUP_GREET : -9);
-  if (s.library && still > READ_AFTER) return SHEET.read + Math.floor((still - READ_AFTER) * 2.5) % 7;
+  if (s.library && still > READ_AFTER && !ch.slide) return SHEET.read + Math.floor((still - READ_AFTER) * 2.5) % 7;
   return SHEET.idle + Math.floor((t + (ch.who === 'oded' ? 0.5 : 0)) * 6) % 7;
 }
 
