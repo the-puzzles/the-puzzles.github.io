@@ -963,10 +963,12 @@ function dogStep(s, d) {
   d.moving = false;
   if (tx !== null && !barking) {
     const gap = tx - mid;
-    if (Math.abs(gap) <= (d.mode === 'follow' ? 14 : 4)) { d.trail = false; if (d.mode === 'stay') d.spot = null; }
+    // (close behind someone walking slower than she does, she keeps to their pace rather than stopping and starting)
+    const pace = d.mode === 'follow' && !d.chase && boss && boss.ground && Math.abs(boss.vx) > 1 && Math.sign(boss.vx) === Math.sign(gap) ? Math.abs(boss.vx) : 0;
+    if (Math.abs(gap) <= (d.mode === 'follow' ? 14 : 4) && !pace) { d.trail = false; if (d.mode === 'stay') d.spot = null; }
     else {
       d.face = Math.sign(gap);
-      const v = d.chase ? DOG_CHASE : d.mode !== 'follow' || Math.abs(gap) > 3 * TILE ? DOG_RUN : DOG_V, x0 = d.x;
+      const v = d.chase ? DOG_CHASE : d.mode !== 'follow' || Math.abs(gap) > 3 * TILE ? DOG_RUN : pace && Math.abs(gap) <= 14 ? Math.min(DOG_V, pace) : DOG_V, x0 = d.x;
       d.hitWall = false; d.canStep = d.ground; move(s, d, d.face * Math.min(Math.abs(gap), v * STEP), 0); d.canStep = false;
       d.moving = Math.abs(d.x - x0) > 0.01; d.dist += Math.abs(d.x - x0); d.fast = v === DOG_RUN;
       // a step up in her way (a tile or so, with room above it): she jumps it
