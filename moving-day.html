@@ -221,7 +221,7 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // of books (in one of three colours: carried like a crate) and q s z the gap on a shelf it goes back into (the same
 // three colours in that order; the door opens once every gap is filled)
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
-const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, BARK_T = 0.9, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
+const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, PUP_GREET = 3.6, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, BARK_T = 0.9, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
 const LADDER_H = 3 * TILE, LADDER_W = 20, CLIMB_V = 90, NET_H = 4, NET_W = 92, NET_ROLL = 22, BARROW_W = 40, BARROW_H = 16;
 
@@ -271,6 +271,8 @@ function parseFloor(f) {
     });
   });
   for (const c of s.crates) if (c.big && c.olive) c.weight = HEAVY;
+  // (Guy is glad to see Panda: as the floor starts, if she's there)
+  s.heyT = s.dogs.length ? 0.5 : -9;
   for (const l of s.ladders.filter(l => l.rail)) railRange(s, l);
   // the lift: two platforms on one rope over two pulleys; f.lift gives the highest and lowest rows a platform's top
   // reaches
@@ -525,11 +527,13 @@ function step(s, input) {
       // what was inside: the key is taken; anything else is tossed onto the floor on the crate's far side and stays
       const far = ch.x + ch.w / 2 < c.x + c.w / 2 ? 1 : -1;
       s.found.push({ what: c.holds, x: c.x + c.w / 2, y: c.y, t: s.t, n: s.found.length, rest: { x: far > 0 ? c.x + c.w + 9 : c.x - 9, y: c.y + c.h } });
-      // the puppy jumps out on the far side (or onto the crate, when there's no room there)
+      // the puppy pops up onto the open crate, facing whoever opened it, who talks to her and pets her; then she hops
+      // down on the far side (and stays on the crate, when there's no room there)
       if (c.holds === 'puppy') {
-        const p = { x: far > 0 ? c.x + c.w + 2 : c.x - PUP_W - 2, y: c.y + c.h - PUP_H, w: PUP_W, h: PUP_H, vy: -300, held: false, weight: 1, pup: true, face: far, bornT: s.t, next: s.t + 2.5, walking: false, n: 0 };
-        if (hits(s, p, p.x, p.y)) Object.assign(p, { x: c.x + (c.w - PUP_W) / 2, y: c.y - PUP_H });
-        s.crates.push(p); s.say = { what: 'puppy', t: s.t }; s.events.push('puppy');
+        const p = { x: c.x + (c.w - PUP_W) / 2, y: c.y - PUP_H, w: PUP_W, h: PUP_H, vy: -260, held: false, weight: 1, pup: true, face: -far, bornT: s.t, next: s.t + PUP_GREET + 0.4, walking: false, n: 0 };
+        const down = { x: far > 0 ? c.x + c.w + 2 : c.x - PUP_W - 2, y: c.y + c.h - PUP_H, w: PUP_W, h: PUP_H };
+        if (!hits(s, down, down.x, down.y)) Object.assign(p, { hopT: s.t + PUP_GREET + 0.2, hopDir: far, hopTo: down.x });
+        s.crates.push(p); s.say = { what: 'puppy', t: s.t }; s.greet = { ch, pup: p, t: s.t + 0.5 }; ch.face = far; s.events.push('puppy');
       }
     }
     if (dir && !ch.climb && ch.ground && !ch.ladder && !ch.dolly && !ch.slide) climbDown(s, ch, dir);
@@ -906,6 +910,14 @@ function catStep(s, k) {
 }
 // the puppy, put down, potters about: a few steps, a sit, a few steps (now and then the other way); never off an edge
 function pupStep(s, p) {
+  if (p.hopT && !p.held) {
+    if (p.ground && s.t >= p.hopT && !p.hopping) { p.hopping = true; p.vy = -230; p.face = p.hopDir; }
+    if (p.hopping) {
+      const dx = p.hopTo - p.x; move(s, p, Math.sign(dx) * Math.min(Math.abs(dx), 110 * STEP), 0);
+      if (p.ground && Math.abs(p.hopTo - p.x) < 1 && p.vy >= 0) { p.hopT = 0; p.hopping = false; }
+      return;
+    }
+  }
   if (p.held || !p.ground) { p.walking = false; return; }
   if (s.t >= p.next) { p.walking = !p.walking; p.n++; p.next = s.t + (p.walking ? 1.1 : 1.6) + (p.n % 3) * 0.5; if (p.walking && p.n % 4 === 1) p.face = -p.face; }
   if (!p.walking) return;
@@ -2352,6 +2364,11 @@ function frameOf(s, ch) {
   if (s.won) return SHEET.wave + Math.floor(s.wonT * 9) % 7;
   if (t - ch.scaredT < 0.6) return SHEET.scared + (Math.floor((t - ch.scaredT) * 8) % 2);
   if (ch.opening) return SHEET.crate + 3 + Math.min(3, Math.floor((t - ch.openT) / OPEN_T * 4));
+  // whoever let the puppy out talks to her and strokes her, there on the crate
+  const gr = s.greet;
+  if (gr && gr.ch === ch && t >= gr.t && t < gr.t + PUP_GREET && !ch.carry && ch.ground && Math.abs(ch.vx) < 1) return SHEET.pet + Math.floor((t - gr.t) * 9) % 7;
+  // Guy, glad to see Panda, waves to her
+  if (ch.who === 'guy' && t - s.heyT >= 0 && t - s.heyT < HEY_T && !ch.carry && ch.ground && Math.abs(ch.vx) < 1) return SHEET.wave + Math.floor((t - s.heyT) * 9) % 7;
   // pushing the hand truck: six steps and standing
   // (a step every 7 units up the ladder, so going down plays them backwards)
   if (ch.climb) return SHEET.climb + ((Math.floor(-ch.y / 7) % 6) + 6) % 6;
@@ -2387,7 +2404,7 @@ function frameOf(s, ch) {
   if (Math.abs(ch.vx) > 1) return SHEET.walk + Math.floor(ch.dist / 10) % 6;
   // left standing a while in the library, they take out a book and read
   if (moving || !ch.ground || ch.stillAt === undefined) ch.stillAt = t;
-  const still = t - Math.max(ch.stillAt, ch.putT ?? -9, ch.petT ?? -9, ch.pushT ?? -9, ch.scaredT ?? -9);
+  const still = t - Math.max(ch.stillAt, ch.putT ?? -9, ch.petT ?? -9, ch.pushT ?? -9, ch.scaredT ?? -9, s.greet && s.greet.ch === ch ? s.greet.t + PUP_GREET : -9);
   if (s.library && still > READ_AFTER) return SHEET.read + Math.floor((still - READ_AFTER) * 2.5) % 7;
   return SHEET.idle + Math.floor((t + (ch.who === 'oded' ? 0.5 : 0)) * 6) % 7;
 }
@@ -3431,6 +3448,7 @@ function pupPic(ctx, key, x, bottom, h, face) {
 }
 function drawPup(ctx, s, p) {
   if (p.walking) { const k = 'pupWalk' + Math.floor(s.t * 8) % 6; if (ready(k)) pupPic(ctx, k, p.x + p.w / 2, p.y + p.h + 1, IMG[k].naturalHeight / 3, p.face); return; }
+  if (s.greet && s.greet.pup === p && s.t < s.greet.t + PUP_GREET) return pupPic(ctx, Math.floor(s.t * 2.5) % 2 ? 'pupHappy' : 'pupWag', p.x + p.w / 2, p.y + p.h + 1, 24, p.face);
   pupPic(ctx, s.t - p.bornT < 1.4 ? 'pupHappy' : Math.floor(s.t / 1.3 + p.n) % 3 === 0 ? 'pupWag' : 'pupSit', p.x + p.w / 2, p.y + p.h + 1, 24, p.face);
 }
 // a cat going out through the exit: in the middle of the doorway, smaller and fainter as it goes off into the light
@@ -3587,6 +3605,34 @@ function drawCrate(ctx, x, y, w) {
   post(lt, lb, ct); post(lerp(ct, lt, 0.12), lerp(cb, lb, 0.12), ct); post(ct, cb, rt); post(lerp(rt, ct, 0.12), lerp(rb, cb, 0.12), rt);
   const hole = [lerp(lerp(lt, lb, 0.22), lerp(ct, cb, 0.22), 0.3), lerp(lerp(lt, lb, 0.22), lerp(ct, cb, 0.22), 0.7), lerp(lerp(lt, lb, 0.3), lerp(ct, cb, 0.3), 0.7), lerp(lerp(lt, lb, 0.3), lerp(ct, cb, 0.3), 0.3)];
   poly(hole, '#2a1a0e', 0.5);
+}
+// Guy's greeting to Panda, in a speech bubble over his head
+const HEY_T = 2.2;
+const HEY = { en: 'Hey Panda!', he: 'היי פנדה!', es: '¡Hola, Panda!' }, GOOD_GIRL = { en: 'Who’s a good girl?', he: 'מי כלבה טובה?', es: '¿Quién es una perrita buena?' };
+function drawHey(ctx, s) {
+  const gr = s.greet, p = gr ? s.t - gr.t : -1;
+  if (p >= 0 && p < PUP_GREET + 1.5) {
+    // hearts rising from her the whole time she's stroked
+    for (let i = 0; i * 0.12 < PUP_GREET - 0.4; i++) {
+      const ph = p - i * 0.12; if (ph < 0 || ph > 1.5) continue;
+      ctx.globalAlpha = Math.min(1, ph * 6, 1.5 - ph); heart(ctx, gr.pup.x + gr.pup.w / 2 + Math.sin(ph * 4 + i * 1.7) * 10 + ((i * 7) % 5 - 2) * 3, gr.pup.y - 2 - ph * 34, 2.6 + (i % 3) * 0.6); ctx.globalAlpha = 1;
+    }
+    const half = PUP_GREET / 2;
+    if (p < PUP_GREET) return bubble(ctx, gr.ch, sceneL(p < half ? HEY : GOOD_GIRL), p < half ? p : p - half, half);
+  }
+  const g = s.chars.guy, h = s.t - s.heyT; if (!g || h < 0 || h > HEY_T) return;
+  bubble(ctx, g, sceneL(HEY), h, HEY_T);
+}
+function bubble(ctx, g, word, p, dur) {
+  const x = g.x + g.w / 2, y = g.y - 20;
+  ctx.save(); ctx.globalAlpha = Math.min(1, p * 5, (dur - p) * 4); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.direction = /[\u0590-\u05FF]/.test(word) ? 'rtl' : 'ltr';
+  const w = ctx.measureText(word).width + 14, bx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(bx - w / 2, y - 9, w, 18, 9); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 4, y + 8.4); ctx.lineTo(x, y + 14); ctx.lineTo(x + 4, y + 8.4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillRect(x - 3.4, y + 7, 6.8, 2.4);
+  ctx.fillStyle = INK; ctx.fillText(word, bx, y + 0.5); ctx.restore();
 }
 function drawChar(ctx, s, ch, active) {
   const im = sheets[ch.who], f = frameOf(s, ch), S = SHEET.size[ch.who];
@@ -4059,6 +4105,7 @@ createApp({
       const order = Object.values(s.chars).sort((a, b) => (a.who === s.active) - (b.who === s.active));
       // a wheelbarrow being pushed goes with its pusher, so when they pass each other it's in front of or behind both
       for (const ch of order) { const b = s.trucks.find(t => t.barrow && t.held === ch); if (b) drawBarrow(ctx, b, s); drawChar(ctx, s, ch, (both.value || ch.who === s.active) && hasTwo.value); }
+      drawHey(ctx, s);
       if (s.grove) {
         drawSceneFront(ctx, s, L);
         if (!both.value) drawHint(ctx, s, L, phone.value);
