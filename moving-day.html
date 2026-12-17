@@ -3476,14 +3476,18 @@ function dogPose(s, d) {
   if (d.moving || !d.ground) return d.fast || !d.ground ? 'dogRun' + Math.floor(d.dist / 16) % 6 : 'dogWalk' + Math.floor(d.dist / 12) % 6;
   if (s.won) return 'dogHappy';
   if (d.mode === 'stay') return s.t - (d.toldT ?? -9) > 6 ? 'dogLie' : 'dogSit';
-  return Math.floor(s.t / 1.5) % 2 ? 'dogWag' : 'dogHappy';
+  return 'dogHappy';
 }
 function drawDogs(ctx, s) {
   // a key lying on the floor, waiting to be fetched
   for (const k of s.keys) if (ready('key')) { ctx.save(); ctx.translate(k.x + k.w / 2, k.y + k.h - 5); ctx.rotate(-0.35); ctx.drawImage(IMG.key, -9, -9, 18, 18); ctx.restore(); }
   for (const d of s.dogs) {
     const key = dogPose(s, d); if (!ready(key)) continue;
-    pupPic(ctx, key, d.x + d.w / 2, d.y + d.h + 1, IMG[key].naturalHeight / 3, d.face);
+    // standing, sitting or lying about, she breathes (panting, standing): her chest rising and falling, feet still
+    const bx = d.x + d.w / 2, by = d.y + d.h + 1, rate = { dogHappy: 2.4, dogSit: 1.3, dogLie: 0.8 }[key];
+    const b = rate ? 0.025 * Math.sin(s.t * rate * 2 * Math.PI) : 0;
+    ctx.save(); ctx.translate(bx, by); ctx.scale(1 - b * 0.3, 1 + b); ctx.translate(-bx, -by);
+    pupPic(ctx, key, bx, by, IMG[key].naturalHeight / 3, d.face); ctx.restore();
     // the ball she caught, in her mouth (over the toy in the picture)
     if (s.t - d.catchT < 1.4 && ready('ball')) {
       const im = IMG[key], h = im.naturalHeight / 3, w = im.naturalWidth / 3, [fx, fy] = key === 'dogBall' ? [0.89, 0.29] : [0.93, 0.24], r = 4.5;
