@@ -2986,8 +2986,14 @@ function drawMechanics(ctx, s, now) {
       ctx.beginPath(); ctx.moveTo(p.x + 9, p.y - 6); ctx.lineTo(cx - 5, top + 8); ctx.moveTo(p.x + p.w - 9, p.y - 6); ctx.lineTo(cx + 5, top + 8); ctx.stroke();
       if (ready('lift')) { const h = p.w * IMG.lift.naturalHeight / IMG.lift.naturalWidth; ctx.drawImage(IMG.lift, p.x - 2, p.y - h * 0.45, p.w + 4, h); }
     }
-    // the rope across, between the two pulleys
-    const a = l.p.x + l.p.w / 2, b = l.q.x + l.q.w / 2;
+    // the rope across, between the two pulleys, and the beam under the ceiling they hang from
+    const a = l.p.x + l.p.w / 2, b = l.q.x + l.q.w / 2, ceil = top - 14;
+    const x1 = Math.min(a, b) - 22, x2 = Math.max(a, b) + 22;
+    for (const x of [x1 + 8, x2 - 8]) { ctx.fillStyle = '#3a3f46'; ctx.fillRect(x - 2, ceil - 9 - TILE * 3, 4, TILE * 3); }
+    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(x1, ceil - 9, x2 - x1, 9);
+    ctx.fillStyle = '#7a4f2a'; ctx.fillRect(x1, ceil - 9, x2 - x1, 3);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.strokeRect(x1, ceil - 9, x2 - x1, 9);
+    for (const x of [a, b]) { ctx.fillStyle = '#3a3f46'; ctx.fillRect(x - 2, ceil - 1, 4, 9); ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(x - 2, ceil - 1, 4, 9); }
     ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a, top - 6); ctx.lineTo(b, top - 6); ctx.stroke();
     if (ready('pulley')) for (const x of [a, b]) { const w = 22, h = w * IMG.pulley.naturalHeight / IMG.pulley.naturalWidth; ctx.drawImage(IMG.pulley, x - w / 2, top - 14, w, h); }
   }
