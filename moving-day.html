@@ -166,7 +166,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
         <button v-if="hasTwo" class="pb mid face" :class="other" @pointerdown.prevent="doSwitch" :aria-label="T('switch')"><img v-if="faces[other]" :src="faces[other]" alt=""><template v-else>⇄</template></button>
       </div>
-      <button class="pb crate-btn" @pointerdown.prevent="doAct" :aria-label="T('crate')">{{ actIcon }}</button>
+      <button class="pb crate-btn" :class="{ face: actIcon.startsWith('data:') }" @pointerdown.prevent="doAct" :aria-label="T('crate')"><img v-if="actIcon.startsWith('data:')" :src="actIcon" alt=""><template v-else>{{ actIcon }}</template></button>
     </div>
     <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
       <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜</button>
@@ -2691,7 +2691,15 @@ const HINT = {
   slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, shelve: { en: 'put them back', he: 'להחזיר למדף', es: 'colocarlos' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
 };
 // what the action button shows on a phone: what it will do here
-const ACT_ICON = { dog: '🐕', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
+const ACT_ICON = { dog: 'panda', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
+// Panda's face for it, cut from her standing picture (a square around her head: x, y, side, as parts of its width)
+let pandaFaceURL = null;
+function pandaFace() {
+  if (pandaFaceURL || !ready('dogHappy')) return pandaFaceURL;
+  const im = IMG.dogHappy, w = im.naturalWidth, [fx, fy, fs] = [0.47, 0, 0.53], cv = document.createElement('canvas'); cv.width = cv.height = 96;
+  cv.getContext('2d').drawImage(im, fx * w, fy * w, fs * w, fs * w, 0, 0, 96, 96);
+  return (pandaFaceURL = cv.toDataURL());
+}
 const actIconOf = s => { const h = s && groveHint(s); return h && h.what !== 'climb' ? ACT_ICON[h.thing] : '📦'; };
 function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   const h = groveHint(s); if (!h) return;
@@ -2704,7 +2712,9 @@ function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   ctx.beginPath(); ctx.moveTo(x - 3, y + 8); ctx.lineTo(x, y + 12); ctx.lineTo(x + 3, y + 8); ctx.fill();
   const kx = rtl ? x + w / 2 - 10 : x - w / 2 + 10;
   ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(kx, y, 8, 0, 7); ctx.fill();
-  ctx.fillStyle = '#1f2937'; ctx.font = key.length > 1 ? '11px sans-serif' : 'bold 10px sans-serif'; ctx.fillText(key, kx, y + 1);
+  if (key === 'panda' && ready('dogHappy')) {
+    const im = IMG.dogHappy, iw = im.naturalWidth; ctx.save(); ctx.beginPath(); ctx.arc(kx, y, 7, 0, 7); ctx.clip(); ctx.drawImage(im, 0.47 * iw, 0, 0.53 * iw, 0.53 * iw, kx - 7, y - 7, 14, 14); ctx.restore();
+  } else { ctx.fillStyle = '#1f2937'; ctx.font = key.length > 1 ? '11px sans-serif' : 'bold 10px sans-serif'; ctx.fillText(key === 'panda' ? '🐕' : key, kx, y + 1); }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.fillText(word, rtl ? x - 8 : x + 8, y + 0.5);
   ctx.restore();
 }
@@ -4145,7 +4155,7 @@ createApp({
         if (!both.value) drawHint(ctx, s, L, phone.value);
         else { const was = s.active; for (const who of ['guy', 'oded']) { s.active = who; drawHint(ctx, s, L, false, who === wasdFor.value ? ['S', 'W'] : ['↓', '↑']); } s.active = was; }
       }
-      const icon = actIconOf(s); if (actIcon.value !== icon) actIcon.value = icon;
+      const a = actIconOf(s), icon = a === 'panda' ? pandaFace() || '🐕' : a; if (actIcon.value !== icon) actIcon.value = icon;
       if (s.dark && !s.lightsOn) drawDark(ctx, cv, s);
       if (s.won) confetti(ctx, s.wonT);
     }
