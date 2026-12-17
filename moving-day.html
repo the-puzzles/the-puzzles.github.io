@@ -221,7 +221,7 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // of books (in one of three colours: carried like a crate) and q s z the gap on a shelf it goes back into (the same
 // three colours in that order; the door opens once every gap is filled)
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
-const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, PUP_GREET = 3.6, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, BARK_T = 0.9, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
+const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, PUP_GREET = 3.6, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, CROUCH_T = 0.7, WOOF_EVERY = 0.7, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
 const LADDER_H = 3 * TILE, LADDER_W = 20, CLIMB_V = 90, NET_H = 4, NET_W = 92, NET_ROLL = 22, BARROW_W = 40, BARROW_H = 16;
 
@@ -952,16 +952,18 @@ function dogStep(s, d) {
   // a ball rolling at her: she stops, turns to face it, and leaps up to catch it as it comes
   const ball = s.balls.find(b => Math.sign(mid - b.x) === Math.sign(b.vx) && Math.abs(b.x - mid) < 3 * TILE && Math.abs(b.y - (feet - 12)) < 30);
   if (ball) { tx = null; d.face = -Math.sign(ball.vx); if (d.ground && Math.abs(ball.x - mid) < 1.3 * TILE) { d.vy = -280; d.leapT = s.t; } }
-  const k = s.cats.find(k => k.state !== 'flee' && k.state !== 'hide' && Math.abs(k.y + k.h - feet) < 8 && Math.abs(k.x - d.x) < 5 * TILE &&
+  const k = s.cats.find(k => k.state !== 'flee' && k.state !== 'hide' && k.state !== 'out' && Math.abs(k.y + k.h - feet) < 8 && Math.abs(k.x - d.x) < 5 * TILE &&
     ![...Array(Math.abs(Math.floor(k.x / TILE) - Math.floor(d.x / TILE)) + 1).keys()].some(i => solidAt(s, Math.min(Math.floor(k.x / TILE), Math.floor(d.x / TILE)) + i, Math.floor((feet - 4) / TILE), false)));
-  if (k && d.ground && s.t - d.barkT > BARK_T + 0.5) { d.barkT = s.t; d.barkAt = k; d.face = Math.sign(k.x - d.x) || 1; s.events.push('woof'); }
-  const barking = s.t - d.barkT < BARK_T;
-  if (d.barkAt && !barking) { if (d.barkAt.state !== 'flee') { d.barkAt.state = 'flee'; d.barkAt.fleeDir = Math.sign(d.barkAt.x - d.x) || 1; s.events.push('meow'); s.say = { what: 'dogBark', t: s.t }; d.chase = d.barkAt; d.home = d.mode === 'stay' ? mid : null; } d.barkAt = null; }
+  // she sees it: down she crouches, ready to spring; then she's off at it, barking, and it runs
+  if (k && d.ground && !d.chase && !d.barkAt) { d.barkT = s.t; d.barkAt = k; d.face = Math.sign(k.x - d.x) || 1; }
+  const crouching = d.barkAt && s.t - d.barkT < CROUCH_T;
+  if (d.barkAt && !crouching) { if (d.barkAt.state !== 'flee') { d.barkAt.state = 'flee'; d.barkAt.fleeDir = Math.sign(d.barkAt.x - d.x) || 1; s.events.push('woof', 'meow'); s.say = { what: 'dogBark', t: s.t }; d.chase = d.barkAt; d.chaseT = d.woofT = s.t; d.home = d.mode === 'stay' ? mid : null; } d.barkAt = null; }
+  if (d.chase && s.t - d.woofT > WOOF_EVERY) { d.woofT = s.t; s.events.push('woof'); }
   // and off she goes after it, a little slower than it runs, till it's out of the room or cornered; then back she comes
   if (d.chase && (d.chase.gone || d.chase.state === 'hide')) { if (d.home != null) d.spot = d.home; d.chase = null; d.trail = true; }
-  if (d.chase && !barking) tx = d.chase.x + d.chase.w / 2 - d.chase.fleeDir * TILE;
+  if (d.chase && !crouching) tx = d.chase.x + d.chase.w / 2 - d.chase.fleeDir * TILE;
   d.moving = false;
-  if (tx !== null && !barking) {
+  if (tx !== null && !crouching) {
     const gap = tx - mid;
     // (close behind someone walking slower than she does, she keeps to their pace rather than stopping and starting)
     const pace = d.mode === 'follow' && !d.chase && boss && boss.ground && Math.abs(boss.vx) > 1 && Math.sign(boss.vx) === Math.sign(gap) ? Math.abs(boss.vx) : 0;
@@ -3469,7 +3471,7 @@ function dogPose(s, d) {
   const low = solidAt(s, Math.floor((d.x + d.w / 2) / TILE), Math.floor((d.y + d.h - 40) / TILE), false);
   if (s.t - d.catchT < 0.35 || (!d.ground && s.t - (d.leapT ?? -9) < 0.6)) return 'dogJump1';
   if (s.t - d.catchT < 1.4) return 'dogBall';
-  if (s.t - d.barkT < BARK_T) return 'dogBark' + Math.floor(s.t * 8) % 2;
+  if (d.barkAt && s.t - d.barkT < CROUCH_T) return 'dogCrawl0';
   if (low) return d.moving ? 'dogCrawl' + (1 + Math.floor(d.dist / 10) % 3) : 'dogCrawl0';
   if (d.moving || !d.ground) return d.fast || !d.ground ? 'dogRun' + Math.floor(d.dist / 16) % 6 : 'dogWalk' + Math.floor(d.dist / 12) % 6;
   if (s.won) return 'dogHappy';
@@ -3482,8 +3484,6 @@ function drawDogs(ctx, s) {
   for (const d of s.dogs) {
     const key = dogPose(s, d); if (!ready(key)) continue;
     pupPic(ctx, key, d.x + d.w / 2, d.y + d.h + 1, IMG[key].naturalHeight / 3, d.face);
-    if (s.t - d.barkT < BARK_T) { const word = sceneL({ en: 'Woof!', he: 'הב!', es: '¡Guau!' }), y = d.y - 16 - Math.sin((s.t - d.barkT) * 18) * 2;
-      ctx.save(); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.fillStyle = '#fff'; ctx.strokeText(word, d.x + d.w / 2 + d.face * 10, y); ctx.fillText(word, d.x + d.w / 2 + d.face * 10, y); ctx.restore(); }
     // the ball she caught, in her mouth (over the toy in the picture)
     if (s.t - d.catchT < 1.4 && ready('ball')) {
       const im = IMG[key], h = im.naturalHeight / 3, w = im.naturalWidth / 3, [fx, fy] = key === 'dogBall' ? [0.89, 0.29] : [0.93, 0.24], r = 4.5;
@@ -3607,6 +3607,13 @@ function drawCrate(ctx, x, y, w) {
   post(lt, lb, ct); post(lerp(ct, lt, 0.12), lerp(cb, lb, 0.12), ct); post(ct, cb, rt); post(lerp(rt, ct, 0.12), lerp(rb, cb, 0.12), rt);
   const hole = [lerp(lerp(lt, lb, 0.22), lerp(ct, cb, 0.22), 0.3), lerp(lerp(lt, lb, 0.22), lerp(ct, cb, 0.22), 0.7), lerp(lerp(lt, lb, 0.3), lerp(ct, cb, 0.3), 0.7), lerp(lerp(lt, lb, 0.3), lerp(ct, cb, 0.3), 0.3)];
   poly(hole, '#2a1a0e', 0.5);
+}
+// her bark, in words over her as she runs at the cat (over everyone, so nobody hides it)
+function drawWoofs(ctx, s) {
+  for (const d of s.dogs) {
+    if (d.chase && s.t - d.woofT < 0.45) { const word = sceneL({ en: 'Woof!', he: 'הב!', es: '¡Guau!' }), y = d.y - 16 - Math.sin((s.t - d.woofT) * 18) * 2;
+          ctx.save(); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.fillStyle = '#fff'; ctx.strokeText(word, d.x + d.w / 2 + d.face * 10, y); ctx.fillText(word, d.x + d.w / 2 + d.face * 10, y); ctx.restore(); }
+  }
 }
 // Guy's greeting to Panda, in a speech bubble over his head
 const HEY_T = 2.2;
@@ -4108,6 +4115,7 @@ createApp({
       // a wheelbarrow being pushed goes with its pusher, so when they pass each other it's in front of or behind both
       for (const ch of order) { const b = s.trucks.find(t => t.barrow && t.held === ch); if (b) drawBarrow(ctx, b, s); drawChar(ctx, s, ch, (both.value || ch.who === s.active) && hasTwo.value); }
       drawHey(ctx, s);
+      drawWoofs(ctx, s);
       if (s.grove) {
         drawSceneFront(ctx, s, L);
         if (!both.value) drawHint(ctx, s, L, phone.value);
