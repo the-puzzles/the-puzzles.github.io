@@ -43,9 +43,10 @@ const ROUTES = {
   bva: [['switch'], ['to:6'], ['switch'], ['to:13'], ['switch'], ['to:17'], ['switch'], ['to:17']],
   rzq: [['pick:4'], ['put:13'], ['pick:6'], ['put:13'], ['pick:8'], ['put:12'], ['jumpto:15'], ['switch'], ['jumpto:15']],
   yey: [['switch'], ['to:7'], ['switch'], ['to:6'], ['jump'], ['right', 0.18], ['wait', 0.5], ['jump'], ['right', 0.35], ['wait', 0.4], ['to:8'], ['switch'], ['to:15'], ['switch'], ['jumpto:17'], ['switch'], ['to:17']],
-  qub: [['pick:5'], ['put:17'], ['to:15'], ['switch'], ['to:15']],
+  // a crate in their arms doesn't stop a ball: set down, let a ball burst on it, pick it up and on again
+  qub: [['pick:5'], ['hold', 'right', 0.746], ['act', 0.388], ['act', 0.004], ['hold', 'right', 1.154], ['act', 0.379], ['act', 0.004], ['hold', 'right', 1.079], ['face', 'right'], ['act', 0.3], ['to:15'], ['switch'], ['to:15']],
   tcx: [['who', 'oded'], ['hop', 5.5], ['to', 16], ['hop', 17.5], ['who', 'guy'], ['wait', 3], ['hop', 5.5], ['to', 16], ['hop', 17.5]],
-  rrq: [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['put:17'], ['to:15'], ['switch'], ['jumpto:15']],
+  rrq: [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['hold', 'right', 1.087], ['jump'], ['hold', 'right', 0.521], ['act', 0.296], ['act', 0.004], ['hold', 'right', 1.154], ['act', 0.379], ['act', 0.004], ['hold', 'right', 0.529], ['face', 'right'], ['act', 0.3], ['to:15'], ['switch'], ['jumpto:15']],
   // Guy on the seesaw's low end, Oded jumps onto the high end, Guy flies to the shelf and its button; Oded holds the
   // heavy one past the gate
   hqe: [['who', 'guy'], ['to', 3.6], ['who', 'oded'], ['face', 'left'], ['jump', 'left', 0.3], ['wait', 0.1], ['wait', 0.3], ['hold', 'right', 0.35],
@@ -140,6 +141,7 @@ const SHORTCUTS = [
   ['rre', 'the box up top left shut, the cat still asleep in the van', [['who', 'guy'], ['to', 13.2], ['face', 'left'], ['act', 0.3], ['to', 9.8], ['act', 0.1], ['to', 9.6], ['jump'], ['wait', 1.6], ['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 11], ['who', 'guy'], ['hop', 8.4], ['face', 'left'], ['act', 0.3], ['face', 'right'], ['act', 0.3], ['to', 7.6], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 10.2], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.4], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['who', 'oded'], ['hop', 16]]],
   ['rre', 'box 2 into the van before box 1', [['who', 'guy'], ['to', 13.2], ['face', 'left'], ['act', 0.3], ['to', 9.8], ['act', 0.1], ['to', 9.6], ['jump'], ['wait', 1.6], ['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 11], ['who', 'guy'], ['hop', 5.5], ['jump'], ['wait', 1.6], ['to', 4.3], ['face', 'left'], ['act', 1.2], ['wait', 4], ['hop', 8.4], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3]]],
   ['hxn', 'straight to the door, the books left in piles', [['who', 'guy'], ['to', 6.4], ['face', 'right'], ['act', 0.3], ['to', 8], ['act', 0.3], ['jump'], ['wait', 1.6], ['to', 17], ['who', 'oded'], ['to', 8], ['jump'], ['wait', 1.8], ['to', 17]]],
+  ['rrq', 'Guy on the light button with a crate in his arms', [['switch'], ['jumpto:6'], ['switch'], ['pick:4'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
   ['rrq', 'Guy holds the light button himself', [['switch'], ['jumpto:6'], ['switch'], ['jumpto:17'], ['switch'], ['jumpto:15'], ['switch'], ['to:15']]],
 ];
 
@@ -355,13 +357,13 @@ test('a crate put down facing a wall too closely goes down against it', () => {
   assert.ok(Math.abs(mine.x + mine.w - wall) < 0.5);
 });
 
-test('a crate carried toward the balls shields all the way down', () => {
-  // floor 7: each of them holds the crate facing the pipe while balls roll at them
+test('a crate in their arms doesn’t stop a ball: only one set down does', () => {
+  // each of them holds the crate facing the pipe while balls roll at them
   for (const who of ['guy', 'oded']) {
     const s = G.parseFloor(floor('qub')), ch = s.chars[who], c = s.crates[0];
     s.active = who; c.held = true; ch.carry = c; ch.face = 1; ch.x = 12 * G.TILE;
     for (let i = 0; i < 120 * 10 && !s.lost; i++) G.step(s, {});
-    assert.ok(!s.lost, who + ' stays safe');
+    assert.ok(s.lost, who + ' is hit');
   }
 });
 

@@ -668,17 +668,14 @@ function step(s, input) {
     if (b.vy > 0 && cols.some(c => solidAt(s, c, below, true))) { b.y = below * TILE - BALL_R; b.vy = 0; }
     for (const c of blocks) if (b.vy >= 0 && b.x > c.x && b.x < c.x + c.w && b.y + BALL_R > c.y && b.y < c.y) { b.y = c.y - BALL_R; b.vy = 0; }
     if (b.y > H + 30) b.dead = true;
-    // a crate carried in front, facing the ball, takes the hit (all the way down: balls roll along the floor)
+    // Panda catches it
     const dog = s.dogs.find(d => overlap(box(), { x: d.x - 4, y: d.y - 6, w: d.w + 8, h: d.h + 6 }));
     if (dog) { if (s.t - dog.catchT > 4) s.say = { what: 'dogCatch', t: s.t }; dog.catchT = s.t; b.dead = true; if (b.pipe) b.pipe.off = true; s.events.push('catch'); continue; }
-    const shield = charList(s).find(ch => ch.carry && ch.face === -Math.sign(b.vx) && overlap(box(), { x: ch.face > 0 ? ch.x + ch.w - 6 : ch.x - CRATE + 6, y: ch.y + ch.h * 0.25, w: CRATE, h: ch.h * 0.75 }));
-    if (shield) { if (shield.carry.fragile) breakBox(s, shield.carry); b.dead = true; s.events.push('pop'); continue; }
     for (const ch of charList(s)) {
-      // (not frightened by a ball that a crate or a wall in between will stop, or that the crate they hold will)
+      // (not frightened by a ball that a crate set down or a wall in between will stop; a crate in their arms won't)
       const mx = ch.x + ch.w / 2, x1 = Math.min(b.x, mx), x2 = Math.max(b.x, mx), r = Math.floor(b.y / TILE);
       const stopped = [...s.crates.filter(c => !c.held), ...s.dogs].some(c => c.x < x2 && c.x + c.w > x1 && b.y + BALL_R > c.y && b.y - BALL_R < c.y + c.h) ||
-        [...Array(Math.floor(x2 / TILE) - Math.floor(x1 / TILE) + 1).keys()].some(i => solidAt(s, Math.floor(x1 / TILE) + i, r, false)) ||
-        (ch.carry && ch.face === -Math.sign(b.vx));
+        [...Array(Math.floor(x2 / TILE) - Math.floor(x1 / TILE) + 1).keys()].some(i => solidAt(s, Math.floor(x1 / TILE) + i, r, false));
       const near = !stopped && Math.abs(b.x - mx) < 70 && Math.abs(b.y - (ch.y + ch.h - 20)) < 50 && Math.sign(mx - b.x) === Math.sign(b.vx);
       if (near && s.t - ch.scaredT > 0.6) ch.scaredT = s.t;
       if (overlap(box(), { x: ch.x + 3, y: ch.y + 8, w: ch.w - 6, h: ch.h - 8 })) { lose(s, ch); b.dead = true; }
@@ -1819,7 +1816,7 @@ const FLOORS = [
       '####################',
     ] },
   { id: 'qub', name: { en: 'Look out!', he: 'זהירות!', es: '¡Cuidado!' },
-    tip: { en: 'Balls roll out of the pipe. A crate in their way stops them.', he: 'כדורים מתגלגלים מהצינור. ארגז בדרך שלהם עוצר אותם.', es: 'Salen bolas rodando del tubo. Una caja en su camino las detiene.' },
+    tip: { en: 'Balls roll out of the pipe. A crate set down in their way stops them, but not one in your arms: put it down, let a ball burst on it, and on again.', he: 'כדורים מתגלגלים מהצינור. ארגז שמונח בדרך שלהם עוצר אותם, אבל לא ארגז בידיים: מניחים, נותנים לכדור להתפוצץ עליו, וממשיכים.', es: 'Salen bolas rodando del tubo. Una caja puesta en su camino las detiene, pero no una en brazos: déjala, que la bola reviente contra ella, y sigue.' },
     map: [
       '####################',
       '#..................#',
