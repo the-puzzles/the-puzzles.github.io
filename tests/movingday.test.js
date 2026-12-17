@@ -34,8 +34,8 @@ const ROUTES = [
   [['who', 'guy'], ['to', 6.4], ['face', 'right'], ['act', 0.5], ['to', 4.6], ['jump'], ['wait', 1.6], ['to', 3.4], ['act', 0.5], ['to', 1.6], ['face', 'left'], ['act', 0.3], ['to', 3.8], ['hold', 'right', 1.5], ['wait', 1], ['hop', 9.4], ['face', 'right'], ['act', 0.5], ['to', 11.2], ['jump'], ['wait', 1.6], ['to', 13.4], ['act', 0.5], ['to', 17.4], ['who', 'oded'], ['to', 7.4], ['face', 'right'], ['act', 0.5], ['to', 11.2], ['jump'], ['wait', 1.8], ['to', 16.4], ['act', 0.5], ['to', 17.6]],
   // 19: Guy shelves the blue pile up top and opens the box: the cat leaves the passage for what came out; Oded takes the red pile under the shelves
   [['who', 'guy'], ['to', 3.2], ['jump'], ['wait', 1.6], ['to', 6.4], ['face', 'right'], ['act', 0.5], ['to', 5.4], ['face', 'left'], ['act', 0.5], ['hop', 10.3], ['wait', 0.6], ['to', 10.3], ['face', 'right'], ['wait', 0.4], ['act', 3.5], ['who', 'oded'], ['to', 3.2], ['jump'], ['wait', 1.8], ['to', 7.4], ['face', 'right'], ['act', 0.5], ['to', 9.6], ['wait', 0.6], ['to', 10.3], ['jump', 'right', 0.6], ['wait', 0.4], ['hop', 16.9], ['face', 'right'], ['act', 0.5], ['to', 18.1], ['who', 'guy'], ['jump', 'right', 0.6], ['wait', 0.4], ['hop', 18.4]],
-  // 20: the ladder slid to the gallery, the bookcase down, the box up top opened for the cat, then the boxes in order
-  [['who', 'guy'], ['to', 13.2], ['face', 'left'], ['act', 0.3], ['to', 9.8], ['act', 0.1], ['to', 9.6], ['jump'], ['wait', 1.6], ['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 11], ['who', 'guy'], ['hop', 5.5], ['jump'], ['wait', 1.6], ['to', 4.3], ['face', 'left'], ['act', 1.2], ['wait', 4], ['hop', 8.4], ['face', 'left'], ['act', 0.3], ['face', 'right'], ['act', 0.3], ['to', 7.6], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 10.2], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.4], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['who', 'oded'], ['hop', 16]],
+  // 20: the ladder slid to the gallery, the bookcase down, the box up top opened for the cat, then the boxes in order (and the puppy)
+  [['who', 'guy'], ['to', 13.2], ['face', 'left'], ['act', 0.3], ['to', 9.8], ['act', 0.1], ['to', 9.6], ['jump'], ['wait', 1.6], ['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 11], ['who', 'guy'], ['hop', 5.5], ['jump'], ['wait', 1.6], ['to', 4.3], ['face', 'left'], ['act', 1.2], ['wait', 4], ['hop', 8.4], ['face', 'left'], ['act', 0.3], ['face', 'right'], ['act', 0.3], ['to', 7.6], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 10.2], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.4], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.5], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['who', 'oded'], ['hop', 16]],
   // the house
   [['jumpto:9'], ['to:11'], ['jumpto:17']],
   [['pick:5'], ['put:13'], ['jumpto:17']],
@@ -201,6 +201,17 @@ test('in the library: a rolling ladder only slides along its rail; a bookcase on
   s = play(11, [['who', 'oded'], ['to', 5.4], ['face', 'right'], ['act', 0.8]]);
   assert.strictEqual(JSON.stringify(s.cases[0].cells), '[7,8,9,10,11]');
   assert.ok(s.tiles[7].slice(7, 12).every(t => t === '=') && s.tiles[3][6] === '.', 'it lies across the gap where it stood up');
+});
+test('in the library: Panda the puppy comes out of the box up top, potters about without falling off, and goes in the van too', () => {
+  const r = ROUTES[19], open = r.slice(0, 22);
+  let s = play(19, open);
+  const pup = () => s.crates.find(c => c.pup);
+  assert.ok(pup() && s.say.what === 'puppy', 'out she comes');
+  for (const t of [2, 5, 9, 14]) { s = play(19, [...open, ['wait', t]]); assert.ok(Math.abs(pup().y + pup().h - 5 * G.TILE) < 1 && pup().x > G.TILE, 'still on the top shelf'); }
+  const xs = [1, 2, 3, 4, 5, 6, 7, 8].map(t => play(19, [...open, ['wait', t]]).crates.find(c => c.pup).x);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 4, 'she moves about');
+  s = play(19, r.slice(0, -12).concat(r.slice(-2)));
+  assert.ok(!s.won && s.van.loaded.length === 3, 'not done without her');
 });
 test('in the library: a pile of books goes only into the gap of its own colour', () => {
   // floor 14: Guy carries the blue pile to the red gap, then to the blue one
