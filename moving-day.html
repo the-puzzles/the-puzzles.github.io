@@ -876,7 +876,7 @@ function catStep(s, k) {
     if (k.x === x0 && k.ground) k.state = 'hide';
     // (out of the room: past its edge, or out through the exit door)
     if (k.x > W || k.x + k.w < 0) k.gone = true;
-    if (s.exit && k.ground && overlap(k, { x: s.exit.x + 8, y: s.exit.y, w: TILE - 16, h: s.exit.h })) { k.state = 'out'; k.outT = s.t; s.events.push('meow'); }
+    if (s.exit && k.ground && Math.abs(k.x + k.w / 2 - s.exit.x - TILE / 2) < 4 && Math.abs(k.y + k.h - s.exit.y - s.exit.h) < 6) { k.state = 'out'; k.outT = s.t; s.events.push('meow'); }
   }
   // out through the door: into the doorway, fading into the light there, and gone
   if (k.state === 'out') {
@@ -3153,7 +3153,7 @@ function backdrop(s, sharp, theme) {
 function drawFloor(ctx, s, now, sharp, theme) {
   const art = ART_LOOKS.includes(theme) && [s.room || 'roomPatterned', 'wall', 'floor', 'crate', 'gate', 'exitOpen', 'plateLight', 'ball', 'pipe'].every(ready);
   ctx.drawImage(backdrop(s, sharp, art ? theme : 'classic'), 0, 0, W, H);
-  drawMechanics(ctx, s, now);
+  drawMechanics(ctx, s, now, art);
   if (art) { drawArtParts(ctx, s, now); drawFinds(ctx, s, now); return; }
   // doors: a striped shutter that rolls up
   for (const d of Object.values(s.doors)) {
@@ -3250,11 +3250,11 @@ function liftCeiling(tiles, l) {
   while (r > 0 && cols.every(col => tiles[r][col] !== '#')) r--;
   return (r + 1) * TILE;
 }
-function drawMechanics(ctx, s, now) {
+function drawMechanics(ctx, s, now, art) {
   if (s.grove) { drawWorkers(ctx, s); drawShakers(ctx, s); drawBanners(ctx, s); drawScene(ctx, s); }
   if (s.van) (s.grove ? drawTractor : drawVan)(ctx, s);
   if (s.grove) drawScene(ctx, s, true);
-  drawFurnishings(ctx, s, now);
+  drawFurnishings(ctx, s, now, art);
   drawDogs(ctx, s);
   for (const l of s.lifts) {
     const top = liftCeiling(s.tiles, l) + 14;
@@ -3352,13 +3352,16 @@ function drawTractor(ctx, s) {
   if (!s.won && s.need) vanLabel(ctx, s, left + 0.25 * TRACTOR_W, floor - 62);
 }
 // the mattresses, fans (with the air they blow), hand trucks, sofas, the cat, lamps and the light switch
-function drawFurnishings(ctx, s, now) {
-  const pic = (k, x, bottom, w, h, flip) => {
-    const im = IMG[k]; if (!ready(k)) return;
-    if (!h) h = w * im.naturalHeight / im.naturalWidth; if (!w) w = h * im.naturalWidth / im.naturalHeight;
-    if (flip) { ctx.save(); ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, bottom - h, w, h); ctx.restore(); }
-    else ctx.drawImage(im, x, bottom - h, w, h);
-  };
+// draws a picture by its bottom edge (one of width and height may be 0, for the picture's own proportions), turned
+// round when it faces left
+const picOn = ctx => (k, x, bottom, w, h, flip) => {
+  const im = IMG[k]; if (!ready(k)) return;
+  if (!h) h = w * im.naturalHeight / im.naturalWidth; if (!w) w = h * im.naturalWidth / im.naturalHeight;
+  if (flip) { ctx.save(); ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, bottom - h, w, h); ctx.restore(); }
+  else ctx.drawImage(im, x, bottom - h, w, h);
+};
+function drawFurnishings(ctx, s, now, art) {
+  const pic = picOn(ctx);
   for (const sw of s.switches) pic(sw.on ? 'switchOn' : 'switchOff', sw.x - 6, sw.y + 9, 12);
   for (const l of s.lamps) { const k = l.on ? 'lampOn' : 'lampOff', im = IMG[k]; if (ready(k)) { const h = 64, w = h * im.naturalWidth / im.naturalHeight; pic(k, l.x - w / 2, l.y, w, h); } }
   // drawn thicker than the part you stand on, so feet sink into it
@@ -3399,19 +3402,20 @@ function drawFurnishings(ctx, s, now) {
     ctx.restore();
   }
   for (const so of s.sofas) pic('sofa', so.x - 4, so.y + so.h + 2, so.w + 8);
-  for (const k of s.cats) {
-    if (k.state === 'out') continue;
-    // (barked at, it bolts: the leap, then running; cornered, it sits tight)
-    const walk = k.state === 'walk' || k.state === 'flee' || k.state === 'out', key = k.state === 'sleep' ? 'catSleep' : k.state === 'wake' || (k.state === 'flee' && k.dist < 12) ? 'catJump' : walk ? 'cat' + Math.floor(k.dist / 5) % 6 : 'catSit';
-    const im = IMG[key]; if (!ready(key)) continue;
-    const w = key === 'catSit' ? 30 * im.naturalWidth / im.naturalHeight : key === 'catSleep' ? 38 : 40;
-    pic(key, k.x + k.w / 2 - w / 2, k.y + k.h + 1, w, key === 'catSit' ? 30 : 0, k.face < 0);
-    ctx.globalAlpha = 1;
-    // purring: little hearts rising from it while it's stroked
-    const pt = s.t - (k.petT ?? -9);
-    if (pt < 2) for (let i = 0; i < 3; i++) { const ph = pt - i * 0.35; if (ph < 0 || ph > 1.3) continue; ctx.globalAlpha = Math.min(1, 1.3 - ph); heart(ctx, k.x + k.w / 2 + Math.sin(ph * 5 + i) * 6, k.y - 4 - ph * 22, 3.2); ctx.globalAlpha = 1; }
-    if (k.state === 'sleep') { ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 2; i++) { const ph = (now * 0.5 + i / 2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillText('z', k.x + k.w * 0.7 + ph * 8, k.y + 8 - ph * 16); } ctx.globalAlpha = 1; }
-  }
+  // (a cat running away is drawn after the doors, by drawCatsOut, so it runs in front of the exit door, not behind it)
+  for (const k of s.cats) if (k.state !== 'out' && !(art && k.state === 'flee')) drawCat(ctx, s, k, now, pic);
+}
+function drawCat(ctx, s, k, now, pic) {
+  // (barked at, it bolts: the leap, then running; cornered, it sits tight)
+  const walk = k.state === 'walk' || k.state === 'flee' || k.state === 'out', key = k.state === 'sleep' ? 'catSleep' : k.state === 'wake' || (k.state === 'flee' && k.dist < 12) ? 'catJump' : walk ? 'cat' + Math.floor(k.dist / 5) % 6 : 'catSit';
+  const im = IMG[key]; if (!ready(key)) return;
+  const w = key === 'catSit' ? 30 * im.naturalWidth / im.naturalHeight : key === 'catSleep' ? 38 : 40;
+  pic(key, k.x + k.w / 2 - w / 2, k.y + k.h + 1, w, key === 'catSit' ? 30 : 0, k.face < 0);
+  ctx.globalAlpha = 1;
+  // purring: little hearts rising from it while it's stroked
+  const pt = s.t - (k.petT ?? -9);
+  if (pt < 2) for (let i = 0; i < 3; i++) { const ph = pt - i * 0.35; if (ph < 0 || ph > 1.3) continue; ctx.globalAlpha = Math.min(1, 1.3 - ph); heart(ctx, k.x + k.w / 2 + Math.sin(ph * 5 + i) * 6, k.y - 4 - ph * 22, 3.2); ctx.globalAlpha = 1; }
+  if (k.state === 'sleep') { ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 2; i++) { const ph = (now * 0.5 + i / 2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillText('z', k.x + k.w * 0.7 + ph * 8, k.y + 8 - ph * 16); } ctx.globalAlpha = 1; }
 }
 function heart(ctx, x, y, r) {
   ctx.fillStyle = '#f472b6'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.beginPath();
@@ -3429,14 +3433,15 @@ function drawPup(ctx, s, p) {
   if (p.walking) { const k = 'pupWalk' + Math.floor(s.t * 8) % 6; if (ready(k)) pupPic(ctx, k, p.x + p.w / 2, p.y + p.h + 1, IMG[k].naturalHeight / 3, p.face); return; }
   pupPic(ctx, s.t - p.bornT < 1.4 ? 'pupHappy' : Math.floor(s.t / 1.3 + p.n) % 3 === 0 ? 'pupWag' : 'pupSit', p.x + p.w / 2, p.y + p.h + 1, 24, p.face);
 }
-// a cat going out through the exit: in the doorway, in front of the door, smaller as it goes off into the light
-function drawCatsOut(ctx, s) {
+// a cat going out through the exit: in the middle of the doorway, smaller and fainter as it goes off into the light
+function drawCatsOut(ctx, s, now) {
+  const pic = picOn(ctx);
+  for (const k of s.cats) if (k.state === 'flee') drawCat(ctx, s, k, now, pic);
   const e = s.exit; if (!e) return;
   for (const k of s.cats.filter(k => k.state === 'out')) {
     const p = Math.min(1, (s.t - k.outT) / CAT_OUT), key = 'cat' + Math.floor(k.dist / 5) % 6; if (!ready(key)) continue;
-    const im = IMG[key], w = 40 * (1 - 0.45 * p), h = w * im.naturalHeight / im.naturalWidth, bottom = k.y + k.h + 1 - 6 * p;
-    ctx.save(); ctx.beginPath(); ctx.rect(e.x - 2, e.y + e.h - EXIT_H, TILE + 4, EXIT_H + 2); ctx.clip();
-    ctx.globalAlpha = 1 - p * p; ctx.translate(k.x + k.w / 2, 0); ctx.scale(k.face, 1); ctx.drawImage(im, -w / 2, bottom - h, w, h); ctx.restore();
+    const im = IMG[key], w = 40 * (1 - 0.55 * p), h = w * im.naturalHeight / im.naturalWidth, bottom = k.y + k.h + 1 - 8 * p;
+    ctx.save(); ctx.globalAlpha = 1 - p * p; ctx.translate(k.x + k.w / 2, 0); ctx.scale(k.face, 1); ctx.drawImage(im, -w / 2, bottom - h, w, h); ctx.restore();
   }
 }
 // Panda grown up, her feet at her box's bottom: the picture for what she's doing
@@ -3535,7 +3540,7 @@ function drawArtParts(ctx, s, now) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, e.y + e.h); ctx.clip();
     ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h + sink, w, h); ctx.restore();
   }
-  drawCatsOut(ctx, s);
+  drawCatsOut(ctx, s, now);
   for (const p of s.pipes) {
     // the pipe picture stands up; turned on its side, it comes out of the wall
     const im = IMG.pipe, len = TILE + 4, thick = len * im.naturalWidth / im.naturalHeight;
