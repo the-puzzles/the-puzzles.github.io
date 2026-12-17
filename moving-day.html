@@ -794,8 +794,9 @@ function wheel(s, ch, dx) {
   if (!dx) return;
   // turning round, they swing it round to their other side and push it that way; with no room for it there, they
   // walk on with it behind them
+  // (no room to swing it round: they keep facing it, hands on the handle, and walk backwards pulling it)
   if (Math.sign(dx) !== t.face) swing(s, ch, t);
-  ch.face = Math.sign(dx);
+  ch.face = t.face;
   if (Math.sign(dx) === t.face) {
     const d = rollTruck(s, t, dx, ch), x0 = ch.x;
     if (d) move(s, ch, d, 0);
