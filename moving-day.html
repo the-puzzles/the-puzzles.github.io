@@ -27,6 +27,8 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
 .btn.go { border-color: #4ade80; color: #4ade80; }
 .stage { position: relative; width: 100%; height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid #30363d; background: #0b1018; touch-action: none; }
 .stage canvas { display: block; width: 100%; height: 100%; }
+/* the floor's id, faint in a corner, for telling which floor a report is about */
+.floor-id { position: absolute; right: 6px; bottom: 3px; font: 600 10px/1 ui-monospace, monospace; color: #fff; opacity: 0.28; pointer-events: none; user-select: text; }
 .done-panel { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: max-content; max-width: 90%; background: #0d1117ee; border: 1px solid #4ade80; border-radius: 14px; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 800; color: #4ade80; }
 .who-btn { border: 2px solid #30363d; background: #161b22; color: #c9d1d9; border-radius: 999px; padding: 3px 12px; font-weight: 800; cursor: pointer; }
 .who-btn.guy.on { border-color: #38bdf8; color: #38bdf8; }
@@ -113,7 +115,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         </span>
       </div>
       <div class="stage" ref="stageEl">
-        <canvas ref="canvasEl" @pointerdown="stageTap"></canvas>
+        <canvas ref="canvasEl" @pointerdown="stageTap"></canvas><span class="floor-id">{{ FLOORS[floor].id }}</span>
         <div v-if="won" class="done-panel">🎉 {{ T('floorDone') }}
           <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜ <small>(Enter)</small></button>
           <span v-else>{{ T('allDone') }}</span>
@@ -132,7 +134,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
   <!-- the phone -->
   <div v-else class="phone" :class="{ swapped: stickRight }">
     <div class="stage" ref="stageEl">
-      <canvas ref="canvasEl" @pointerdown="stageTap"></canvas>
+      <canvas ref="canvasEl" @pointerdown="stageTap"></canvas><span class="floor-id">{{ FLOORS[floor].id }}</span>
     </div>
     <div class="hud hud-top">
       <button class="pb small" @click="menuOpen = true" :aria-label="T('menu')">☰</button>
