@@ -3519,9 +3519,6 @@ function drawArtParts(ctx, s, now) {
     const top = Math.min(...d.cells.map(([r]) => r)) * TILE, bottom = (Math.max(...d.cells.map(([r]) => r)) + 1) * TILE, x = d.cells[0][1] * TILE, hh = bottom - top;
     ctx.save(); ctx.beginPath(); ctx.rect(x - 6, top, TILE + 12, hh); ctx.clip();
     ctx.drawImage(IMG.gate, x - 5, top - d.open * hh, TILE + 10, hh); ctx.restore();
-    // the doorway's frame, down to the floor (so the wall over an open doorway doesn't hang in the air)
-    for (const px of [x - 4, x + TILE - 1]) outlined(ctx, px, top - 2, 5, hh + 2, '#8a5a32', 1.2, 1.5);
-    outlined(ctx, x - 5, bottom - 3, TILE + 10, 4, '#6f4526', 1.2, 1.5);
     ctx.fillStyle = DOOR_COLOR[d.id] || '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + TILE / 2, top + 6, 3.4, 0, 7); ctx.fill(); ctx.stroke();
   }
   // pressure plates, seen from the side, their base set into the floorboards
@@ -3532,7 +3529,11 @@ function drawArtParts(ctx, s, now) {
   }
   if (s.exit) {
     const e = s.exit, im = IMG[s.grove ? (s.locked && !s.hasKey ? 'archShut' : 'archOpen') : (s.locked && !s.hasKey) || s.slots.some(sl => !sl.filled) ? 'exitClosed' : 'exitOpen'], h = EXIT_H * (s.grove ? 0.95 : 1), w = h * im.naturalWidth / im.naturalHeight;
-    ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h, w, h);
+    // in the house pictures the doorway stops short of the picture's bottom (the plinths, and the open door swung out
+    // in front), so it's set down until the doorway meets the floor, and cut off there
+    const sink = s.grove ? 0 : h * (im === IMG.exitOpen ? 35 / 537 : 6 / 509);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, e.y + e.h); ctx.clip();
+    ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h + sink, w, h); ctx.restore();
   }
   drawCatsOut(ctx, s);
   for (const p of s.pipes) {
