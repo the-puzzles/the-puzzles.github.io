@@ -3519,6 +3519,9 @@ function drawArtParts(ctx, s, now) {
     const top = Math.min(...d.cells.map(([r]) => r)) * TILE, bottom = (Math.max(...d.cells.map(([r]) => r)) + 1) * TILE, x = d.cells[0][1] * TILE, hh = bottom - top;
     ctx.save(); ctx.beginPath(); ctx.rect(x - 6, top, TILE + 12, hh); ctx.clip();
     ctx.drawImage(IMG.gate, x - 5, top - d.open * hh, TILE + 10, hh); ctx.restore();
+    // the doorway's frame, down to the floor (so the wall over an open doorway doesn't hang in the air)
+    for (const px of [x - 4, x + TILE - 1]) outlined(ctx, px, top - 2, 5, hh + 2, '#8a5a32', 1.2, 1.5);
+    outlined(ctx, x - 5, bottom - 3, TILE + 10, 4, '#6f4526', 1.2, 1.5);
     ctx.fillStyle = DOOR_COLOR[d.id] || '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + TILE / 2, top + 6, 3.4, 0, 7); ctx.fill(); ctx.stroke();
   }
   // pressure plates, seen from the side, their base set into the floorboards
