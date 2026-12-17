@@ -14,8 +14,9 @@ function load() {
 const G = load();
 // moves: [right|left|wait, seconds], [jump], [act], [switch], [to:<col>] walk there, [jumpto:<col>] walk there
 // jumping at walls and gaps, [pick:<col>] / [put:<col>] stand just left of that column, facing it, and act
+// (a floor by its id, or by its place in the list)
 function play(fi, moves) {
-  const s = G.parseFloor(G.FLOORS[fi]);
+  const s = G.parseFloor(typeof fi === 'string' ? G.FLOORS.find(f => f.id === fi) : G.FLOORS[fi]);
   const run = (secs, input) => { for (let i = 0; i < secs * 120 && !s.won && !s.lost; i++) G.step(s, input); };
   const me = () => s.chars[s.active], mid = () => (me().x + me().w / 2) / G.TILE;
   const ahead = (c, dir) => !G.solidAt(s, Math.floor((dir === 'right' ? c.x + c.w + 6 : c.x - 6) / G.TILE), Math.floor((c.y + c.h + 2) / G.TILE), true);
