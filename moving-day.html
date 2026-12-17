@@ -1116,7 +1116,7 @@ function groveHint(s) {
   if (ch.net) { const c = ch.net.olives && emptyAhead(s, ch); return c ? { what: 'fill', thing: 'net', x: c.x + c.w / 2, y: c.y - 30 } : { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 }; }
   const front = mid + ch.face * 16;
   const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6);
-  if (t && (ch.weight >= HEAVY || inFruit(t))) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y + 18 };
+  if (t && !(t.olives && t.picked) && (ch.weight >= HEAVY || inFruit(t))) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y + 18 };
   const n = s.nets.find(n => !n.held && atFeet(ch, n));
   if (n && !(n.olives && ch.weight < HEAVY) && !s.crates.some(c => !c.held && overlap({ x: n.x, y: n.y - 3, w: n.w, h: 3 }, c))) return { what: n.rolled || n.olives ? 'take' : 'roll', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 };
   const l = s.ladders.find(l => !l.held && Math.abs(l.y + l.h - feet) < 6 && mid > l.x - 22 && mid < l.x + l.w + 22);
