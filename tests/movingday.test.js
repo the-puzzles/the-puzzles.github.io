@@ -79,6 +79,8 @@ const ROUTES = {
   yib: [['who', 'guy'], ['to', 6.4], ['face', 'right'], ['act', 1.2], ['wait', 3], ['face', 'right'], ['act', 0.3], ['hop', 15.4], ['face', 'right'], ['act', 0.5],
     ['who', 'oded'], ['hop', 18.5], ['who', 'guy'], ['hop', 18.5]],
   zgb: [['who', 'oded'], ['to', 1.5], ['who', 'guy'], ['to', 11], ['wait', 2.5], ['to', 2.3], ['wait', 1.5], ['act', 0.3], ['wait', 1], ['who', 'oded'], ['to', 17], ['who', 'guy'], ['to', 17]],
+  pbd: [['who', 'guy'], ['to', 3.3], ['face', 'left'], ['act', 0.3], ['wait', 3], ['who', 'oded'], ['to', 4.5], ['who', 'guy'], ['to', 12], ['wait', 2.5],
+    ['to', 5.5], ['face', 'left'], ['act', 0.3], ['wait', 1], ['who', 'oded'], ['to', 17], ['who', 'guy'], ['to', 17]],
   // Guy takes the hand truck's handle, wheels it into the nook (the nose lifts the crate on), turns round with it
   // and wheels it out onto the button
   rep: [['who', 'guy'], ['to', 8.5], ['face', 'left'], ['act', 0.3], ['hold', 'left', 3.5], ['to', 12.4], ['act', 0.3],
@@ -97,6 +99,8 @@ const ROUTES = {
     ['who', 'guy'], ['hop', 15.6], ['face', 'right'], ['act', 0.8], ['to', 16.5], ['who', 'oded'], ['hop', 17]],
 };
 const SHORTCUTS = [
+  ['pbd', 'the cat left asleep in the passage', [['who', 'guy'], ['to', 3.3], ['face', 'left'], ['act', 0.3], ['wait', 3], ['to', 5.5], ['face', 'left'], ['act', 0.3], ['wait', 1], ['who', 'oded'], ['to', 17], ['who', 'guy'], ['to', 17]]],
+  ['pbd', 'Oded holds the door and nobody tells Panda to', [['who', 'guy'], ['to', 3.3], ['face', 'left'], ['act', 0.3], ['wait', 3], ['who', 'oded'], ['to', 4.5], ['who', 'guy'], ['to', 12], ['wait', 2.5], ['to', 17], ['who', 'oded'], ['to', 17]]],
   ['zgb', 'Oded holds the door and nobody tells Panda to', [['who', 'oded'], ['to', 1.5], ['who', 'guy'], ['to', 11], ['wait', 2.5], ['to', 17], ['who', 'oded'], ['to', 17]]],
   ['zgb', 'Panda left on the button, too far off to see the cat', [['who', 'guy'], ['act', 0.3], ['wait', 1.5], ['who', 'oded'], ['to', 17], ['who', 'guy'], ['to', 17]]],
   ['hwm', 'Oded on the button and the key left in the tunnel', [['who', 'oded'], ['to', 6.5], ['who', 'guy'], ['to', 17]]],
