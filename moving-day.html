@@ -232,6 +232,8 @@ function parseFloor(f) {
     creaks: {}, debris: [], seesaws: [], lifts: [], locked: /[K%]/.test(f.map.join('')), hasKey: false, found: [],
     mats: [], fans: [], cats: [], dogs: [], keys: [], ballV: f.ballV || BALL_V, pipeEvery: f.pipeEvery || PIPE_EVERY, trucks: [], sofas: [], lamps: [], switches: [], van: null, pair: null, say: null, dark: !!f.dark, lightsOn: false,
     grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
+  // at a birthday, everyone with nothing else to say wishes them a happy birthday as they come by
+  if (f.birthday) s.scene.filter(o => o.what === 'person' && !o.back && !o.say && !o.job).forEach((o, i) => { o.say = SAY[BDAY[i % BDAY.length]]; });
   const liftCells = { P: [], Q: [] }, runs = { M: [], Y: [], V: [] };
   f.map.forEach((row, r) => {
     s.tiles.push([]);
@@ -678,7 +680,7 @@ function step(s, input) {
   // a floor with the van: everything loaded, and both of them by it
   // (by the tractor is anywhere along it)
   const atVan = ch => ch.ground && Math.abs(ch.y + ch.h - s.van.floor) < 8 && ch.x + ch.w > s.van.x - TILE && ch.x < s.van.x + s.van.w + (s.grove ? 5 : 1) * TILE;
-  if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.events.push('win'); if (s.birthday) s.events.push('birthday'); for (const ch of charList(s)) ch.face = 1; }
+  if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.events.push('win'); if (s.birthday) { s.events.push('birthday'); partyCheers(s); } for (const ch of charList(s)) ch.face = 1; }
 }
 // the weight on a lift platform: what stands on it, with what stands on that
 function stackOn(s, box) { return restingOn(s, box).reduce((t, o) => t + stackW(s, o), 0); }
@@ -1339,8 +1341,17 @@ const SAY = {
   low: { en: 'Shake it, and down comes everything at once.', he: 'מנערים, והכול נופל בבת אחת.', es: 'Si lo sacudís, cae todo a la vez.' },
   net2: { en: 'One net for both trees.', he: 'רשת אחת לשני העצים.', es: 'Una red para los dos árboles.' },
   bins: { en: 'Bring the wheelbarrow, I’ll lift the bin in.', he: 'תביאו את המריצה, אני ארים לתוכה את המכל.', es: 'Traed la carretilla, yo meto el contenedor.' },
+  bday: { en: 'Happy birthday!', he: 'יום הולדת שמח!', es: '¡Feliz cumpleaños!' },
+  bday2: { en: 'Happy birthday, Guy and Oded!', he: 'יום הולדת שמח, גיא ועודד!', es: '¡Feliz cumpleaños, Guy y Oded!' },
+  bday3: { en: 'Mazal tov!', he: 'מזל טוב!', es: '¡Felicidades!' },
+  bday4: { en: 'Many happy returns!', he: 'עד מאה ועשרים!', es: '¡Que cumpláis muchos más!' },
   gate: { en: 'Bring me an empty crate and I’ll hold the gate.', he: 'תביאו לי ארגז ריק ואני אחזיק את השער.', es: 'Traedme una caja vacía y os sujeto la verja.' },
 };
+const BDAY = ['bday', 'bday2', 'bday3', 'bday4'];
+// and when they're done, all of them call it out, one after another along the grove
+function partyCheers(s) {
+  s.scene.filter(o => o.what === 'person' && !o.back).sort((a, b) => personX(a) - personX(b)).forEach((o, i) => { o.said = BDAY[i % BDAY.length]; o.greetT = s.t + 0.6 + i * 0.5; });
+}
 // what a harvester says (a line of their own, or one they were given), where they stand, and how long a speech bubble
 // stays up: a little over two seconds, more the longer the line (in its longest language)
 const lineOf = p => p.said ? SAY[p.said] : p.say;
@@ -2814,7 +2825,7 @@ function drawSceneFront(ctx, s, L) {
   const placed = [];
   for (const p of s.scene) {
     const line = lineOf(p);
-    if (p.what !== 'person' || !line || s.won) continue;
+    if (p.what !== 'person' || !line || (s.won && !s.birthday)) continue;
     const text = L(line), long = talkT(p), t = s.t - p.greetT; if (t < 0 || t > long) continue;
     ctx.direction = /[\u0590-\u05FF]/.test(text) ? 'rtl' : 'ltr';
     const w = ctx.measureText(text).width + 10, x = personX(p);
@@ -3735,8 +3746,10 @@ const Sound = (() => {
     // a purr: a low soft rumble
     purr: () => { for (let i = 0; i < 4; i++) tone(70, 64, 0.12, 0.05, 'triangle', i * 0.13); },
     hello: () => { tone(520, 620, 0.09, 0.05, 'triangle'); tone(660, 780, 0.12, 0.05, 'triangle', 0.1); },
-    // the first line of "Happy Birthday"
-    birthday: () => [[392, 0.18], [392, 0.18], [440, 0.36], [392, 0.36], [523, 0.36], [494, 0.6]].reduce((t, [f, d]) => (tone(f, f, d * 0.9, 0.07, 'triangle', t), t + d), 0.3),
+    // "Happy Birthday", all four lines
+    birthday: () => [[392, 0.18], [392, 0.18], [440, 0.36], [392, 0.36], [523, 0.36], [494, 0.72], [392, 0.18], [392, 0.18], [440, 0.36], [392, 0.36], [587, 0.36], [523, 0.72],
+      [392, 0.18], [392, 0.18], [784, 0.36], [659, 0.36], [523, 0.36], [494, 0.36], [440, 0.72], [698, 0.18], [698, 0.18], [659, 0.36], [523, 0.36], [587, 0.36], [523, 0.9]]
+      .reduce((t, [f, d]) => (tone(f, f, d * 0.9, 0.07, 'triangle', t), t + d), 0.3),
     // a puppy's yip, twice
     puppy: () => { tone(900, 1400, 0.08, 0.06, 'triangle'); tone(950, 1500, 0.1, 0.06, 'triangle', 0.16); },
     meow: () => { tone(700, 1000, 0.12, 0.06, 'triangle'); tone(1000, 600, 0.3, 0.06, 'triangle', 0.12); },
