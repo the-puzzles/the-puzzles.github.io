@@ -221,7 +221,7 @@ const CREAK_HOLD = 0.35, SEE_LOW = 6, SEE_HIGH = 24, SEE_LAUNCH = 900, SEE_NUDGE
 // of books (in one of three colours: carried like a crate) and q s z the gap on a shelf it goes back into (the same
 // three colours in that order; the door opens once every gap is filled)
 const MAT_H = 10, MAT_V = [950, 700, 420], FAN_REACH = 6 * TILE, WIND_V = 175, UP_REACH = 200, UP_V = 260;
-const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, PUP_GREET = 3.6, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, CROUCH_T = 0.7, WOOF_EVERY = 0.7, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400;
+const CAT_W = 30, CAT_H = 28, CAT_V = 60, PUP_W = 24, PUP_H = 22, PUP_V = 38, PUP_GREET = 3.6, DOG_W = 30, DOG_H = 24, DOG_V = 150, DOG_RUN = 200, DOG_CHASE = 170, DOG_JUMP = 470, CAT_FLEE = 190, CAT_OUT = 0.7, CROUCH_T = 0.7, WOOF_EVERY = 0.7, TRUCK_W = 30, TRUCK_H = 12, DOLLY_V = 0.8, SOFA_LIFT = 28, SOFA_V = 90, FRAGILE_V = 400, SPEECH_T = 2.2;
 // the grove: a ladder reaches three tiles up; a net, rolled or spread; the wheelbarrow's box
 const LADDER_H = 3 * TILE, LADDER_W = 20, CLIMB_V = 90, NET_H = 4, NET_W = 92, NET_ROLL = 22, BARROW_W = 40, BARROW_H = 16;
 
@@ -827,7 +827,13 @@ function rollTruck(s, t, dx, pusher) {
   const riders = [], add = b => { for (const o of restingOn(s, b)) if (!riders.includes(o)) { riders.push(o); add(o); } };
   add(t);
   // (nobody gets a ride: with Guy or Oded standing on it, or on what it carries, it won't roll)
-  if (riders.some(o => charList(s).includes(o))) { if (!s.events.includes('nope')) s.events.push('nope'); return 0; }
+  const rider = riders.find(o => charList(s).includes(o));
+  if (rider) {
+    if (!s.events.includes('nope')) s.events.push('nope');
+    // and whoever's pushing tells them so
+    if (pusher && pusher !== rider && !(s.speech && s.t - s.speech.t < SPEECH_T + 1)) s.speech = { by: pusher, to: rider.who, what: 'noRide', t: s.t };
+    return 0;
+  }
   const ok = d => !hits(s, t, t.x + d, t.y) && riders.every(o => !hits(s, o, o.x + d, o.y)) &&
     !s.crates.some(c => c.big && c.olive && !riders.includes(c) && overlap({ x: t.x + d, y: t.y, w: t.w, h: t.h }, c)) &&
     // (a wheelbarrow goes past the other one, who steps aside)
@@ -3623,6 +3629,7 @@ function drawWoofs(ctx, s) {
 // Guy's greeting to Panda, in a speech bubble over his head
 const HEY_T = 2.2;
 const HEY = { en: 'Hey Panda!', he: 'היי פנדה!', es: '¡Hola, Panda!' }, GOOD_GIRL = { en: 'Who’s a good girl?', he: 'מי כלבה טובה?', es: '¿Quién es una perrita buena?' };
+const NO_RIDE = { en: '{who}, no rides on the dolly!', he: '{who}, אין טרמפים על העגלה!', es: '{who}, ¡en la carretilla no se viaja!' };
 function drawHey(ctx, s) {
   const gr = s.greet, p = gr ? s.t - gr.t : -1;
   if (p >= 0 && p < PUP_GREET + 1.5) {
@@ -3634,6 +3641,9 @@ function drawHey(ctx, s) {
     const half = PUP_GREET / 2;
     if (p < PUP_GREET) return bubble(ctx, gr.ch, sceneL(p < half ? HEY : GOOD_GIRL), p < half ? p : p - half, half);
   }
+  // one of them telling the other off for riding on the hand truck
+  const sp = s.speech, q = sp ? s.t - sp.t : -1;
+  if (q >= 0 && q < SPEECH_T) return bubble(ctx, sp.by, sceneL(NO_RIDE).replace('{who}', sceneL(STRINGS[sp.to])), q, SPEECH_T);
   const g = s.chars.guy, h = s.t - s.heyT; if (!g || h < 0 || h > HEY_T) return;
   bubble(ctx, g, sceneL(HEY), h, HEY_T);
 }
