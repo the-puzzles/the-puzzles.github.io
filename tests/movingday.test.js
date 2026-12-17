@@ -1,6 +1,7 @@
 // Moving Day: every floor can be done, and the obvious shortcuts don't work.
 const test = require('node:test'), assert = require('node:assert');
 const { G, play } = require('./movingday/game');
+const floor = id => G.FLOORS.find(f => f.id === id);
 
 const ROUTES = {
   // the olive grove
@@ -37,8 +38,6 @@ const ROUTES = {
   // the ladder slid to the gallery, the bookcase down, the box up top opened for the cat, then the boxes in order (and the puppy)
   rre: [['who', 'guy'], ['to', 13.2], ['face', 'left'], ['act', 0.3], ['to', 9.8], ['act', 0.1], ['to', 9.6], ['jump'], ['wait', 1.6], ['who', 'oded'], ['to', 15.4], ['face', 'left'], ['act', 0.8], ['hop', 11], ['who', 'guy'], ['hop', 5.5], ['jump'], ['wait', 1.6], ['to', 4.3], ['face', 'left'], ['act', 1.2], ['wait', 4], ['hop', 8.4], ['face', 'left'], ['act', 0.3], ['face', 'right'], ['act', 0.3], ['to', 7.6], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 10.2], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.4], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['hop', 8], ['hop', 5.5], ['jump'], ['wait', 1.6], ['hop', 2.5], ['face', 'left'], ['act', 0.3], ['hop', 16.4], ['face', 'right'], ['act', 0.3], ['who', 'oded'], ['hop', 16]],
   // the house
-  jtp: [['jumpto:9'], ['to:11'], ['jumpto:17']],
-  sum: [['pick:5'], ['put:13'], ['jumpto:17']],
   wpt: [['jumpto:16'], ['switch'], ['pick:4'], ['put:7'], ['jumpto:16']],
   vkd: [['who', 'guy'], ['to', 6.5], ['wait', 1], ['act', 0.3], ['wait', 1], ['to', 16], ['who', 'oded'], ['to', 16]],
   bva: [['switch'], ['to:6'], ['switch'], ['to:13'], ['switch'], ['to:17'], ['switch'], ['to:17']],
@@ -111,7 +110,6 @@ const SHORTCUTS = [
   ['qec', 'shaking before the low crate is fetched', [['who', 'guy'], ['to', 1.5], ['face', 'right'], ['act', 0.3], ['to', 4.3], ['act', 0.3], ['who', 'oded'], ['to', 9], ['face', 'left'], ['act', 1.5]]],
   ['ahe', 'Guy pushing a full wheelbarrow', [['who', 'guy'], ['to', 9.8], ['face', 'left'], ['act', 0.3], ['hold', 'left', 3], ['act', 1.5], ['act', 0.3], ['hold', 'right', 4], ['wait', 1]]],
   ['gbb', 'past the gate with no one holding it', [['who', 'guy'], ['hop', 14], ['who', 'oded'], ['to', 2], ['face', 'left'], ['act', 0.3], ['hop', 14]]],
-  ['sum', 'Oded straight to the step, no crate', [['jumpto:17']]],
   ['wpt', 'Oded without moving the crate', [['jumpto:16'], ['switch'], ['jumpto:16']]],
   ['bva', 'Guy alone, no heavy button', [['jumpto:17']]],
   ['bva', 'Oded follows without Guy on the light button', [['switch'], ['to:6'], ['switch'], ['to:17'], ['switch'], ['to:17']]],
@@ -185,7 +183,7 @@ test('in the grove: a ladder stood up short of a wall slides against it to be cl
   assert.ok(s.chars.guy.ladder, 'pulled up from the top');
 });
 test('a big olive bin: Guy can carry it empty; set down on a full net it fills, and then nobody can lift it', () => {
-  const f = G.FLOORS[2], map = f.map;
+  const f = floor('amy'), map = f.map;
   f.map = map.map(r => r.replace('e', 'm'));
   try {
     const shaken = [['who', 'guy'], ['to', 3.3], ['face', 'right'], ['act', 0.3], ['to', 6.5], ['act', 0.3], ['who', 'oded'], ['to', 8], ['face', 'right'], ['act', 1.5], ['to', 4]];
@@ -255,7 +253,7 @@ test('next to the cat, with nothing to pick up, they pet it, and it sleeps on', 
 });
 test('the hand truck gives nobody a ride: with Oded standing on it, Guy can’t wheel it either way', () => {
   for (const dir of ['left', 'right']) {
-    const s = G.parseFloor(G.FLOORS[40]), t = s.trucks[0], o = s.chars.oded, g = s.chars.guy;
+    const s = G.parseFloor(floor('rep')), t = s.trucks[0], o = s.chars.oded, g = s.chars.guy;
     const run = (secs, input) => { for (let k = 0; k < secs * 120; k++) G.step(s, input); };
     s.active = 'guy';
     for (let k = 0; k < 600 && g.x > t.x + t.w + 12; k++) G.step(s, { left: true });
@@ -292,8 +290,9 @@ test('the top crate of a stack can be lifted off again', () => {
 });
 
 test('walking steps up a low ledge instead of stopping at it', () => {
-  // floor 1: Guy on a crate beside the one-tile block, whose top is 6 units higher than the crate's
-  const s = G.parseFloor(G.FLOORS[20]), g = s.chars.guy;
+  // Guy on a crate beside a one-tile block, whose top is 6 units higher than the crate's
+  const map = ['####################', '#..................#', '#..................#', '#..................#', '#..................#', '#..................#', '#..................#', '#..................#', '#..................#', '#.......##.........#', '#G..#...##.......E.#', '#######.####..######'];
+  const s = G.parseFloor({ id: 'ledge', name: { en: 'ledge' }, map }), g = s.chars.guy;
   s.crates.push({ x: 3 * G.TILE + 3, y: 11 * G.TILE - 26, w: 26, h: 26, vy: 0, held: false, weight: 1, ground: true });
   g.x = 3 * G.TILE + 4; g.y = 11 * G.TILE - 26 - g.h; g.ground = true;
   const x0 = g.x;
@@ -304,7 +303,7 @@ test('walking steps up a low ledge instead of stopping at it', () => {
 test('standing on a crate, they can walk off either side and across to the next', () => {
   // floor 5: crates at columns 4, 6 and 8
   const walkFrom = (setup, dir) => {
-    const s = G.parseFloor(G.FLOORS[25]), g = s.chars.guy;
+    const s = G.parseFloor(floor('rzq')), g = s.chars.guy;
     setup(s, g);
     for (let i = 0; i < 30; i++) G.step(s, {});
     const x0 = g.x;
@@ -355,7 +354,7 @@ test('a crate put down facing a wall too closely goes down against it', () => {
 test('a crate carried toward the balls shields all the way down', () => {
   // floor 7: each of them holds the crate facing the pipe while balls roll at them
   for (const who of ['guy', 'oded']) {
-    const s = G.parseFloor(G.FLOORS[27]), ch = s.chars[who], c = s.crates[0];
+    const s = G.parseFloor(floor('qub')), ch = s.chars[who], c = s.crates[0];
     s.active = who; c.held = true; ch.carry = c; ch.face = 1; ch.x = 12 * G.TILE;
     for (let i = 0; i < 120 * 10 && !s.lost; i++) G.step(s, {});
     assert.ok(!s.lost, who + ' stays safe');
@@ -365,7 +364,7 @@ test('a crate carried toward the balls shields all the way down', () => {
 test('a ball rolling at them makes them flinch, but not with a crate in between to stop it', () => {
   // floor 7: Guy stands still with the balls coming from the pipe on the right, first in the open, then behind the crate
   for (const [crate, flinch] of [[false, true], [true, false]]) {
-    const s = G.parseFloor(G.FLOORS[27]), ch = s.chars.guy, c = s.crates[0];
+    const s = G.parseFloor(floor('qub')), ch = s.chars.guy, c = s.crates[0];
     s.active = 'guy'; ch.x = 10 * G.TILE; ch.startX = ch.x;
     c.x = crate ? 11 * G.TILE + 2 : 3 * G.TILE;
     let scared = false;
@@ -377,7 +376,7 @@ test('a ball rolling at them makes them flinch, but not with a crate in between 
 test('a fragile box breaks when it falls, but not onto the mattress', () => {
   // floor 20: the fragile box dropped from the shelf's height onto the floor, then onto the mattress
   for (const [x, breaks] of [[9, true], [5.1, false]]) {
-    const s = G.parseFloor(G.FLOORS[43]), f = s.crates.find(c => c.fragile);
+    const s = G.parseFloor(floor('paz')), f = s.crates.find(c => c.fragile);
     f.x = x * G.TILE; f.y = 4 * G.TILE; f.ground = false;
     for (let i = 0; i < 120 * 1.5 && !s.lost; i++) G.step(s, {});
     assert.strictEqual(!!f.broken, breaks, x + '');
@@ -385,12 +384,12 @@ test('a fragile box breaks when it falls, but not onto the mattress', () => {
 });
 
 test('the van takes nothing while the cat is in it, and boxes only in order', () => {
-  const s = G.parseFloor(G.FLOORS[43]), f = s.crates.find(c => c.fragile), v = s.van;
+  const s = G.parseFloor(floor('paz')), f = s.crates.find(c => c.fragile), v = s.van;
   f.x = v.x + 10; f.y = v.floor - f.h - 1; f.ground = false;
   for (let i = 0; i < 60; i++) G.step(s, {});
   assert.strictEqual(v.loaded.length, 0);
   assert.strictEqual(s.say.what, 'cat');
-  const o = G.parseFloor(G.FLOORS[42]), three = o.crates.find(c => c.num === 3);
+  const o = G.parseFloor(floor('ctm')), three = o.crates.find(c => c.num === 3);
   three.x = o.van.x + 10; three.y = o.van.floor - three.h - 1; three.ground = false;
   for (let i = 0; i < 60; i++) G.step(o, {});
   assert.strictEqual(o.van.loaded.length, 0);
@@ -399,7 +398,7 @@ test('the van takes nothing while the cat is in it, and boxes only in order', ()
 
 test('a box set down short of the van doors still goes in', () => {
   // floor 19: box 1 put down most of a tile before the loading spot
-  const s = G.parseFloor(G.FLOORS[42]), one = s.crates.find(c => c.num === 1);
+  const s = G.parseFloor(floor('ctm')), one = s.crates.find(c => c.num === 1);
   s.crates.find(c => c.num === 3).x -= 3 * G.TILE;
   one.x = s.van.x - 20 - one.w; one.y = s.van.floor - one.h - 1; one.ground = false;
   for (let i = 0; i < 60; i++) G.step(s, {});
@@ -414,7 +413,7 @@ test('the seesaw hands control to whoever it throws', () => {
 test('the hand truck only moves by its handle, and its nose lifts on a stack its holder can manage', () => {
   // floor 17: the truck's handle on its right; the nook's crate brought out to column 5, with another on it
   const setup = who => {
-    const s = G.parseFloor(G.FLOORS[40]), t = s.trucks[0], c = s.crates[0];
+    const s = G.parseFloor(floor('rep')), t = s.trucks[0], c = s.crates[0];
     c.x += 3 * G.TILE;
     s.crates.push({ ...c, y: c.y - c.h - 0.5, ground: false });
     for (let i = 0; i < 30; i++) G.step(s, {});
