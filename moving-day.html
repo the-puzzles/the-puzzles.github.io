@@ -84,6 +84,16 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .menu .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .menu .tip { color: #8b949e; font-size: .9rem; text-align: center; max-width: 420px; }
 .menu a { color: #8b949e; }
+/* while the page (pictures and all) is still coming in: a box bouncing, not the bare template */
+[v-cloak] { display: none !important; }
+.md-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 70vh; }
+#app:not([v-cloak]) ~ .md-loading { display: none; }
+.md-loading .box { font-size: 3rem; animation: md-hop .7s ease-in-out infinite alternate; }
+.md-loading .dots { display: flex; gap: 6px; }
+.md-loading .dots i { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; animation: md-blink 1.2s infinite; }
+.md-loading .dots i:nth-child(2) { background: #f87171; animation-delay: .2s; } .md-loading .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes md-hop { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-18px) rotate(4deg); } }
+@keyframes md-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -184,6 +194,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
   </div>
 </div>
+<div class="md-loading" aria-label="Loading"><div class="box">📦</div><div class="dots"><i></i><i></i><i></i></div></div>
 <script>
 // ── Moving Day: the game itself (no drawing, no page) ───────────────────────────────────────────────────────────
 // A floor is a 20 × 12 grid of 32 px tiles. Guy and Oded are bodies with feet; crates are 30 px boxes that can be
