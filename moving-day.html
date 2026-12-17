@@ -3300,7 +3300,8 @@ function drawMechanics(ctx, s, now, art) {
   if (s.van) (s.grove ? drawTractor : drawVan)(ctx, s);
   if (s.grove) drawScene(ctx, s, true);
   drawFurnishings(ctx, s, now, art);
-  drawDogs(ctx, s);
+  // (with the art, Panda comes after the doors, so she walks in front of the exit door, not behind it)
+  if (!art) drawDogs(ctx, s);
   for (const l of s.lifts) {
     const top = liftCeiling(s.tiles, l) + 14;
     for (const p of [l.p, l.q]) {
@@ -3589,6 +3590,7 @@ function drawArtParts(ctx, s, now) {
     ctx.drawImage(im, e.x + TILE / 2 - w * 0.42, e.y + e.h - h + sink, w, h); ctx.restore();
   }
   drawCatsOut(ctx, s, now);
+  drawDogs(ctx, s);
   for (const p of s.pipes) {
     // the pipe picture stands up; turned on its side, it comes out of the wall
     const im = IMG.pipe, len = TILE + 4, thick = len * im.naturalWidth / im.naturalHeight;
