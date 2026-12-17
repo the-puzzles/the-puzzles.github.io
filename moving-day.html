@@ -56,9 +56,9 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .hud-top { top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px; align-items: center; justify-content: space-between; }
 .hud-top .hud-title { margin-left: auto; }
 .hud-title { color: #e6edf3; font-weight: 800; font-size: .9rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the stick in the bottom corner on one side, the buttons in the other (which side is the player's choice) */
+/* the stick in the bottom corner on one side, the buttons up top on the other (which side is the player's choice) */
 .hud-left { left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
-.hud-right { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.hud-right { right: max(12px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
 .phone.swapped .hud-left { left: auto; right: max(12px, env(safe-area-inset-right)); }
 .phone.swapped .hud-right { right: auto; left: max(12px, env(safe-area-inset-left)); flex-direction: row-reverse; }
 .movepad { position: relative; width: 176px; height: 116px; border-radius: 40px; border: 2px solid #ffffff50; background: #0d111740; touch-action: none; -webkit-touch-callout: none; color: #ffffffd0; font-size: 1.4rem; }
@@ -67,7 +67,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .movepad.on { border-color: #38bdf8; }
 .movepad .arrow.lit { color: #38bdf8; }
 .movepad .knob { position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 50%; background: #ffffff28; border: 2px solid #ffffff60; pointer-events: none; }
-.hud-right { align-items: flex-end; gap: 12px; }
+.hud-right { align-items: flex-start; gap: 12px; }
 .pb.crate-btn { width: 84px; height: 84px; font-size: 2rem; }
 .side-btns { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .pb.big { width: 88px; height: 88px; font-size: 2.1rem; }
