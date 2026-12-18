@@ -149,6 +149,11 @@ test('every floor is 20 × 12 and has a way through', () => {
   assert.strictEqual(Object.keys(ROUTES).sort().join(), G.FLOORS.map(f => f.id).sort().join());
   G.FLOORS.forEach((f, i) => assert.ok(play(f.id, ROUTES[f.id]).won, 'floor ' + (i + 1) + ' (' + f.id + ', ' + f.name.en + ')'));
 });
+// (par, for the stars, is the time the route takes, rounded up: a floor that changes may need a new one)
+test('every floor has a par its route makes', () => G.FLOORS.forEach(f => {
+  const s = play(f.id, ROUTES[f.id]);
+  assert.ok(f.par >= s.time, `${f.id}: par ${f.par}, but its route takes ${s.time.toFixed(1)} s (make it ${Math.ceil(s.time)})`);
+}));
 for (const [id, what, moves] of SHORTCUTS) test(`floor ${id}: no shortcut (${what})`, () => assert.ok(!play(id, moves).won));
 
 test('in the grove: Guy is too light to shake a tree; a crate shaken down falls past whoever is under it', () => {
