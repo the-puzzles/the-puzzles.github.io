@@ -242,7 +242,7 @@ function parseFloor(f) {
     links: f.links || {}, won: false, wonT: 0, lost: false, lostT: 0, active: f.map.join('').includes('G') ? 'guy' : 'oded', events: [],
     creaks: {}, debris: [], seesaws: [], lifts: [], locked: /[K%]/.test(f.map.join('')), hasKey: false, found: [],
     mats: [], fans: [], cats: [], dogs: [], keys: [], ballV: f.ballV || BALL_V, pipeEvery: f.pipeEvery || PIPE_EVERY, trucks: [], sofas: [], lamps: [], switches: [], van: null, pair: null, say: null, dark: !!f.dark, lightsOn: false,
-    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
+    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, loadWins: !!f.loadWins, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
   // at a birthday, everyone with nothing else to say wishes them a happy birthday as they come by
   if (f.birthday) s.scene.filter(o => o.what === 'person' && !o.back && !o.say && !o.job).forEach((o, i) => { o.say = SAY[BDAY[i % BDAY.length]]; });
   const liftCells = { P: [], Q: [] }, runs = { M: [], Y: [], V: [] };
@@ -688,7 +688,7 @@ function step(s, input) {
   // a floor with the van: everything loaded, and both of them by it
   // (by the tractor is anywhere along it)
   const atVan = ch => ch.ground && Math.abs(ch.y + ch.h - s.van.floor) < 8 && ch.x + ch.w > s.van.x - TILE && ch.x < s.van.x + s.van.w + (s.grove ? 5 : 1) * TILE;
-  if (s.van ? s.van.loaded.length >= s.need && charList(s).every(atVan) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.events.push('win'); if (s.birthday) { s.events.push('birthday'); partyCheers(s); } for (const ch of charList(s)) ch.face = 1; }
+  if (s.van ? s.van.loaded.length >= s.need && (s.loadWins || charList(s).every(atVan)) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.events.push('win'); if (s.birthday) { s.events.push('birthday'); partyCheers(s); s.party = planParty(s); } for (const ch of charList(s)) ch.face = 1; }
 }
 // the weight on a lift platform: what stands on it, with what stands on that
 function stackOn(s, box) { return restingOn(s, box).reduce((t, o) => t + stackW(s, o), 0); }
@@ -1376,8 +1376,9 @@ const keeper = (who, col, to, opens) => ({ ...harvester(who, col, 'idle', 'gate'
 // (each floor's id is what saves keep: never change one, or reuse it for another floor)
 const FLOORS = [
   // the olive grove, where the game starts
-  { id: 'jdf', name: { en: 'Into the grove', he: 'אל מטע הזיתים', es: 'Al olivar' }, grove: true, birthday: true, room: 'groveMorning',
-    tip: { en: 'Walk with ← →, jump with ↑. Pick up the crate of olives (↓ or X), take it to the tractor and put it down by the trailer. Then bring Oded too: Tab (or ⇄) switches.', he: 'הליכה עם ← →, קפיצה עם ↑. הרימו את ארגז הזיתים (↓ או X), קחו אותו לטרקטור והניחו ליד העגלה. אחר כך הביאו גם את עודד: Tab (או ⇄) מחליף.', es: 'Camina con ← →, salta con ↑. Coge la caja de aceitunas (↓ o X), llévala al tractor y déjala junto al remolque. Luego trae también a Oded: Tab (o ⇄) cambia.' },
+  // (the first floor is done once the olives are on: nobody has to walk over too)
+  { id: 'jdf', name: { en: 'Into the grove', he: 'אל מטע הזיתים', es: 'Al olivar' }, grove: true, birthday: true, loadWins: true, room: 'groveMorning',
+    tip: { en: 'Walk with ← →, jump with ↑. Pick up the crate of olives (↓ or X), take it to the tractor and put it down by the trailer. Tab (or ⇄) switches between Guy and Oded.', he: 'הליכה עם ← →, קפיצה עם ↑. הרימו את ארגז הזיתים (↓ או X), קחו אותו לטרקטור והניחו ליד העגלה. Tab (או ⇄) מחליף בין גיא לעודד.', es: 'Camina con ← →, salta con ↑. Coge la caja de aceitunas (↓ o X), llévala al tractor y déjala junto al remolque. Tab (o ⇄) cambia entre Guy y Oded.' },
     // (two rows: some further off among the trees, some up ladders in them, and the basket carriers by the tractor)
     scene: [{ what: 'passers', kinds: ['bLadder'] }, oliveTree(2, 0), oliveTree(7, 2), oliveTree(10, 1),
       { what: 'climber', w: 'a', col: 6.4 }, { what: 'climber', w: 'b', col: 10.7, face: -1 },
