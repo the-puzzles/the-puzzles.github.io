@@ -34,6 +34,10 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
 .stage { position: relative; width: 100%; height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid #30363d; background: #0b1018; touch-action: none; }
 .stage canvas { display: block; width: 100%; height: 100%; }
 /* the floor's id, faint in a corner, for telling which floor a report is about */
+/* the action button, as on a phone: what ↓ / X does now, at the top corner of the floor (and it can be clicked) */
+.act-pc { position: absolute; right: 10px; top: 10px; }
+.act-pc .pb { width: 54px; height: 54px; font-size: 1.5rem; cursor: pointer; background: #0d1117b0; }
+.act-pc kbd { position: absolute; right: -4px; bottom: -4px; padding: 2px 5px; border-radius: 6px; background: #facc15; color: #1f2937; font: 800 11px/1 sans-serif; pointer-events: none; }
 .floor-id { position: absolute; right: 6px; bottom: 4px; padding: 2px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.4); font: 700 11px/1 ui-monospace, monospace; letter-spacing: 0.5px; color: #fff; opacity: 0.75; pointer-events: none; user-select: text; }
 .done-panel { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: max-content; max-width: 90%; background: #0d1117ee; border: 1px solid #4ade80; border-radius: 14px; padding: 10px 16px; display: flex; gap: 12px; align-items: center; font-weight: 800; color: #4ade80; }
 .who-btn { border: 2px solid #30363d; background: #161b22; color: #c9d1d9; border-radius: 999px; padding: 3px 12px; font-weight: 800; cursor: pointer; }
@@ -132,6 +136,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       </div>
       <div class="stage" ref="stageEl">
         <canvas ref="canvasEl" @pointerdown="stageTap"></canvas><span class="floor-id">{{ FLOORS[floor].id }}</span>
+        <div v-if="!won" class="act-pc"><button class="pb" :class="{ face: actIcon.startsWith('data:') }" @pointerdown.prevent="doAct" :title="T('crate')" :aria-label="T('crate')"><img v-if="actIcon.startsWith('data:')" :src="actIcon" alt=""><template v-else>{{ actIcon }}</template></button><kbd>↓</kbd></div>
         <div v-if="won && !partyOn" class="done-panel">🎉 {{ T('floorDone') }}
           <span class="win-stars"><b v-for="n in 3" :key="n" :class="{ on: n <= winStars }">★</b> {{ clock(lastTime) }}<small v-if="best[floor] < lastTime"> · {{ T('best') }} {{ clock(best[floor]) }}</small></span>
           <button v-if="floor < FLOORS.length - 1" class="btn go" @click="goFloor(floor + 1)">{{ T('next') }} ➜ <small>(Enter)</small></button>
