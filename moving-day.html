@@ -1415,11 +1415,11 @@ function planParty(s) {
 // for 2.6 s)
 function partyGive(P, t) {
   Object.assign(P, { at: t, cakeAt: t + 1.2, setAt: t + 2.1, closeAt: t + 5.1, pandaIn: t + 8.7 });
-  P.pandaAt = P.pandaIn + (W + 30 - P.sit) / PANDA_V; P.petAt = P.pandaAt + 2.4 + 34 / PARTY_WALK; P.end = P.petAt + 4.5;
+  P.pandaAt = P.pandaIn + (W + 30 - P.sit) / PANDA_V; P.petAt = P.pandaAt + 0.3 + 34 / PARTY_WALK; P.end = P.petAt + 4.5;
 }
-// a little hop of surprise, how far into it (0 to 1), or -1: both when they see Kooka, Guy again when Panda comes
+// a little hop of surprise, how far into it (0 to 1), or -1: both when they see Kooka, Guy again when he sees it's Panda
 function partyHop(P, T, who) {
-  for (const t of who === 'guy' ? [P.seen, P.pandaAt + 0.2] : [P.seen]) if (T >= t && T < t + 0.5) return (T - t) / 0.5;
+  for (const t of who === 'guy' ? [P.seen, P.pandaIn + 0.25] : [P.seen]) if (T >= t && T < t + 0.5) return (T - t) / 0.5;
   return -1;
 }
 function partyStep(s) {
@@ -1435,7 +1435,7 @@ function partyStep(s) {
     // (straight to the middle, where it all happens)
     if (T >= 0.6) to = P.to[ch.who];
     ch.cake = ch.who === 'oded' && T >= P.cakeAt + 0.2 && T < P.setAt + 0.25;
-    if (ch.who === 'guy' && T >= P.pandaAt + 2.4) to = P.sit - side * 34;
+    if (ch.who === 'guy' && T >= P.pandaAt + 0.3) to = P.sit - side * 34;
     // thanked, Oded goes up close to her
     if (ch.who === 'oded' && T >= P.closeAt) to = P.stop + side * 26;
     const d = to === null ? 0 : to - (ch.x + ch.w / 2), v = Math.sign(d) * Math.min(Math.abs(d), PARTY_WALK * STEP);
@@ -1443,7 +1443,8 @@ function partyStep(s) {
     // they turn to Kooka when they see her, and Guy to Panda (Oded to the crate, to put the cake on it)
     if (v) ch.face = Math.sign(v);
     else if (ch.who === 'oded' && T >= P.cakeAt + 0.5 && T < P.setAt + 0.4) ch.face = side;
-    else if (ch.who === 'guy' && T >= P.pandaAt + 0.2) ch.face = side;
+    // (Guy turns to the barking, and watches her come)
+    else if (ch.who === 'guy' && T >= P.pandaIn - 0.5) ch.face = side;
     else if (T >= P.seen) ch.face = -side;
   }
   const x0 = W + 60 - P.from - side * DOG_W / 2;
@@ -2547,7 +2548,7 @@ function frameOf(s, ch) {
 }
 
 // at the birthday, while Kooka and then Panda come (see planParty): cheering, a hop of surprise, walking over, Oded
-// holding the cake, Guy waving his thanks, then calling Panda and stroking her
+// holding the cake, Guy waving his thanks, then turning to Panda's barks, calling her as she comes and stroking her
 function partyFrame(s, ch) {
   const P = s.party, T = s.wonT, guy = ch.who === 'guy';
   if (Math.abs(ch.vx) > 1) return SHEET.walk + Math.floor(ch.dist / 10) % 6;
@@ -2559,7 +2560,6 @@ function partyFrame(s, ch) {
   if (!guy && T >= P.closeAt + 0.3) return SHEET.wave;
   if (guy && T >= P.petAt) return SHEET.pet + Math.floor((T - P.petAt) * 9) % 7;
   const hop = partyHop(P, T, ch.who); if (hop >= 0) return SHEET.jump + (hop < 0.5 ? 2 : 4);
-  if (guy && T >= P.pandaAt + 0.8 && T < P.pandaAt + 2.4) return SHEET.wave + Math.floor(T * 9) % 7;
   if (T < P.seen) return SHEET.wave + Math.floor(T * 9) % 7;
   if (guy && T >= P.at + 5.2 && T < P.at + 7.8) return SHEET.wave + Math.floor(T * 9) % 7;
   return SHEET.idle + Math.floor((T + (guy ? 0 : 0.5)) * 6) % 7;
@@ -3893,7 +3893,7 @@ function drawParty(ctx, s) {
   }
   for (const ch of [g, o]) { const hop = ch && partyHop(P, T, ch.who); if (hop >= 0) { ctx.save(); ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.fillStyle = '#facc15'; const y = ch.y - 8 - Math.min(1, hop * 4) * 6; ctx.strokeText('!', ch.x + ch.w / 2, y); ctx.fillText('!', ch.x + ch.w / 2, y); ctx.restore(); } }
   const lines = [[k, P.at + 0.4, 2.4, KOOKA_HB], [o, P.at + 2.9, 2.2, PARTY_SAY.thanks], [g, P.at + 5.2, 2.6, PARTY_SAY.best],
-    [g, P.pandaAt + 0.9, 1.5, PARTY_SAY.panda], [g, P.petAt + 0.4, 2.2, GOOD_GIRL], [g, P.petAt + 2.8, 2.2, PARTY_SAY.came]];
+    [g, P.pandaIn + 0.8, 1.6, PARTY_SAY.panda], [g, P.petAt + 0.4, 2.2, GOOD_GIRL], [g, P.petAt + 2.8, 2.2, PARTY_SAY.came]];
   for (const [who, t, dur, line] of lines) if (who && T >= t && T < t + dur) bubble(ctx, who, sceneL(line), T - t, dur);
 }
 function drawChar(ctx, s, ch, active) {
