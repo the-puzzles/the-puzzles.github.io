@@ -4335,11 +4335,10 @@ createApp({
       drawHey(ctx, s);
       drawParty(ctx, s);
       drawWoofs(ctx, s);
-      if (s.grove) {
-        drawSceneFront(ctx, s, L);
-        if (!both.value) drawHint(ctx, s, L, phone.value);
-        else { const was = s.active; for (const who of ['guy', 'oded']) { s.active = who; drawHint(ctx, s, L, false, who === wasdFor.value ? ['S', 'W'] : ['↓', '↑']); } s.active = was; }
-      }
+      if (s.grove) drawSceneFront(ctx, s, L);
+      // what the action key does here, over it (on every floor: Panda is in the house too)
+      if (!both.value) drawHint(ctx, s, L, phone.value);
+      else { const was = s.active; for (const who of ['guy', 'oded']) { s.active = who; drawHint(ctx, s, L, false, who === wasdFor.value ? ['S', 'W'] : ['↓', '↑']); } s.active = was; }
       const a = actIconOf(s), icon = a === 'panda' ? pandaFace() || '🐕' : a; if (actIcon.value !== icon) actIcon.value = icon;
       if (s.dark && !s.lightsOn) drawDark(ctx, cv, s);
       if (s.won) confetti(ctx, s.wonT);
