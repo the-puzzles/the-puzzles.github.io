@@ -387,7 +387,11 @@ function move(s, b, dx, dy) {
       }
       for (const o of others(s, b)) {
         const top = o.box.y;
-        if (b.x < o.box.x + o.box.w - 2 && b.x + b.w > o.box.x + 2 && prevBottom <= top + 0.5 && b.y + b.h > top) { b.y = top - b.h; landed = true; b.on = o.box; }
+        if (b.x < o.box.x + o.box.w - 2 && b.x + b.w > o.box.x + 2 && prevBottom <= top + 0.5 && b.y + b.h > top) {
+          // (nobody stands on the cat: landing on it, they slip off its side, if there's room)
+          if (b.who && s.cats.includes(o.box)) { const l = o.box.x - b.w - 0.5, r = o.box.x + o.box.w + 0.5, x = [...(b.x + b.w / 2 < o.box.x + o.box.w / 2 ? [l, r] : [r, l])].find(x => !hits(s, b, x, b.y)); if (x !== undefined) { b.x = x; continue; } }
+          b.y = top - b.h; landed = true; b.on = o.box;
+        }
       }
     } else {
       const r = Math.floor(b.y / TILE);
