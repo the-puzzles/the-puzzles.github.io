@@ -260,7 +260,7 @@ function parseFloor(f) {
     links: f.links || {}, won: false, wonT: 0, lost: false, lostT: 0, active: f.map.join('').includes('G') ? 'guy' : 'oded', events: [],
     creaks: {}, debris: [], seesaws: [], lifts: [], locked: /[K%]/.test(f.map.join('')), hasKey: false, found: [],
     mats: [], fans: [], cats: [], dogs: [], keys: [], ballV: f.ballV || BALL_V, pipeEvery: f.pipeEvery || PIPE_EVERY, trucks: [], sofas: [], lamps: [], switches: [], van: null, pair: null, say: null, dark: !!f.dark, lightsOn: false,
-    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, loadWins: !!f.loadWins, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
+    grove: !!f.grove, library: !!f.library, birthday: !!f.birthday, loadWins: !!f.loadWins, visit: f.visit ? { kx: -30, kWalk: false, face: 1, askT: -9, got: null, out: Infinity } : null, ladders: [], nets: [], cases: [], slots: [], scene: (f.scene || []).map(o => ({ ...o, greetT: -9 })) };
   // at a birthday, everyone with nothing else to say wishes them a happy birthday as they come by
   if (f.birthday) s.scene.filter(o => o.what === 'person' && !o.back && !o.say && !o.job).forEach((o, i) => { o.say = SAY[BDAY[i % BDAY.length]]; });
   const liftCells = { P: [], Q: [] }, runs = { M: [], Y: [], V: [] };
@@ -319,6 +319,8 @@ function parseFloor(f) {
   const v = groups(runs.V)[0];
   if (v) s.van = { x: v.c1 * TILE, w: (v.c2 - v.c1 + 1) * TILE, floor: (v.r + 1) * TILE, loaded: [] };
   s.need = s.van ? s.sofas.length + s.crates.filter(c => c.num || c.fragile || c.olive || c.fill || c.holds === 'puppy').length : 0;
+  // (what Kooka asks for is a book, not a pile of them)
+  if (f.visit) s.crates.forEach(c => { if (c.book) c.one = true; });
   return s;
 }
 // a seesaw: a plank on a pivot in the middle of three tiles, one end down; each end is a box to stand on
@@ -458,7 +460,7 @@ function act(s) {
   if (ch.net) return spreadNet(s, ch);
   // (a crate right in front comes before the rolling ladder they may be standing at)
   if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch) || (!crateInFront(s, ch) && grabRail(s, ch)) || tipCase(s, ch))) return;
-  if (ch.carry && (fillCrate(s, ch) || shelveBooks(s, ch))) return;
+  if (ch.carry && (giveBook(s, ch) || fillCrate(s, ch) || shelveBooks(s, ch))) return;
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
     const c = ch.carry, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - CRATE - 1;
@@ -543,6 +545,7 @@ function step(s, input) {
   }
   for (const p of s.scene) if (p.job) helpStep(s, p);
   for (const c of s.crates) if (c.lift) liftStep(s, c);
+  if (s.visit) visitStep(s);
   if (s.won) { s.wonT += STEP; if (s.party) partyStep(s); return; }
   if (s.lost) { s.lostT += STEP; return; }
   // doors follow their buttons
@@ -716,7 +719,7 @@ function step(s, input) {
   // a floor with the van: everything loaded, and both of them by it
   // (by the tractor is anywhere along it)
   const atVan = ch => ch.ground && Math.abs(ch.y + ch.h - s.van.floor) < 8 && ch.x + ch.w > s.van.x - TILE && ch.x < s.van.x + s.van.w + (s.grove ? 5 : 1) * TILE;
-  if (s.van ? s.van.loaded.length >= s.need && (s.loadWins || charList(s).every(atVan)) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.time = s.t; s.events.push('win'); if (s.birthday) { s.events.push('birthday'); partyCheers(s); s.party = planParty(s); } for (const ch of charList(s)) ch.face = 1; }
+  if (s.visit ? s.visit.got : s.van ? s.van.loaded.length >= s.need && (s.loadWins || charList(s).every(atVan)) : charList(s).every(at) && (!s.locked || s.hasKey) && s.slots.every(sl => sl.filled)) { s.won = true; s.time = s.t; s.events.push('win'); if (s.birthday) { s.events.push('birthday'); partyCheers(s); s.party = planParty(s); } if (!s.visit) for (const ch of charList(s)) ch.face = 1; }
 }
 // the weight on a lift platform: what stands on it, with what stands on that
 function stackOn(s, box) { return restingOn(s, box).reduce((t, o) => t + stackW(s, o), 0); }
@@ -1296,6 +1299,7 @@ function fillCrate(s, ch) {
 function groveHint(s) {
   const ch = s.chars[s.active];
   if (s.grove && ch && ch.ground && ch.carry && ch.carry.fill && !ch.carry.olive && !s.won) { const n = fullNetAt(s, ch); if (n) return { what: 'fill', thing: 'net', x: n.x + n.w / 2, y: n.y - 30 }; }
+  if (s.visit && ch && ch.carry && ch.carry.book && !s.won && s.visit.kx === VISIT_STOP && nearKooka(s, ch)) return { what: 'give', thing: 'book', x: s.visit.kx, y: H - TILE - 96 };
   if (s.library && ch && ch.ground && ch.carry && ch.carry.book && !s.won) { const sl = slotAt(s, ch); if (sl && sl.book === ch.carry.book) return { what: 'shelve', thing: 'shelf', x: sl.x + TILE / 2, y: sl.y - 18 }; }
   if (s.dogs.length && ch && ch.ground && !ch.climb && !ch.carry && !ch.dolly && !s.won && !s.lost && !crateInFront(s, ch)) {
     const d = dogNear(s, ch); if (d) return { what: dogOrder(s, d), thing: 'dog', x: d.x + d.w / 2, y: d.y - 22 };
@@ -1463,6 +1467,35 @@ function partyStep(s) {
   // of hearts)
   for (const [t, ev] of [[P.seen, 'cheer'], [P.pandaIn - 0.7, 'woof'], [P.pandaIn - 0.1, 'woof'], [P.pandaAt, 'woof'], [P.closeAt + 0.3, 'aww'], [P.petAt + 0.3, 'aww']]) if (T >= t && T - STEP < t) s.events.push(ev);
   if (s.wonT >= P.end && !P.over) { P.over = true; s.events.push('partyOver'); }
+}
+// Kooka comes to the library for a book: in from the left, she asks for it once she's there (and again when someone
+// comes up to her without it). Given it, she thanks them, they say goodbye, and she goes out the way she came. Times
+// after she has it are seconds since the win
+const VISIT_STOP = 64, VISIT = { thanks: 2.8, bye: 5.4, bye2: 6.2, go: 7 };
+const nearKooka = (s, ch) => Math.abs(ch.x + ch.w / 2 - s.visit.kx) < 46 && ch.ground && ch.y + ch.h > H - TILE - 2;
+function visitStep(s) {
+  const V = s.visit, was = V.kx;
+  if (!s.won) {
+    if (s.t >= 0.5) V.kx = Math.min(VISIT_STOP, V.kx + KOOKA_V * STEP);
+    V.kWalk = V.kx > was;
+    if (V.kx === VISIT_STOP && (V.askT < 0 || s.t - V.askT > 6 && charList(s).some(c => !(c.carry && c.carry.book) && nearKooka(s, c)))) V.askT = s.t;
+    return;
+  }
+  const T = s.wonT;
+  if (T >= VISIT.go) { V.kx -= KOOKA_V * STEP; V.face = -1; }
+  V.kWalk = V.kx !== was;
+  // (they watch her, all the way out)
+  for (const ch of charList(s)) ch.face = V.kx < ch.x + ch.w / 2 ? -1 : 1;
+  if (T >= VISIT.thanks && T - STEP < VISIT.thanks) s.events.push('aww');
+  if (V.kx < -40 && V.out === Infinity) V.out = T;
+  if (T >= V.out + 0.6 && !V.over) { V.over = true; s.events.push('partyOver'); }
+}
+function giveBook(s, ch) {
+  const V = s.visit, c = ch.carry;
+  if (!V || !c.book || V.kWalk || V.kx !== VISIT_STOP || !nearKooka(s, ch)) return false;
+  s.crates = s.crates.filter(o => o !== c); ch.carry = null; ch.putT = s.t; V.got = { who: ch.who, book: c.book };
+  s.events.push('put');
+  return true;
 }
 // what a harvester says (a line of their own, or one they were given), where they stand, and how long a speech bubble
 // stays up: a little over two seconds, more the longer the line (in its longest language)
@@ -1821,6 +1854,22 @@ const FLOORS = [
       '#########.....c.....',
       '#########.....c...k.',
       '#########.G.n.c.OVVV',
+      '####################',
+    ] },
+  { id: 'nkb', par: 41, name: { en: 'A book for Grandma', he: 'ספר לסבתא', es: 'Un libro para la abuela' }, library: true, visit: true,
+    tip: { en: 'Kooka has come for a book from the top shelf. Guy can jump higher from Oded’s head. Bring it down to her and press ↓ or X beside her.', he: 'קוקה באה לקחת ספר מהמדף העליון. מהראש של עודד גיא קופץ גבוה יותר. מביאים לה אותו למטה ולוחצים לידה ↓ או X.', es: 'Kooka ha venido a por un libro del estante de arriba. Desde la cabeza de Oded, Guy salta más alto. Bájaselo y pulsa ↓ o X a su lado.' },
+    map: [
+      '####################',
+      '#..................#',
+      '#..................#',
+      '#..........f.......#',
+      '#.........####.....#',
+      '#..................#',
+      '#..................#',
+      '#..................#',
+      '#.......############',
+      '#.......############',
+      '#..GOu..############',
       '####################',
     ] },
   // the house
@@ -2502,10 +2551,16 @@ const DOOR_COLOR = { A: '#f472b6', B: '#a78bfa', D: '#38bdf8', W: '#fbbf24', X: 
 // which frame a character shows now
 const READ_AFTER = 4;
 const LIFT_ANIM = 0.38, SQUAT_ANIM = 0.3, PUSH_ANIM = 0.45, PET_ANIM = 1.6;
+// (a single book is carried in one hand, in the pictures of their hands free)
 function frameOf(s, ch) {
+  const c = ch.carry; if (!c || !c.one) return frameOf1(s, ch);
+  // (and they don't take out another book to read, holding hers)
+  ch.carry = null; const f = frameOf1(s, ch); ch.carry = c; return f >= SHEET.read && f < SHEET.read + 7 ? SHEET.idle + f - SHEET.read : f;
+}
+function frameOf1(s, ch) {
   const t = s.t;
   if (s.lost) return SHEET.scared + Math.min(6, Math.floor((t - ch.scaredT) * 9) % 7);
-  if (s.won) return s.party ? partyFrame(s, ch) : SHEET.wave + Math.floor(s.wonT * 9) % 7;
+  if (s.won) return s.party ? partyFrame(s, ch) : s.visit ? visitFrame(s, ch) : SHEET.wave + Math.floor(s.wonT * 9) % 7;
   if (t - ch.scaredT < 0.6) return SHEET.scared + (Math.floor((t - ch.scaredT) * 8) % 2);
   if (ch.opening) return SHEET.crate + 3 + Math.min(3, Math.floor((t - ch.openT) / OPEN_T * 4));
   // whoever let the puppy out talks to her and strokes her, there on the crate
@@ -2571,6 +2626,13 @@ function partyFrame(s, ch) {
   if (T < P.seen) return SHEET.wave + Math.floor(T * 9) % 7;
   if (guy && T >= P.at + 5.2 && T < P.at + 7.8) return SHEET.wave + Math.floor(T * 9) % 7;
   return SHEET.idle + Math.floor((T + (guy ? 0 : 0.5)) * 6) % 7;
+}
+
+// Kooka's visit: still while she thanks them, waving goodbye from when they say it till she's gone
+function visitFrame(s, ch) {
+  const T = s.wonT, from = ch.who === s.visit.got.who ? VISIT.bye : VISIT.bye2;
+  if (T >= from && s.visit.kx > -40) return SHEET.wave + 1 + Math.floor((T - from) * 9) % 5;
+  return SHEET.idle + Math.floor((T + (ch.who === 'guy' ? 0 : 0.5)) * 6) % 7;
 }
 
 // ── the floor, drawn like the characters: warm colours and dark outlines ──
@@ -2730,6 +2792,16 @@ function bookMark(ctx, x, y, k, r = 4.5) {
   else if (k === 2) for (const d of [-1, 1]) ctx.fillRect(x + d * r * 0.36 - bw / 2, y - bh / 2, bw, bh);
   else { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.32 : r * 0.78; ctx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); } ctx.closePath(); ctx.fill(); }
 }
+// one book, standing on its foot (or leaning, tilted by lean), cx its middle
+function oneBook(ctx, cx, bottom, k, lean = 0, h = 15) {
+  const [c, dark] = BOOK[k], w = h * 0.72;
+  ctx.save(); ctx.translate(cx, bottom); ctx.rotate(lean);
+  outlined(ctx, -w / 2, -h, w, h, c, 1.5, 1.1);
+  ctx.fillStyle = dark; ctx.fillRect(-w / 2 + 1, -h + 1, 2.2, h - 2);
+  ctx.fillStyle = '#f3e8c8'; ctx.fillRect(-w / 2 + 4, -h + 3.5, w - 6.5, 2);
+  bookMark(ctx, 1, -h * 0.42, k, w * 0.26);
+  ctx.restore();
+}
 // a tied pile of books, cx its middle and bottom its foot: covers the crate in the carrying pictures
 function bookPile(ctx, cx, bottom, k, w = 30) {
   const im = IMG['books' + BOOK_ART[k]];
@@ -2834,10 +2906,10 @@ const HINT = {
   shake: { en: 'shake', he: 'לנער', es: 'sacudir' }, climb: { en: 'climb', he: 'לטפס', es: 'subir' }, pull: { en: 'pull it up', he: 'למשוך למעלה', es: 'subirla' }, hold: { en: 'hold', he: 'לאחוז', es: 'agarrar' },
   fill: { en: 'fill the crate', he: 'למלא את הארגז', es: 'llenar la caja' },
   sit: { en: 'Panda, sit', he: 'פנדה, שבי', es: 'Panda, sienta' }, come: { en: 'Panda, come', he: 'פנדה, בואי', es: 'Panda, ven' }, fetch: { en: 'Panda, fetch', he: 'פנדה, הביאי', es: 'Panda, busca' },
-  slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, shelve: { en: 'put them back', he: 'להחזיר למדף', es: 'colocarlos' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
+  slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, give: { en: 'give it to her', he: 'לתת לה', es: 'dárselo' }, shelve: { en: 'put them back', he: 'להחזיר למדף', es: 'colocarlos' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
 };
 // what the action button shows on a phone: what it will do here
-const ACT_ICON = { cat: '🐈', light: '💡', dog: 'panda', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
+const ACT_ICON = { cat: '🐈', light: '💡', dog: 'panda', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚', book: '📚' };
 // Panda's face for it, cut from her standing picture (a square around her head: x, y, side, as parts of its width)
 let pandaFaceURL = null;
 function pandaFace() {
@@ -3759,6 +3831,7 @@ function drawArtParts(ctx, s, now) {
     ctx.save(); leanOnDolly(ctx, s, c);
     // (a big bin looks bigger than the crate it's counted as)
     if (s.grove) { const im = IMG[groveCrate(c)], w = c.w + (c.big ? 20 : 6), h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c.x + c.w / 2 - w / 2, c.y + c.h + 1 - h, w, h); }
+    else if (c.one) oneBook(ctx, c.x + c.w / 2, c.y + c.h, c.book, 0, 17);
     else if (c.book) bookPile(ctx, c.x + c.w / 2, c.y + c.h, c.book);
     else ctx.drawImage(IMG[c.fragile && ready('fragile') ? 'fragile' : 'crate'], c.x - 1, c.y - 1, c.w + 2, c.h + 2);
     crateMarks(ctx, c);
@@ -3835,6 +3908,12 @@ const KOOKA_K = 77 / 228;
 // where her hands are in each picture she's holding the cake in (across from her back, down from her head)
 const KOOKA_HANDS = { kookaCarry: [0.98, 0.36], kookaPresent0: [0.98, 0.32], kookaPresent1: [0.98, 0.34], kookaPresent2: [0.98, 0.42], kookaPresent3: [0.99, 0.52], kookaPresent4: [0.99, 0.45] };
 function kookaOf(s) {
+  const V = s.visit;
+  if (V) {
+    if (V.kx <= -30 && !V.kWalk) return null;
+    const key = V.kWalk ? 'kookaCarry' + Math.floor((Math.abs(V.kx) + 30) / 11) % 7 : V.got ? 'kookaPresent0' : 'kookaStand';
+    return { x: V.kx - 10, w: 20, y: H - TILE - 77, h: 77, mid: V.kx, face: V.face, key, book: V.got && V.got.book, still: !V.kWalk };
+  }
   const P = s.party, T = s.wonT; if (!P || T < P.start) return null;
   const x = P.kx;
   let key;
@@ -3863,6 +3942,7 @@ function drawKooka(ctx, s) {
   ctx.translate(k.mid, foot); ctx.scale(k.face * (1 - b * 0.3), 1 + b); ctx.translate(-k.mid, -foot);
   ctx.drawImage(im, left, top, w, h);
   const hand = KOOKA_HANDS[k.key] || KOOKA_HANDS[k.key.replace(/\d$/, '')];
+  if (k.book && hand) oneBook(ctx, left + hand[0] * w - 3, top + hand[1] * h + 4, k.book, 0.2, 13);
   if (k.cake && hand && ready('cakeTop')) { const c = IMG.cakeTop, cw = 24, ch = cw * c.naturalHeight / c.naturalWidth; ctx.drawImage(c, left + hand[0] * w - cw * 0.3, top + hand[1] * h - ch + 3, cw, ch); }
   ctx.restore();
 }
@@ -3874,7 +3954,32 @@ const PARTY_SAY = {
   came: { en: 'You came to the party!', he: 'באת למסיבה!', es: '¡Has venido a la fiesta!' },
 };
 // what they say, the hearts over Panda as Guy strokes her (lots of them), over everyone
+const VISIT_SAY = {
+  ask: [{ en: 'Hello, boys! I need the red book, from up on the top shelf.', he: 'שלום, חמודים! אני צריכה את הספר האדום, מהמדף העליון.', es: '¡Hola, chicos! Necesito el libro rojo, el del estante de arriba.' },
+    { en: 'The red book, please, from the top shelf!', he: 'את הספר האדום, בבקשה, מהמדף העליון!', es: '¡El libro rojo, por favor, del estante de arriba!' }],
+  // (Guy calls her Grandma, Oded Niruchka)
+  here: { guy: { en: 'Here’s the book you asked for, Grandma!', he: 'הנה הספר שביקשת, סבתא!', es: '¡Aquí tienes el libro que pediste, abuela!' },
+    oded: { en: 'Here’s the book you asked for, Niruchka!', he: 'הנה הספר שביקשת, נירוצ׳קה!', es: '¡Aquí tienes el libro que pediste, Niruchka!' } },
+  thanks: { en: 'Thank you, my dears!', he: 'תודה, מתוקים שלי!', es: '¡Gracias, cariños!' },
+  bye: { guy: { en: 'Bye, Grandma!', he: 'ביי, סבתא!', es: '¡Adiós, abuela!' }, oded: { en: 'Bye, Niruchka!', he: 'ביי, נירוצ׳קה!', es: '¡Adiós, Niruchka!' } },
+};
+function drawVisit(ctx, s) {
+  const V = s.visit, k = kookaOf(s); if (!V) return;
+  if (!s.won) {
+    const p = s.t - V.askT; if (k && p >= 0 && p < 4) bubble(ctx, k, sceneL(VISIT_SAY.ask[V.askT > 5 ? 1 : 0]), p, 4);
+    return;
+  }
+  const T = s.wonT, by = s.chars[V.got.who], other = charList(s).find(c => c !== by);
+  const lines = [[by, 0.2, 2.4, VISIT_SAY.here[by.who]], [k, VISIT.thanks, 2.4, VISIT_SAY.thanks], [by, VISIT.bye, 1.8, VISIT_SAY.bye[by.who]], [other, VISIT.bye2, 1.8, other && VISIT_SAY.bye[other.who]]];
+  for (const [who, t, dur, line] of lines) if (who && T >= t && T < t + dur) bubble(ctx, who, sceneL(line), T - t, dur);
+  const q = T - VISIT.thanks;
+  if (k && q >= 0 && q < 2.6) for (let i = 0; i * 0.14 <= Math.min(q, 1.2); i++) {
+    const ph = q - i * 0.14; if (ph > 1.4) continue;
+    ctx.globalAlpha = Math.min(1, ph * 6, 1.4 - ph); heart(ctx, V.kx + 8 + ph * 18 + Math.sin(ph * 5 + i) * 4, H - TILE - 70 - ph * 30, 2.6 + (i % 3) * 0.6); ctx.globalAlpha = 1;
+  }
+}
 function drawParty(ctx, s) {
+  if (s.visit) return drawVisit(ctx, s);
   const P = s.party, T = s.wonT; if (!P) return;
   const od = s.chars.oded, q = T - (P.at + 2.9);
   if (od && q >= 0 && q < 3) for (let i = 0; i * 0.15 <= Math.min(q, 1.6); i++) {
@@ -3909,6 +4014,8 @@ function drawChar(ctx, s, ch, active) {
   const feet = ch.y + ch.h + (ch.ground && ch.on ? crateSink.get(ch.on) || 0 : 0);
   // on a ladder: on its rungs, which lean in toward what it stands against the higher they go
   const l = ch.climb && ch.climb.l, cx = ch.x + ch.w / 2 + (l ? l.face * ((l.y + l.h - feet) * Math.tan(0.1) - 5) : 0);
+  // (one book is held under the arm: drawn behind them, the arm over it)
+  if (ch.carry && ch.carry.one) oneBook(ctx, cx + ch.face * 8, feet - ch.h * 0.47, ch.carry.book, ch.face * 0.3, 18);
   if (im.complete && im.naturalWidth) {
     ctx.save(); ctx.translate(cx, 0); ctx.scale(ch.face, 1);
     // (standing with Kooka at the party, Oded breathes)
@@ -3927,7 +4034,7 @@ function drawChar(ctx, s, ch, active) {
   else if (lifting && ch.carry.book) bookPile(ctx, cx + ch.face * 10, feet - (ch.h * 0.52 - 14) * up, ch.carry.book);
   else if (lifting && !s.grove && !ch.carry.pup) { const im = IMG[ch.carry.fragile && ready('fragile') ? 'fragile' : 'crate'], cy = feet - 14 - (ch.h * 0.52 - 14) * up; ctx.drawImage(im, cx + ch.face * 10 - 14, cy - 14, 28, 28); }
   // (a pile of books covers the crate in the picture)
-  if (ch.carry && ch.carry.book && !lifting) bookPile(ctx, cx + ch.face * 4, feet - ch.h * 0.52 + 16, ch.carry.book, 34);
+  if (ch.carry && ch.carry.book && !ch.carry.one && !lifting) bookPile(ctx, cx + ch.face * 4, feet - ch.h * 0.52 + 16, ch.carry.book, 34);
   if (ch.carry && s.grove) {
     const im = IMG[groveCrate(ch.carry)], w = ch.carry.big ? 40 : 32, h = w * im.naturalHeight / im.naturalWidth, cx2 = cx + ch.face * (lifting ? 10 : 4), cy = feet - 14 - (ch.h * 0.52 - 14) * up;
     ctx.drawImage(im, cx2 - w / 2, cy - h / 2 + 2, w, h);
@@ -4356,7 +4463,7 @@ createApp({
       for (const ev of s.events) Sound.play(ev);
       if (s.events.includes('key')) { keyState.value = 'found'; setTimeout(() => { if (keyState.value === 'found') keyState.value = null; }, 2500); }
       if (s.events.includes('partyOver')) partyOn.value = false;
-      if (s.events.includes('win')) { won.value = true; partyOn.value = !!s.party; done.value = { ...done.value, [floor.value]: true }; lastTime.value = s.time; if (!(best.value[floor.value] <= s.time)) best.value = { ...best.value, [floor.value]: s.time }; save(); }
+      if (s.events.includes('win')) { won.value = true; partyOn.value = !!(s.party || s.visit); done.value = { ...done.value, [floor.value]: true }; lastTime.value = s.time; if (!(best.value[floor.value] <= s.time)) best.value = { ...best.value, [floor.value]: s.time }; save(); }
       if (s.events.includes('ouch')) { lostKind.value = s.chars[s.lostBy] && s.chars[s.lostBy].y > H ? 'fell' : 'ouch'; lostAt = ts; }
       if (s.events.includes('crash')) { lostKind.value = s.crates.some(c => c.broken && c.olive) ? 'spilled' : 'broke'; lostAt = ts; }
       if (s.say && s.say !== lastSay) {
@@ -4387,7 +4494,7 @@ createApp({
       let kWant = whole ? Math.min(cv.width / W, room / H) : Math.max(phone.value ? cv.width / W : pair ? Math.min(cv.width / W, room / H) : 0, Math.min(room / viewH, cv.width / ((cv.clientWidth < 520 ? 8.5 : 11) * TILE), pair ? cv.width / span : Infinity));
       // Z: as close as the camera can come with both of them still in view (room over their heads for what they say)
       // (at the party, Kooka and Panda too, once they're there)
-      const close = closeUp.value && !whole && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded, ...s.won && s.party ? [kookaOf(s), s.party.dog].filter(o => o && o.x > TILE - o.w && o.x < W - TILE) : []] : null;
+      const close = closeUp.value && !whole && s.chars.guy && s.chars.oded ? [s.chars.guy, s.chars.oded, ...(s.visit ? [kookaOf(s)] : s.won && s.party ? [kookaOf(s), s.party.dog] : []).filter(o => o && o.x > TILE - o.w && o.x < W - TILE)] : null;
       const box = close && { x1: Math.min(...close.map(c => c.x)), x2: Math.max(...close.map(c => c.x + c.w)), y1: Math.min(...close.map(c => c.y)), y2: Math.max(...close.map(c => c.y + c.h)) };
       if (close) kWant = Math.max(Math.min(cv.width / W, room / H), Math.min(cv.width / (box.x2 - box.x1 + 3 * TILE), room / (box.y2 - box.y1 + 3.5 * TILE), room / (4.5 * TILE)));
       cam.k = cam.k ? cam.k + (kWant - cam.k) * ease : kWant;
