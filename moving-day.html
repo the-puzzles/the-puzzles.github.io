@@ -54,6 +54,9 @@ h1 .a { color: #38bdf8; } h1 .b { color: #f87171; }
 .desk-status .who { display: flex; gap: 6px; }
 .desk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .desk-foot .tip { color: #8b949e; font-size: .9rem; flex: 1 1 360px; }
+.credit { color: #6e7681; font-size: .72rem; text-decoration: none; }
+.credit:hover { text-decoration: underline; }
+.menu .credit { display: block; margin-top: 10px; text-align: center; }
 .desk-foot .keys { color: #6e7681; font-size: .78rem; }
 .desk-foot .controls { display: flex; gap: 8px; }
 
@@ -150,7 +153,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
           <button class="btn" @click="resetProgress">{{ T('reset') }}</button>
         </span>
       </div>
-      <div class="desk-foot"><span class="keys">{{ keysText }}</span></div>
+      <div class="desk-foot"><span class="keys">{{ keysText }}</span><a class="credit" href="https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg" target="_blank" rel="noopener">🐕 Bark: “Barking of a dog”, Amada44, CC BY-SA 3.0</a></div>
     </div>
   </template>
   <!-- the phone -->
@@ -205,6 +208,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       </div>
       <button class="btn go" @click="menuOpen = false">▶ {{ T('play') }}</button>
       <a href="index.html">{{ T('back') }}</a>
+      <a class="credit" href="https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg" target="_blank" rel="noopener">🐕 Bark: “Barking of a dog”, Amada44, CC BY-SA 3.0</a>
     </div>
   </div>
 </div>
@@ -3955,24 +3959,17 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
   }
-  // a dog's bark: a rough voice dropping in pitch through a mouth-like filter, over a short breathy burst
-  let noiseBuf = null;
-  function bark(delay, k) {
+  // Panda's bark: a real one, "Barking of a dog" by Amada44 on Wikimedia Commons (CC BY-SA 3.0), one bark cut from it
+  const BARK = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//NwxAAAAAAAAAAAAEluZm8AAAAPAAAADwAACF0AJSUlJSUlNDQ0NDQ0NERERERERFRUVFRUVFRjY2NjY2Njc3Nzc3Nzg4ODg4ODg5KSkpKSkpKioqKioqKxsbGxsbGxwcHBwcHBwdHR0dHR0eDg4ODg4ODw8PDw8PDw////////AAAAAExhdmM2My4yNAAAAAAAAAAAAAAAAALz8AAAAAAAAAhdGuHCPAAAAAAAAAAAAAAAAAD/81DEAA9IApI/QRgAUb09RuTe78HzagQM5xYIcSBjg+D+XeD4PvwQOe+CAIHP4Ywff/R+UM/hj8EM5lz///9QIAgCFYfwQBAEDiqpLpJDT0JNz8OBgAIAFtzpm8KVyG0AROSnYKxwXFgLqrmSIeBqNycSSGA2oRCUouPxCnScVnmr//NSxDciYt6IAZpYABoldtSRmDqRuXsvp0z2z498OrdMzH98Mi5pkXdudDHs3N+r+7mo4uY6mO/iupj80pQ+f5uq+n3PfXFVH1/7HemAmkWQqtK6Lu+zcjbln1Ek2MkqyvVO51HVHgRCsB1zisJpAMuXejUPqUjIABANAIGjmuuZZaT/81LEIyDawqQB2WgAU5DktsF/HoMcc4LMD+A9ACYTCcUC+XC4g5sTyguznDAuFw3N0291W/6+21lv6C3Q7q/Qamu3//6ab0zxfRTZSDIMgYFxqCKCKbqWmvZdNTbsmZm4fOGlvP//+koGBAYCtZCEgGckjcglVuzyx3+4RFrKCUcMpf/zUMQVHsre5j7CSrZukziUYdYVCoVCpNz9ycEEEQWBWbpeDaU9RkaMT77xHb0GCbdDGdPfc5JDqgwWBBeQTcofM70N+3sX//0s5uyFRRgfZBtkaTYrNum1RgCAALsHhUGCA1RE0QFBokcU//sHoEg5h4+quiSkd2zNuX+lT82Vxzn/81LEDhzL7uY+SsTzE9DSowAPwqW2qeb3/cH0lFp7ivN95JeSQ8igDtA5XxMGN//qp72XQ51KUBUYWYUbuGHM/5G4kOLP///0+hproq1ZbIt6XsupWY4VULuKs6M5if1////+9S64ojsedqMxVFuDHJNVGLAgAR1uZUvIqQwhF1a28//zUsQQHdvmul4+CnXrRWOvLZypu7ymrX7zu22ZiBJHFf+Ov28OszyuHw6Kl+MeeTGh0FDf7akOPHOHTIziQ0qOz9TMyMpFiv///2Uj6dUdrTFKamysJLS9BEtMqxguxmp9///6P/dLMX5kbILGcqUNDxgnSh2QMAX18b28U8w6ziWd//NQxA4Z8YauPhMKWBiSic+7auNdC+eHa921rIYHSoHy1dM81DB4DOX6oJh0OlcweEjkFq/6Oa5RIeQqFKkSFjPhgOnVHv/kQqvqfHHRKWAxYDKBqJTsiWBp9X/9ERBUNSOp6yvbpsAK1WXR1CwzKJeiEa2IbhAWRQ3LI/IeSmMzqv/zUsQbGllmWVQWBjyspJIVnj316Cnlu5TBjLmYwe7sxPCekBAhUFBRmbWGQZmMLRMa7Gv9X9lhqoUSGPT2JQEe+r86ofYGmw6kRCU95LYt08Bn6v/55+j/lvK1WQIip/Z2f7knGnFlHwmFEQYSBCzD0FVLKiov//6KioqHYpiggaA4//NQxCcRYTjwVAGEWB8Z/hIWFg8AhYWFm//1CwsLfWKirP/+KirP///xYWVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMFVVVVVVVVVVVVVVVf/zUsRWAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVV//NSxIkAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMFVVVVVVVVVVVVVVVVX/81DEigAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVV//NSxIkAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMFVVVVVVVVVVVVVVVVX/81DEigAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NSxIkAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+  let barkBuf = null, barkLoading = false;
+  function bark(delay, rate) {
     const c = ac(); if (!c) return;
-    const t = c.currentTime + delay, out = c.createGain();
-    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.5, t + 0.012); out.gain.exponentialRampToValueAtTime(0.12, t + 0.07); out.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    const mouth = c.createBiquadFilter(); mouth.type = 'bandpass'; mouth.Q.value = 2.2; mouth.frequency.setValueAtTime(1100 * k, t); mouth.frequency.exponentialRampToValueAtTime(520 * k, t + 0.16);
-    const low = c.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 2400;
-    mouth.connect(low).connect(out).connect(c.destination);
-    for (const [f, v] of [[1, 0.5], [2.02, 0.3]]) {
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(380 * k * f, t); o.frequency.exponentialRampToValueAtTime(210 * k * f, t + 0.17); g.gain.value = v;
-      o.connect(g).connect(mouth); o.start(t); o.stop(t + 0.22);
+    if (!barkBuf) {
+      if (!barkLoading) { barkLoading = true; fetch(BARK).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(buf => { barkBuf = buf; }).catch(() => {}); }
+      return;
     }
-    if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 0.2, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const n = c.createBufferSource(), ng = c.createGain(), nf = c.createBiquadFilter(); n.buffer = noiseBuf; nf.type = 'bandpass'; nf.frequency.value = 1600; nf.Q.value = 0.8;
-    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.35, t + 0.008); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    n.connect(nf).connect(ng).connect(out); n.start(t); n.stop(t + 0.12);
+    const src = c.createBufferSource(), g = c.createGain(); src.buffer = barkBuf; src.playbackRate.value = rate; g.gain.value = 0.55;
+    src.connect(g).connect(c.destination); src.start(c.currentTime + delay);
   }
   const FX = {
     jump: () => tone(300, 620, 0.14, 0.08, 'triangle'),
@@ -4005,7 +4002,7 @@ const Sound = (() => {
     // a puppy's yip, twice
     puppy: () => { tone(900, 1400, 0.08, 0.06, 'triangle'); tone(950, 1500, 0.1, 0.06, 'triangle', 0.16); },
     // a grown dog's bark, twice
-    woof: () => { bark(0, 1); bark(0.24, 0.92); },
+    woof: () => { bark(0, 1); bark(0.26, 0.94); },
     // everyone cheering as Kooka comes: voices going up together, and a little sparkle
     cheer: () => { [392, 494, 587, 698].forEach((f, i) => tone(f, f * 1.45, 0.45, 0.035, 'triangle', i * 0.04)); [1568, 1976, 2349].forEach((f, i) => tone(f, 0, 0.18, 0.03, 'sine', 0.35 + i * 0.07)); },
     // aww: a soft voice sliding down, and back up a touch
@@ -4014,7 +4011,7 @@ const Sound = (() => {
     load: () => { tone(200, 120, 0.18, 0.1, 'square'); tone(500, 750, 0.15, 0.05, 'triangle', 0.15); },
     crash: () => { tone(1800, 300, 0.25, 0.08, 'sawtooth'); tone(1200, 200, 0.35, 0.06, 'square', 0.04); },
   };
-  return { set: v => { on = v; }, play: n => { if (on && FX[n]) try { FX[n](); } catch (e) {} } };
+  return { set: v => { on = v; }, play: n => { if (on && FX[n]) try { if (!barkBuf) bark(0, 1); FX[n](); } catch (e) {} } };
 })();
 
 const GROVE_WORDS = {
