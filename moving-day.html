@@ -164,6 +164,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="hud hud-right" dir="ltr">
       <div class="side-btns">
         <button class="pb small" :class="{ held: overview }" @pointerdown.prevent="overview = true" @pointerup="overview = false" @pointerleave="overview = false" @pointercancel="overview = false" :aria-label="T('look')">👁</button>
+        <button class="pb small" :class="{ held: closeUp }" @pointerdown.prevent="closeUp = !closeUp" :aria-label="T('zoom')">🔍</button>
         <button v-if="hasTwo" class="pb mid face" :class="other" @pointerdown.prevent="doSwitch" :aria-label="T('switch')"><img v-if="faces[other]" :src="faces[other]" alt=""><template v-else>⇄</template></button>
       </div>
       <button class="pb crate-btn" :class="{ face: actIcon.startsWith('data:') }" @pointerdown.prevent="doAct" :aria-label="T('crate')"><img v-if="actIcon.startsWith('data:')" :src="actIcon" alt=""><template v-else>{{ actIcon }}</template></button>
@@ -3960,6 +3961,7 @@ const GROVE_WORDS = {
   next: { en: 'On through the grove', he: 'ממשיכים בכרם הזיתים', es: 'Seguir por el olivar' },
   toHouse: { en: 'On to moving day', he: 'ממשיכים למעבר הדירה', es: 'A la mudanza' },
   restart: { en: 'Start this part again', he: 'להתחיל את החלק הזה מחדש', es: 'Empezar esta parte otra vez' },
+  zoom: { en: 'Close in on them (Z)', he: 'זום עליהם (Z)', es: 'Acercar a ellos (Z)' },
   look: { en: 'Hold to see the whole grove', he: 'להחזיק כדי לראות את כל הכרם', es: 'Mantén para ver todo el olivar' },
   ouch: { en: 'Ouch! Back to the start…', he: 'אוי! חוזרים להתחלה…', es: '¡Ay! De vuelta al principio…' },
   fell: { en: 'Down the hole! Back to the start…', he: 'נפלו לבור! חוזרים להתחלה…', es: '¡Al agujero! De vuelta al principio…' },
@@ -4023,6 +4025,7 @@ const STRINGS = {
   full: { en: 'Full screen', he: 'מסך מלא', es: 'Pantalla completa' },
   fullNo: { en: 'The browser didn’t allow full screen', he: 'הדפדפן לא איפשר מסך מלא', es: 'El navegador no permitió la pantalla completa' },
   fullIos: { en: 'An iPhone doesn’t let a web page fill the screen. In Safari tap Share, then “Add to Home Screen”, and play from that icon: it opens without the address bar.', he: 'באייפון דף אינטרנט לא יכול למלא את המסך. בספארי מקישים על ״שיתוף״ ואז ״הוספה למסך הבית״, ומשחקים מהסמל שנוסף: הוא נפתח בלי שורת הכתובת.', es: 'El iPhone no deja que una página web ocupe toda la pantalla. En Safari toca Compartir y luego «Añadir a pantalla de inicio», y juega desde ese icono: se abre sin la barra de direcciones.' },
+  zoom: { en: 'Close in on them (Z)', he: 'זום עליהם (Z)', es: 'Acercar a ellos (Z)' },
   look: { en: 'Hold to see the whole floor', he: 'להחזיק כדי לראות את כל הקומה', es: 'Mantén para ver todo el piso' },
   ouch: { en: 'Ouch! Back to the start of the floor…', he: 'אוי! חוזרים לתחילת הקומה…', es: '¡Ay! De vuelta al principio del piso…' },
   fell: { en: 'Down the hole! Back to the start of the floor…', he: 'נפלו לבור! חוזרים לתחילת הקומה…', es: '¡Al agujero! De vuelta al principio del piso…' },
@@ -4340,7 +4343,7 @@ createApp({
     onBeforeUnmount(() => { cancelAnimationFrame(raf); window.removeEventListener('resize', fitStage); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('pointerup', firstTouch, true); window.removeEventListener('click', firstTouch, true); document.removeEventListener('fullscreenchange', onFullChange); document.removeEventListener('webkitfullscreenchange', onFullChange); });
     const inGrove = computed(() => !!FLOORS[floor.value].grove), world = computed(() => FLOORS[floor.value].grove ? 'harvest' : FLOORS[floor.value].library ? 'library' : 'title');
     return { titleTap, actIcon, partyOn, inGrove, world, FLOORS, lang, T, L, isRTL, soundOn, floor, done, doneCount, unlocked, won, active, hasTwo, held, canvasEl, stageEl, statusText,
-      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, tipText, pad, padDown, padMove, padUp, stageTap };
+      goFloor, restart, resetProgress, setLang, toggleSound, doJump, doAct, doSwitch, pick, hold, overview, closeUp, phone, menuOpen, tipShown, showFull, isFull, fullHelp, toggleFull, stickRight, swapSides, faces, other, both, toggleTwo, twoP, keysText, tipText, pad, padDown, padMove, padUp, stageTap };
   },
 }).mount('#app');
 
