@@ -379,8 +379,13 @@ function move(s, b, dx, dy) {
     const r1 = Math.floor(b.y / TILE), r2 = Math.floor((b.y + b.h - 0.01) / TILE);
     const c = dx > 0 ? Math.floor((b.x + b.w) / TILE) : Math.floor(b.x / TILE);
     for (let r = r1; r <= r2; r++) if (solidAt(s, c, r, false)) { b.x = dx > 0 ? c * TILE - b.w : (c + 1) * TILE; b.hitWall = true; break; }
-    const me = { x: b.x, y: b.y, w: b.w, h: b.h - SIDE };
-    for (const o of others(s, b)) if (!o.top && overlap(me, o.box)) { b.x = dx > 0 ? o.box.x - b.w : o.box.x + o.box.w; me.x = b.x; b.hitWall = true; }
+    const me = { x: b.x, y: b.y, w: b.w, h: b.h - SIDE }, was = { ...me, x: b.x - dx };
+    // (something they already overlapped, a seesaw end that swung up under their toes, say, only stops them going
+    // further in: snapping to its far side could put them inside something else, or under the floor)
+    for (const o of others(s, b)) if (!o.top && overlap(me, o.box)) {
+      if (overlap(was, o.box)) { if ((dx > 0) === (o.box.x + o.box.w / 2 > b.x + b.w / 2)) { b.x -= dx; me.x = b.x; b.hitWall = true; } continue; }
+      b.x = dx > 0 ? o.box.x - b.w : o.box.x + o.box.w; me.x = b.x; b.hitWall = true;
+    }
   }
   if (dy) {
     const prevBottom = b.y + b.h;
@@ -405,7 +410,7 @@ function move(s, b, dx, dy) {
     } else {
       const r = Math.floor(b.y / TILE);
       for (let c = c1; c <= c2; c++) if (solidAt(s, c, r, false)) { b.y = (r + 1) * TILE; b.vy = 0; break; }
-      for (const o of others(s, b)) if (!o.top && overlap(b, o.box)) { b.y = o.box.y + o.box.h; b.vy = 0; }
+      for (const o of others(s, b)) if (!o.top && overlap(b, o.box) && !overlap({ ...b, y: b.y - dy }, o.box)) { b.y = o.box.y + o.box.h; b.vy = 0; }
     }
   }
   return landed;
