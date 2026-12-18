@@ -3685,7 +3685,9 @@ function drawChar(ctx, s, ch, active) {
   if (im.complete && im.naturalWidth) {
     ctx.save(); ctx.translate(cx, 0); ctx.scale(ch.face, 1);
     const sx = (f % SHEET.cols) * SHEET.cell, sy = Math.floor(f / SHEET.cols) * SHEET.cell;
-    ctx.drawImage(im, sx, sy, SHEET.cell, SHEET.cell, -SHEET.body * S, feet - SHEET.feet * S, S, S);
+    // (the crouching pictures are drawn bigger than the rest)
+    const k = f >= SHEET.pet && f < SHEET.pet + 7 ? 0.8 : 1;
+    ctx.drawImage(im, sx, sy, SHEET.cell, SHEET.cell, -SHEET.body * S * k, feet - SHEET.feet * S * k, S * k, S * k);
     ctx.restore();
   }
   // the crate in their arms is the picture's own; in the grove it's covered with the crate they really carry
