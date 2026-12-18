@@ -442,7 +442,8 @@ function act(s) {
   if (ch.slide) { ch.slide = null; return s.events.push('put'); }
   if (ch.ladder) return standLadder(s, ch);
   if (ch.net) return spreadNet(s, ch);
-  if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch) || grabRail(s, ch) || tipCase(s, ch))) return;
+  // (a crate right in front comes before the rolling ladder they may be standing at)
+  if (!ch.carry && (grabTruck(s, ch) || liftSofa(s, ch) || (!crateInFront(s, ch) && grabRail(s, ch)) || tipCase(s, ch))) return;
   if (ch.carry && (fillCrate(s, ch) || shelveBooks(s, ch))) return;
   if (ch.carry) {
     // set down right in front, at the feet; on top of a crate (or a stack, two high at most) that's already there
@@ -1288,6 +1289,7 @@ function groveHint(s) {
   if (k && ch.weight >= HEAVY) return { what: 'tip', thing: 'case', x: (k.col + 0.5) * TILE, y: k.top * TILE - 14 };
   if (ch.ladder) return { what: 'stand', thing: 'ladder', x: mid + ch.face * 20, y: ch.y - 8 };
   if (ch.net) { const c = ch.net.olives && emptyAhead(s, ch); return c ? { what: 'fill', thing: 'net', x: c.x + c.w / 2, y: c.y - 30 } : { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 }; }
+  if (crate) return null;
   const front = mid + ch.face * 16;
   const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6);
   if (t && !(t.olives && t.picked) && (ch.weight >= HEAVY || inFruit(t))) return { what: 'shake', thing: 'tree', x: (t.col + 0.5) * TILE, y: ch.y + 18 };
