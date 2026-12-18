@@ -1052,16 +1052,16 @@ function loadVan(s) {
 }
 // a lamp's pull chain or the light switch, just in front
 // a cat at their feet just in front, asleep or sitting: they crouch and stroke it (it purrs; nothing else changes)
+const catToPet = (s, ch) => { const gap = k => ch.face > 0 ? k.x - (ch.x + ch.w) : ch.x - (k.x + k.w); return s.cats.find(k => k.state !== 'walk' && k.state !== 'wake' && !k.gone && k.state !== 'out' && Math.abs(k.y + k.h - (ch.y + ch.h)) < 6 && gap(k) > -12 && gap(k) < 16); };
 function petCat(s, ch) {
-  const gap = k => ch.face > 0 ? k.x - (ch.x + ch.w) : ch.x - (k.x + k.w);
-  const k = s.cats.find(k => k.state !== 'walk' && k.state !== 'wake' && Math.abs(k.y + k.h - (ch.y + ch.h)) < 6 && gap(k) > -12 && gap(k) < 16);
+  const k = catToPet(s, ch);
   if (!k) return false;
   ch.petT = s.t; k.petT = s.t; s.events.push('purr');
   return true;
 }
+const lightAt = (s, ch) => { const near = o => Math.abs(o.x - (ch.x + ch.w / 2 + ch.face * 12)) < 20 && o.y > ch.y - 10 && o.y < ch.y + ch.h + 34; return s.switches.find(near) || s.lamps.find(near); };
 function toggleLight(s, ch) {
-  const near = o => Math.abs(o.x - (ch.x + ch.w / 2 + ch.face * 12)) < 20 && o.y > ch.y - 10 && o.y < ch.y + ch.h + 34;
-  const sw = s.switches.find(near) || s.lamps.find(near);
+  const sw = lightAt(s, ch);
   if (!sw) return false;
   sw.on = !sw.on;
   if (s.switches.includes(sw)) s.lightsOn = sw.on;
@@ -1277,7 +1277,12 @@ function groveHint(s) {
   if (s.dogs.length && ch && ch.ground && !ch.climb && !ch.carry && !ch.dolly && !s.won && !s.lost && !crateInFront(s, ch)) {
     const d = dogNear(s, ch); if (d) return { what: dogOrder(s, d), thing: 'dog', x: d.x + d.w / 2, y: d.y - 22 };
   }
-  if (!(s.grove || s.library) || !ch || !ch.ground || ch.climb || ch.carry || ch.dolly || s.won || s.lost) return null;
+  if (!ch || !ch.ground || ch.climb || ch.carry || ch.dolly || s.won || s.lost) return null;
+  // (with a crate in front, the key picks it up: only a bookcase or a wheelbarrow comes first)
+  const crate = !ch.ladder && !ch.net && crateInFront(s, ch);
+  if (!crate) { const k = catToPet(s, ch); if (k) return { what: 'pet', thing: 'cat', x: k.x + k.w / 2, y: k.y - 18 }; }
+  if (!crate) { const l = lightAt(s, ch); if (l) return { what: 'light', thing: 'light', x: l.x, y: Math.min(l.y, ch.y) - 14 }; }
+  if (!(s.grove || s.library)) return null;
   const feet = ch.y + ch.h, mid = ch.x + ch.w / 2;
   const k = caseAt(s, ch);
   if (k && ch.weight >= HEAVY) return { what: 'tip', thing: 'case', x: (k.col + 0.5) * TILE, y: k.top * TILE - 14 };
@@ -2797,7 +2802,7 @@ function farmGate(ctx, d) {
 }
 // over the ladder, net, tree or wheelbarrow in reach: which key does what with it
 const HINT = {
-  take: { en: 'pick up', he: 'להרים', es: 'coger' }, stand: { en: 'stand it up', he: 'להעמיד', es: 'ponerla de pie' },
+  take: { en: 'pick up', he: 'להרים', es: 'coger' }, pet: { en: 'pet', he: 'ללטף', es: 'acariciar' }, light: { en: 'light', he: 'אור', es: 'luz' }, stand: { en: 'stand it up', he: 'להעמיד', es: 'ponerla de pie' },
   spread: { en: 'spread the net', he: 'לפרוש את הרשת', es: 'extender la red' }, roll: { en: 'roll up', he: 'לגלגל', es: 'enrollar' },
   shake: { en: 'shake', he: 'לנער', es: 'sacudir' }, climb: { en: 'climb', he: 'לטפס', es: 'subir' }, pull: { en: 'pull it up', he: 'למשוך למעלה', es: 'subirla' }, hold: { en: 'hold', he: 'לאחוז', es: 'agarrar' },
   fill: { en: 'fill the crate', he: 'למלא את הארגז', es: 'llenar la caja' },
@@ -2805,7 +2810,7 @@ const HINT = {
   slide: { en: 'slide it', he: 'להזיז', es: 'deslizarla' }, shelve: { en: 'put them back', he: 'להחזיר למדף', es: 'colocarlos' }, tip: { en: 'tip it over', he: 'להפיל', es: 'tumbarla' },
 };
 // what the action button shows on a phone: what it will do here
-const ACT_ICON = { dog: 'panda', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
+const ACT_ICON = { cat: '🐈', light: '💡', dog: 'panda', ladder: '🪜', net: '🥅', tree: '🌳', barrow: '🛒', case: '📚', shelf: '📚' };
 // Panda's face for it, cut from her standing picture (a square around her head: x, y, side, as parts of its width)
 let pandaFaceURL = null;
 function pandaFace() {
