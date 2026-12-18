@@ -2795,7 +2795,12 @@ function pandaFace() {
   cv.getContext('2d').drawImage(im, fx * w, fy * w, fs * w, fs * w, 0, 0, 96, 96);
   return (pandaFaceURL = cv.toDataURL());
 }
-const actIconOf = s => { const h = s && groveHint(s); return h && h.what !== 'climb' ? ACT_ICON[h.thing] : '📦'; };
+// (books, in the library, when it's books they'd pick up or are holding)
+const actIconOf = s => {
+  const h = s && groveHint(s); if (h && h.what !== 'climb') return ACT_ICON[h.thing];
+  const ch = s && s.chars[s.active], c = ch && (ch.carry || crateInFront(s, ch));
+  return c && c.book ? '📚' : '📦';
+};
 function drawHint(ctx, s, L, phone, keys = ['↓', '↑']) {
   const h = groveHint(s); if (!h) return;
   const word = L(HINT[h.what]), key = h.what === 'climb' ? keys[1] : phone ? ACT_ICON[h.thing] : keys[0], rtl = /[\u0590-\u05FF]/.test(word);
