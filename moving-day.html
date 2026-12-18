@@ -1159,16 +1159,24 @@ function takeNet(s, ch) {
   n.held = true; n.rolled = true; if (!n.olives) n.few = 0; n.w = NET_ROLL; ch.net = n; ch.netT = s.t; s.events.push('lift');
   return true;
 }
-// laid out flat on the floor in front, as far as there's floor for it
+// under a tree, laid out flat on the floor in front, as far as there's floor for it; anywhere else, put down rolled up
+// at their feet
+const underTree = (s, x, w, feet) => s.scene.some(o => o.what === 'tree' && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6 && x < (o.col + 0.5) * TILE + (o.span || (o.shake ? 3 : 1.5)) * TILE && x + w > (o.col + 0.5) * TILE - (o.span || (o.shake ? 3 : 1.5)) * TILE);
+function netSpot(s, ch) {
+  const feet = ch.y + ch.h;
+  const fits = (x, w) => { const c1 = Math.floor(x / TILE), c2 = Math.floor((x + w - 0.01) / TILE), r = Math.floor((feet - 1) / TILE), below = Math.floor((feet + 1) / TILE);
+    for (let c = c1; c <= c2; c++) if (solidAt(s, c, r, false) || !solidAt(s, c, below, true)) return false; return true; };
+  const x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - 1 - NET_W;
+  if (underTree(s, x0, NET_W, feet)) for (let d = 0; d <= 24; d += 2) if (fits(x0 - ch.face * d, NET_W)) return { x: x0 - ch.face * d, spread: true };
+  const x1 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - 1 - NET_ROLL;
+  for (let d = 0; d <= 12; d += 2) if (fits(x1 - ch.face * d, NET_ROLL)) return { x: x1 - ch.face * d, spread: false };
+  return null;
+}
 function spreadNet(s, ch) {
   if (pourNet(s, ch)) return;
-  const n = ch.net, feet = ch.y + ch.h, x0 = ch.face > 0 ? ch.x + ch.w + 1 : ch.x - 1 - NET_W;
-  const fits = x => { const c1 = Math.floor(x / TILE), c2 = Math.floor((x + NET_W - 0.01) / TILE), r = Math.floor((feet - 1) / TILE), below = Math.floor((feet + 1) / TILE);
-    for (let c = c1; c <= c2; c++) if (solidAt(s, c, r, false) || !solidAt(s, c, below, true)) return false; return true; };
-  let x = null;
-  for (let d = 0; d <= 24 && x === null; d += 2) if (fits(x0 - ch.face * d)) x = x0 - ch.face * d;
-  if (x === null) return s.events.push('nope');
-  Object.assign(n, { x, y: feet - NET_H, w: NET_W, rolled: false, held: false }); ch.net = null; ch.putT = s.t; s.events.push('put');
+  const n = ch.net, at = netSpot(s, ch);
+  if (!at) return s.events.push('nope');
+  Object.assign(n, { x: at.x, y: ch.y + ch.h - NET_H, w: at.spread ? NET_W : NET_ROLL, rolled: !at.spread, held: false }); ch.net = null; ch.putT = s.t; s.events.push('put');
 }
 // standing at the top of a ladder, on what it leans on: they can pull it up after them
 const ladderBelow = (s, ch) => s.ladders.find(l => { if (l.held) return false; const t = ladderTop(s, l, ch); return t && Math.abs(t.y + ch.h - (ch.y + ch.h)) < 6 && Math.abs(t.x - ch.x) < 40; });
@@ -1302,7 +1310,7 @@ function groveHint(s) {
   const k = caseAt(s, ch);
   if (k && ch.weight >= HEAVY) return { what: 'tip', thing: 'case', x: (k.col + 0.5) * TILE, y: k.top * TILE - 14 };
   if (ch.ladder) return { what: 'stand', thing: 'ladder', x: mid + ch.face * 20, y: ch.y - 8 };
-  if (ch.net) { const c = ch.net.olives && emptyAhead(s, ch); return c ? { what: 'fill', thing: 'net', x: c.x + c.w / 2, y: c.y - 30 } : { what: 'spread', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 }; }
+  if (ch.net) { const c = ch.net.olives && emptyAhead(s, ch); return c ? { what: 'fill', thing: 'net', x: c.x + c.w / 2, y: c.y - 30 } : { what: (netSpot(s, ch) || {}).spread ? 'spread' : 'put', thing: 'net', x: mid + ch.face * 30, y: ch.y - 8 }; }
   if (crate) return null;
   const front = mid + ch.face * 16;
   const t = s.scene.find(o => o.what === 'tree' && o.shake && Math.abs((o.col + 0.5) * TILE - front) < 20 && Math.abs((o.row || ROWS - 1) * TILE - feet) < 6);
@@ -2822,7 +2830,7 @@ function farmGate(ctx, d) {
 // over the ladder, net, tree or wheelbarrow in reach: which key does what with it
 const HINT = {
   take: { en: 'pick up', he: 'להרים', es: 'coger' }, pet: { en: 'pet', he: 'ללטף', es: 'acariciar' }, light: { en: 'light', he: 'אור', es: 'luz' }, stand: { en: 'stand it up', he: 'להעמיד', es: 'ponerla de pie' },
-  spread: { en: 'spread the net', he: 'לפרוש את הרשת', es: 'extender la red' }, roll: { en: 'roll up', he: 'לגלגל', es: 'enrollar' },
+  spread: { en: 'spread the net', he: 'לפרוש את הרשת', es: 'extender la red' }, put: { en: 'put down', he: 'להניח', es: 'dejar' }, roll: { en: 'roll up', he: 'לגלגל', es: 'enrollar' },
   shake: { en: 'shake', he: 'לנער', es: 'sacudir' }, climb: { en: 'climb', he: 'לטפס', es: 'subir' }, pull: { en: 'pull it up', he: 'למשוך למעלה', es: 'subirla' }, hold: { en: 'hold', he: 'לאחוז', es: 'agarrar' },
   fill: { en: 'fill the crate', he: 'למלא את הארגז', es: 'llenar la caja' },
   sit: { en: 'Panda, sit', he: 'פנדה, שבי', es: 'Panda, sienta' }, come: { en: 'Panda, come', he: 'פנדה, בואי', es: 'Panda, ven' }, fetch: { en: 'Panda, fetch', he: 'פנדה, הביאי', es: 'Panda, busca' },
