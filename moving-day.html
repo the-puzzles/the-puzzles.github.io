@@ -1413,6 +1413,8 @@ function partyStep(s) {
   if (T >= P.pandaIn && !P.dog) { P.dog = { x: x0 - DOG_W / 2, y: H - TILE - DOG_H, w: DOG_W, h: DOG_H, vy: 0, ground: true, face: -side, mode: 'party', dist: 0, barkT: -9, catchT: -9, has: false, fast: true }; s.dogs.push(P.dog); }
   const d = P.dog;
   if (d) { const gap = P.sit - (d.x + d.w / 2), v = Math.sign(gap) * Math.min(Math.abs(gap), PANDA_V * STEP); d.x += v; d.dist += Math.abs(v); d.moving = v !== 0; d.sit = !d.moving; }
+  // (the cheer as Kooka comes into sight, Panda's bark as she sits, and an aww at each lot of hearts)
+  for (const [t, ev] of [[P.seen, 'cheer'], [P.pandaAt, 'woof'], [P.closeAt + 0.3, 'aww'], [P.petAt + 0.3, 'aww']]) if (T >= t && T - STEP < t) s.events.push(ev);
   if (s.wonT >= P.end && !P.over) { P.over = true; s.events.push('partyOver'); }
 }
 // what a harvester says (a line of their own, or one they were given), where they stand, and how long a speech bubble
@@ -3954,6 +3956,12 @@ const Sound = (() => {
       .reduce((t, [f, d]) => (tone(f, f, d * 0.9, 0.07, 'triangle', t), t + d), 0.3),
     // a puppy's yip, twice
     puppy: () => { tone(900, 1400, 0.08, 0.06, 'triangle'); tone(950, 1500, 0.1, 0.06, 'triangle', 0.16); },
+    // a grown dog's bark: two short gruff ones
+    woof: () => { tone(330, 180, 0.09, 0.09, 'square'); tone(300, 170, 0.11, 0.09, 'square', 0.17); },
+    // everyone cheering as Kooka comes: voices going up together, and a little sparkle
+    cheer: () => { [392, 494, 587, 698].forEach((f, i) => tone(f, f * 1.45, 0.45, 0.035, 'triangle', i * 0.04)); [1568, 1976, 2349].forEach((f, i) => tone(f, 0, 0.18, 0.03, 'sine', 0.35 + i * 0.07)); },
+    // aww: a soft voice sliding down, and back up a touch
+    aww: () => { tone(620, 430, 0.5, 0.05, 'sine'); tone(430, 470, 0.25, 0.04, 'sine', 0.48); tone(930, 645, 0.5, 0.015, 'triangle'); },
     meow: () => { tone(700, 1000, 0.12, 0.06, 'triangle'); tone(1000, 600, 0.3, 0.06, 'triangle', 0.12); },
     load: () => { tone(200, 120, 0.18, 0.1, 'square'); tone(500, 750, 0.15, 0.05, 'triangle', 0.15); },
     crash: () => { tone(1800, 300, 0.25, 0.08, 'sawtooth'); tone(1200, 200, 0.35, 0.06, 'square', 0.04); },
