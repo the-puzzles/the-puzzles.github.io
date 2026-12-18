@@ -1393,7 +1393,8 @@ function partyStep(s) {
     const hop = partyHop(P, T, ch.who);
     ch.y = P.y[ch.who] - (hop >= 0 ? Math.sin(hop * Math.PI) * 12 : 0);
     let to = null;
-    if (T >= P.seen + 0.7) to = P.to[ch.who];
+    // (straight to the middle, where it all happens)
+    if (T >= 0.6) to = P.to[ch.who];
     ch.cake = ch.who === 'oded' && T >= P.cakeAt + 0.2 && T < P.setAt + 0.25;
     if (ch.who === 'guy' && T >= P.pandaAt + 2.4) to = P.sit - side * 34;
     const d = to === null ? 0 : to - (ch.x + ch.w / 2), v = Math.sign(d) * Math.min(Math.abs(d), PARTY_WALK * STEP);
