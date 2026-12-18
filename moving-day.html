@@ -1208,6 +1208,8 @@ function climbDown(s, ch, dir) {
 function climbStep(s, ch) {
   const k = ch.climb, mid = k.l.x + k.l.w / 2 - ch.w / 2;
   ch.x += Math.sign(mid - ch.x) * Math.min(Math.abs(mid - ch.x), 60 * STEP);
+  // (going down, onto the ladder first, at the top, and only then down it: not down through the shelf beside it)
+  if (k.down && Math.abs(mid - ch.x) > 0.5 && hits(s, ch, ch.x, ch.y + 4)) return;
   // (something left at the ladder's foot: they climb down onto it, not into it)
   if (k.down) for (const o of others(s, ch)) if (o.box.x < k.x + ch.w && o.box.x + o.box.w > k.x && o.box.y >= ch.y + ch.h - 1 && o.box.y - ch.h < k.y) k.y = o.box.y - ch.h;
   if (k.down && ch.y < k.y) { ch.y = Math.min(k.y, ch.y + CLIMB_V * STEP); return; }
@@ -1590,7 +1592,7 @@ const FLOORS = [
       '#VVI.GO..N....A..**#',
       '####################',
     ] },
-  { id: 'jvv', par: 58, name: { en: 'Two trees, one net', he: 'שני עצים, רשת אחת', es: 'Dos árboles, una red' }, grove: true, room: 'groveTerraces',
+  { id: 'jvv', par: 60, name: { en: 'Two trees, one net', he: 'שני עצים, רשת אחת', es: 'Dos árboles, una red' }, grove: true, room: 'groveTerraces',
     tip: { en: 'Both trees are full of olives, one down here and one up on the terrace, and there’s one net between them. Roll it up (↓ or X) to take it along, and fill an empty crate from it under each tree.', he: 'שני העצים מלאים בזיתים, אחד כאן למטה ואחד למעלה על הטרסה, ויש רשת אחת לשניהם. גלגלו אותה (↓ או X) כדי לקחת אותה איתכם, ומלאו ממנה ארגז ריק מתחת לכל עץ.', es: 'Los dos árboles están llenos de aceitunas, uno aquí abajo y otro arriba en el bancal, y hay una sola red para los dos. Enróllala (↓ o X) para llevarla, y llena una caja vacía con ella bajo cada árbol.' },
     scene: [{ what: 'stroll', kind: 'aLadder', from: 12.5, to: 14, row: 8 }, shaker(10, 0, undefined, undefined, true), shaker(15, 2, 8, undefined, true), harvester(4, 17, 'harvest', 'net2', -1, 8)],
     map: [
@@ -1740,7 +1742,7 @@ const FLOORS = [
       '#G..S..O........QQ##',
       '####################',
     ] },
-  { id: 'dnh', par: 21, name: { en: 'After hours', he: 'אחרי שעות הפתיחה', es: 'Fuera de horario' }, library: true, dark: true,
+  { id: 'dnh', par: 22, name: { en: 'After hours', he: 'אחרי שעות הפתיחה', es: 'Fuera de horario' }, library: true, dark: true,
     tip: { en: 'The library is closed and dark. The switch is up on the left gallery. In the dark, the marks on the piles and gaps (one bar, two bars, a star) tell them apart.', he: 'הספרייה סגורה וחשוכה. המתג למעלה ביציע השמאלי. בחושך, הסימנים על הערימות והחריצים (פס אחד, שני פסים, כוכב) עוזרים להבדיל ביניהם.', es: 'La biblioteca está cerrada y a oscuras. El interruptor está arriba, en la galería de la izquierda. A oscuras, las marcas de las pilas y los huecos (una raya, dos rayas, una estrella) las distinguen.' },
     map: [
       '####################',
@@ -1772,7 +1774,7 @@ const FLOORS = [
       '#GOu#####..?...k.qE#',
       '####################',
     ] },
-  { id: 'rre', par: 73, name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
+  { id: 'rre', par: 74, name: { en: 'Books for the van', he: 'ספרים למשאית', es: 'Libros para el camión' }, library: true,
     tip: { en: 'The van takes the boxes in order: 1, 2, then the fragile one up on the top shelf. Oded can tip the bookcase that’s in Guy’s way, but only onto clear floor: the ladder has to move first. And the cat is asleep in the van: something from the box up top might wake it.', he: 'המשאית לוקחת את הארגזים לפי הסדר: 1, 2 ואז השביר שעל המדף העליון. עודד יכול להפיל את הכוננית שחוסמת את גיא, אבל רק על רצפה פנויה: קודם צריך להזיז את הסולם. והחתול ישן במשאית: אולי משהו מהארגז למעלה יעיר אותו.', es: 'El camión carga las cajas en orden: 1, 2 y luego la frágil del estante de arriba. Oded puede tumbar la estantería que le corta el paso a Guy, pero solo sobre suelo libre: primero hay que mover la escalera. Y el gato duerme en el camión: algo de la caja de arriba quizá lo despierte.' },
     map: [
       '####################',
