@@ -1411,8 +1411,10 @@ function planParty(s) {
   return { side: 1, from: -30, kx: -30, start: Infinity, stop, seen: Infinity, crateX: stop + 78, to: { oded: stop + 46, guy: stop + 120 },
     sit: stop + 180, at: Infinity, cakeAt: Infinity, setAt: Infinity, closeAt: Infinity, pandaIn: Infinity, pandaAt: Infinity, petAt: Infinity, end: Infinity, dog: null, y: { guy: g.y, oded: o.y } };
 }
+// (Panda's first bark, 0.7 s before she comes in, waits for Guy to finish thanking Kooka, whose bubble is up from t + 5.2
+// for 2.6 s)
 function partyGive(P, t) {
-  Object.assign(P, { at: t, cakeAt: t + 1.2, setAt: t + 2.1, closeAt: t + 5.1, pandaIn: t + 6.3 });
+  Object.assign(P, { at: t, cakeAt: t + 1.2, setAt: t + 2.1, closeAt: t + 5.1, pandaIn: t + 8.7 });
   P.pandaAt = P.pandaIn + (W + 30 - P.sit) / PANDA_V; P.petAt = P.pandaAt + 2.4 + 34 / PARTY_WALK; P.end = P.petAt + 4.5;
 }
 // a little hop of surprise, how far into it (0 to 1), or -1: both when they see Kooka, Guy again when Panda comes
@@ -3859,7 +3861,7 @@ function drawKooka(ctx, s) {
 const KOOKA_HB = { en: 'Happy birthday, my dears!', he: 'יום הולדת שמח, מתוקים שלי!', es: '¡Feliz cumpleaños, cariños!' };
 const PARTY_SAY = {
   thanks: { en: 'Thank you, Niruchka!', he: 'תודה נירוצ׳קה!', es: '¡Gracias, Niruchka!' },
-  best: { en: 'A cake! You’re the best, Kooka!', he: 'עוגה! את הכי טובה, קוקה!', es: '¡Una tarta! ¡Eres la mejor, Kooka!' },
+  best: { en: 'A cake! You’re the best, Grandma!', he: 'עוגה! את הכי טובה, סבתא!', es: '¡Una tarta! ¡Eres la mejor, abuela!' },
   panda: { en: 'Panda! Come here!', he: 'פנדה! בואי הנה!', es: '¡Panda! ¡Ven aquí!' },
   came: { en: 'You came to the party!', he: 'באת למסיבה!', es: '¡Has venido a la fiesta!' },
 };
