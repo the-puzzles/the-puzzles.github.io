@@ -1371,9 +1371,9 @@ const KOOKA_V = 55, PARTY_WALK = 90, PANDA_V = 190;
 function planParty(s) {
   const g = s.chars.guy, o = s.chars.oded; if (!g || !o) return null;
   // (all of them, Kooka to Panda, in the middle of the floor)
-  const stop = W / 2 - 90, start = 3;
-  return { side: 1, from: -30, kx: -30, start, stop, seen: start + (TILE + 50) / KOOKA_V, crateX: stop + 78, to: { oded: stop + 46, guy: stop + 120 },
-    sit: stop + 180, at: Infinity, cakeAt: Infinity, setAt: Infinity, pandaIn: Infinity, pandaAt: Infinity, petAt: Infinity, end: Infinity, dog: null, y: { guy: g.y, oded: o.y } };
+  const stop = W / 2 - 90;
+  return { side: 1, from: -30, kx: -30, start: Infinity, stop, seen: Infinity, crateX: stop + 78, to: { oded: stop + 46, guy: stop + 120 },
+    sit: stop + 180, at: Infinity, cakeAt: Infinity, setAt: Infinity, closeAt: Infinity, pandaIn: Infinity, pandaAt: Infinity, petAt: Infinity, end: Infinity, dog: null, y: { guy: g.y, oded: o.y } };
 }
 function partyGive(P, t) {
   Object.assign(P, { at: t, cakeAt: t + 1.2, setAt: t + 2.1, closeAt: t + 5.1, pandaIn: t + 6.3 });
@@ -1386,7 +1386,8 @@ function partyHop(P, T, who) {
 }
 function partyStep(s) {
   const P = s.party, T = s.wonT, side = P.side;
-  // Kooka walks in, not through anyone
+  // Kooka comes once they're both in the middle, and walks in, not through anyone
+  if (P.start === Infinity && T >= 0.6 && charList(s).every(c => Math.abs(c.x + c.w / 2 - P.to[c.who]) < 1)) { P.start = Math.max(T + 0.6, 3); P.seen = P.start + (TILE + 50) / KOOKA_V; }
   if (T >= P.start) { const near = Math.min(...charList(s).map(c => c.x + c.w / 2 - 34)); const was = P.kx; P.kx = Math.min(P.stop, P.kx + KOOKA_V * STEP, Math.max(P.kx, near)); P.kWalk = P.kx > was; }
   if (P.at === Infinity && P.kx === P.stop && charList(s).every(c => Math.abs(c.x + c.w / 2 - P.to[c.who]) < 1)) partyGive(P, T + 0.2);
   for (const ch of charList(s)) {
