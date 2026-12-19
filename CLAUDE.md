@@ -99,6 +99,7 @@ Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `
 | Chess           | `chess-save` |
 | Chain Reaction  | `chainreaction-save` |
 | Moving Day      | `movingday-save` |
+| Bike Ride       | `bikeride-save` |
 
 New games: use `<gamename>-save`.
 
