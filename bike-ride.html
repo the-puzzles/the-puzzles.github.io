@@ -22,6 +22,14 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .lv.on { border-color: #f97316; background: #1f130a; color: #fdba74; }
 .lv:disabled { opacity: 0.35; cursor: default; }
 .lv .st { font-size: 0.62rem; color: #fbbf24; letter-spacing: 1px; min-height: 0.8rem; }
+.lv .gd { font-size: 0.5rem; color: #30363d; letter-spacing: 1px; line-height: 1; }
+.lv .gd .ok { color: #4ade80; }
+.goals { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 6px; }
+.goal { font-size: 0.75rem; padding: 2px 9px; border-radius: 999px; border: 1px solid #30363d; color: #8b949e; background: #161b22; }
+.goal.ok { border-color: #22c55e; color: #86efac; background: #0b1f12; }
+.goal.was { border-style: dashed; }
+.done .glist { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 0.85rem; text-align: start; }
+.done .glist .ok { color: #86efac; } .done .glist .no { color: #6e7681; }
 .bar { display: flex; gap: 18px; align-items: baseline; justify-content: center; font-size: 0.9rem; color: #8b949e; margin-bottom: 4px; }
 .bar b { color: #c9d1d9; font-variant-numeric: tabular-nums; }
 .status { height: 2.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.88rem; color: #c9d1d9; padding: 0 8px; }
@@ -72,9 +80,14 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
   <div class="levels">
     <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i)" :title="L.name[lang]">
       {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, best[L.id])) : '' }}</span>
+      <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
     </button>
   </div>
+  <div class="goals">
+    <span v-for="(g, k) in LEVELS[level].goals" :key="k" class="goal" :class="{ok: live[k], was: !live[k] && (goalsDone[LEVELS[level].id] || [])[k]}" :title="(goalsDone[LEVELS[level].id] || [])[k] ? T('doneBefore') : ''">{{ live[k] ? '✓ ' : '' }}{{ goalText(g) }}</span>
+  </div>
   <div class="bar">
+    <span v-if="gemTotal">💎 <b><bdi dir="ltr">{{ gemsGot }}/{{ gemTotal }}</bdi></b></span>
     <span>{{ LEVELS[level].name[lang] }}</span>
     <span>{{ T('time') }} <b><bdi dir="ltr">{{ clock }}</bdi></b></span>
     <span v-if="best[LEVELS[level].id]">{{ T('best') }} <b><bdi dir="ltr">{{ fmt(best[LEVELS[level].id]) }}</bdi></b></span>
@@ -96,6 +109,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
       <div class="card">
         <div class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
         <div>{{ T('done') }} <bdi dir="ltr">{{ fmt(lastTime) }}</bdi></div>
+        <div class="glist"><span v-for="(g, k) in LEVELS[level].goals" :key="k" :class="live[k] ? 'ok' : 'no'">{{ live[k] ? '✓' : '✗' }} {{ goalText(g) }}</span></div>
         <div class="row">
           <button class="btn alt" @click="restart">{{ T('again') }}</button>
           <button class="btn" v-if="level < LEVELS.length - 1" @click="pick(level + 1)">{{ T('next') }}</button>
@@ -119,12 +133,16 @@ const ART_K = 30 / 57.5, WHEEL_R = 30, BASE = 180 * ART_K, ART_REAR = [59, 134],
 // where the saddle and the bars are, from the back wheel's middle (in the picture, flat): what mustn't hit the ground
 const HEAD_PTS = [[(105 - 59) * ART_K, (36 - 134) * ART_K], [(195 - 59) * ART_K, (25 - 134) * ART_K]];
 const WHEELIE = 34, WHEELIE_MAX = 0.75, STOPPIE = 30, STOPPIE_MAX = 0.55;
-const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 6.5, ROLL_DRAG = 0.12, SPIN_DAMP = 1.4;
+// mud slows them down; a boost strip pushes them on, faster than they can pedal; a spring throws them up
+const MUD_DRAG = 2.6, MUD_GAS = 0.45, BOOST = 1500, BOOST_TOP = 760, SPRING_V = 650, BACK_SPEED = 110, GEM_R = 11, GEM_REACH = 30;
+const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 9, ROLL_DRAG = 0.12, SPIN_DAMP = 1.4;
 
 // a trail from its pieces, left to right: [kind, length, ...]. The ground is solid below each run of points; a gap
-// ends one run and starts the next
-function buildTrail(pieces) {
-  const runs = [[]], flags = [];
+// ends one run and starts the next. Besides the ground: ['mud', length] and ['boost', length] (flat ground of that
+// kind), ['spring'] (a pad, then flat ground past it). The gems to collect are where the trail says, [x, height above
+// the ground there]
+function buildTrail(pieces, gemList = []) {
+  const runs = [[]], flags = [], gems = gemList.map(([x, h]) => ({ x, h })), zones = [];
   let x = 0, y = 330;
   const at = (px, py) => runs[runs.length - 1].push([px, py]);
   at(-400, y); at(0, y);
@@ -139,6 +157,8 @@ function buildTrail(pieces) {
     else if (kind === 'step') { at(x + 4, y + len); y += len; x += 4; }
     else if (kind === 'gap') { x += len; y += a || 0; runs.push([]); at(x, y); }
     else if (kind === 'check') flags.push({ x, y });
+    else if (kind === 'mud' || kind === 'boost') { zones.push({ kind, x0: x, x1: x + len }); curve(len, () => 0); }
+    else if (kind === 'spring') { zones.push({ kind, x0: x + 10, x1: x + 46 }); curve(len || 80, () => 0); }
   }
   curve(260, () => 0);
   const finish = { x, y };
@@ -153,8 +173,12 @@ function buildTrail(pieces) {
   // (each segment filed under the 64-wide strips it crosses, so a wheel only looks at the ones near it)
   const near = new Map();
   for (const sg of segs) for (let b = Math.floor(Math.min(sg[0], sg[2]) / 64); b <= Math.floor(Math.max(sg[0], sg[2]) / 64); b++) { if (!near.has(b)) near.set(b, []); near.get(b).push(sg); }
-  return { runs, segs, near, flags, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
+  const tr = { runs, segs, near, flags, zones, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
+  // (a gem's height is from the ground under it, or over a gap from the edge it's jumped from)
+  tr.gems = gems.map(st => { let g = groundAt(tr, st.x); if (g === null) { const r = runs.filter(r => r[r.length - 1][0] < st.x).pop(); g = r[r.length - 1][1]; } return { x: st.x, y: g - st.h }; });
+  return tr;
 }
+const zoneAt = (tr, x) => tr.zones.find(z => x >= z.x0 && x <= z.x1);
 // the ground's height at x, or null over a gap
 function groundAt(tr, x) {
   for (const r of tr.runs) if (x >= r[0][0] && x <= r[r.length - 1][0]) {
@@ -167,10 +191,11 @@ function groundAt(tr, x) {
 }
 
 function newRide(level, fromX) {
-  const tr = buildTrail(level.trail), x0 = fromX ?? 60;
+  const tr = buildTrail(level.trail, level.gems), x0 = fromX ?? 60;
   const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
-    check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [] };
+    check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
+    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, braked: false, springT: -9, trick: null };
 }
 const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 // a point of the bike (from the back wheel's middle, the bike flat) where it is now
@@ -228,12 +253,21 @@ function step(s, input) {
   else if (lean > 0 && input.brake && fOn && speed > 60) dw = STOPPIE * Math.max(0, Math.min(1, (STOPPIE_MAX - rel(f)) / 0.3)) * Math.min(1, speed / 200) * dt - spin * 6 * dt;
   f.vx += px * dw * BASE / 2; f.vy += py * dw * BASE / 2; r.vx -= px * dw * BASE / 2; r.vy -= py * dw * BASE / 2;
   if (rOn && input.gas) {
+    const tx = -r.ny, ty = r.nx, vt = r.vx * tx + r.vy * ty, mud = (zoneAt(s.tr, r.x) || {}).kind === 'mud';
+    if (vt < TOP_SPEED) { const k = Math.min(GAS * dt * (mud ? MUD_GAS : 1), TOP_SPEED - vt); r.vx += tx * k; r.vy += ty * k; }
+  }
+  if (input.brake && s.started) s.braked = true;
+  // (← with the bike stopped backs it up, slowly: away from a wall, for another go)
+  if (rOn && input.brake && !input.gas) {
     const tx = -r.ny, ty = r.nx, vt = r.vx * tx + r.vy * ty;
-    if (vt < TOP_SPEED) { const k = Math.min(GAS * dt, TOP_SPEED - vt); r.vx += tx * k; r.vy += ty * k; }
+    if (vt < 15 && vt > -BACK_SPEED) { const k = Math.min(GAS * 0.3 * dt, vt + BACK_SPEED); r.vx -= tx * k; r.vy -= ty * k; f.vx -= tx * k; f.vy -= ty * k; }
   }
   for (const w of [r, f]) if (s.t - w.onT < 0.05) {
-    const tx = -w.ny, ty = w.nx, vt = w.vx * tx + w.vy * ty;
-    const slow = input.brake ? Math.min(Math.abs(vt), BRAKE * dt) : Math.abs(vt) * ROLL_DRAG * dt;
+    const tx = -w.ny, ty = w.nx, vt = w.vx * tx + w.vy * ty, z = zoneAt(s.tr, w.x);
+    if (z && z.kind === 'boost' && vt < BOOST_TOP) { const k = Math.min(BOOST * dt / 2, BOOST_TOP - vt); w.vx += tx * k; w.vy += ty * k; }
+    if (z && z.kind === 'spring' && s.t - s.springT > 0.4) { s.springT = s.t; for (const v of [r, f]) v.vy = Math.min(v.vy, -SPRING_V); s.events.push('spring'); }
+    const drag = ROLL_DRAG + (z && z.kind === 'mud' ? MUD_DRAG : 0);
+    const slow = input.brake && vt > 15 ? Math.min(Math.abs(vt), BRAKE * dt) : input.brake ? 0 : Math.abs(vt) * drag * dt;
     w.vx -= tx * Math.sign(vt) * slow; w.vy -= ty * Math.sign(vt) * slow;
   }
   for (const w of [r, f]) { w.x += w.vx * dt; w.y += w.vy * dt; w.hit = 0; w.on = false; }
@@ -247,60 +281,126 @@ function step(s, input) {
     if (g !== null && hy > g - 2) return crash(s);
   }
   if (r.y > s.tr.bottom + 300) return crash(s);
+  tricks(s, air, rOn, fOn);
+  const [cx, cy] = bikePoint(s, [BASE / 2, -22]);
+  s.tr.gems.forEach((st, i) => { if (!s.got[i] && Math.hypot(st.x - cx, st.y - cy) < GEM_REACH) { s.got[i] = true; s.events.push('gem'); } });
   const fl = s.tr.flags;
   if (r.on && f.on && s.check + 1 < fl.length && r.x > fl[s.check + 1].x) { s.check++; s.events.push('check'); }
   if (r.x > s.tr.finish.x) { s.won = true; s.events.push('win'); }
+}
+// flips, counted when they land on their wheels: how far round the bike has turned since it left the ground (most of
+// a turn is enough); and how long they've kept the front wheel up
+function tricks(s, air, rOn, fOn) {
+  const a = angleOf(s);
+  let d = a - s.lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+  s.lastA = a;
+  if (air) { s.airT += STEP; s.airRot += d; }
+  else {
+    const n = Math.floor((Math.abs(s.airRot) + 0.9) / (2 * Math.PI));
+    if (n > 0 && s.airT > 0.3) { s.flips += n; if (s.airRot < 0) s.backflips += n; s.trick = { what: s.airRot < 0 ? 'backflip' : 'frontflip', n, t: s.t }; s.events.push('flip'); }
+    s.airT = 0; s.airRot = 0;
+  }
+  if (rOn && !fOn && a - Math.atan2(s.rear.nx, -s.rear.ny) < -0.15) { s.wheelieT += STEP; s.bestWheelie = Math.max(s.bestWheelie, s.wheelieT); }
+  else s.wheelieT = 0;
 }
 function crash(s) { s.crashed = true; s.crashT = 0; s.events.push('crash'); }
 // after a crash the bike tumbles a moment, then they start again at the last flag
 function fall(s) {
   for (const w of [s.rear, s.front]) { w.on = false; w.vy += GRAV * STEP; w.vx *= 1 - 2 * STEP; w.x += w.vx * STEP; w.y += w.vy * STEP; collide(s, w); }
   if (s.crashT > 1.1) {
-    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check };
-    Object.assign(s, newRide(s.level, from ? from.x - 20 : null), keep, { started: true });
+    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, braked: s.braked };
+    Object.assign(s, newRide(s.level, from ? from.x - 20 : null), keep, { started: true, airRot: 0, airT: 0 });
+    s.lastA = angleOf(s);
     s.events = ['respawn'];
   }
 }
 
+// a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie that long, no
+// brakes, a time
+const GOALS = {
+  gems: { test: s => s.got.every(Boolean) },
+  flip: { test: (s, g) => s.flips >= g.n },
+  backflip: { test: (s, g) => s.backflips >= g.n },
+  wheelie: { test: (s, g) => s.bestWheelie >= g.secs },
+  nobrake: { test: s => !s.braked },
+  time: { test: (s, g) => s.time <= g.secs },
+};
+const goalsMet = s => (s.level.goals || []).map(g => GOALS[g.kind].test(s, g));
 // the trails, easy to hard ('check' is a flag to start again from)
 const LEVELS = [
   { id: 'fst', par: 8, name: { en: 'First ride', he: 'רכיבה ראשונה', es: 'Primer paseo' },
     tip: { en: '→ to pedal, ← to brake. Ride to the finish flag.', he: '→ כדי לדווש, ← כדי לבלום. רוכבים עד דגל הסיום.', es: '→ para pedalear, ← para frenar. Llega a la bandera de meta.' },
+    gems: [[150, 50], [1050, 50], [1850, 50]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
     trail: [['flat', 300], ['hill', 400, 40], ['flat', 200], ['hill', 300, 30], ['check'], ['flat', 150], ['bumps', 400, 14, 4], ['flat', 200], ['hill', 500, 60], ['flat', 200]] },
   { id: 'rol', par: 12, name: { en: 'Rolling hills', he: 'גבעות מתגלגלות', es: 'Colinas' },
     tip: { en: '↑ leans back (hold it for a wheelie), ↓ leans forward (with ← for a stoppie). Lean forward going up a steep hill so the front wheel stays down.', he: '↑ להישען אחורה (מחזיקים לווילי), ↓ להישען קדימה (עם ← לסטופי). בעלייה תלולה נשענים קדימה כדי שהגלגל הקדמי יישאר למטה.', es: '↑ inclinarse atrás (mantenlo para un caballito), ↓ adelante (con ← para un stoppie). En una cuesta empinada inclínate adelante para que la rueda delantera no se levante.' },
+    gems: [[120, 50], [1775, 50], [3130, 90]], goals: [{ kind: 'gems' }, { kind: 'wheelie', secs: 2 }],
     trail: [['flat', 250], ['slope', 400, -90], ['flat', 150], ['slope', 400, 90], ['hill', 500, 90], ['check'], ['flat', 150], ['slope', 350, -120], ['hill', 300, 40], ['slope', 450, 120], ['flat', 200], ['bumps', 600, 26, 5]] },
   { id: 'jmp', par: 8, name: { en: 'Little jumps', he: 'קפיצות קטנות', es: 'Saltitos' },
     tip: { en: 'Keep pedalling over the ramps. In the air, lean so both wheels land together.', he: 'ממשיכים לדווש על הרמפות. באוויר נשענים כך ששני הגלגלים ינחתו יחד.', es: 'Sigue pedaleando en las rampas. En el aire, inclínate para que las dos ruedas toquen el suelo a la vez.' },
+    gems: [[150, 50], [1010, 120], [2440, 78]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 10 }],
     trail: [['flat', 300], ['ramp', 120, 30], ['gap', 80, 30], ['flat', 250], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['flat', 150], ['ramp', 150, 45], ['gap', 150, 45], ['flat', 200], ['bumps', 300, 20, 2], ['ramp', 150, 50], ['gap', 160, 50], ['flat', 200]] },
   { id: 'mtn', par: 11, name: { en: 'Up the mountain', he: 'במעלה ההר', es: 'Montaña arriba' },
     tip: { en: 'Steep climbs and steps. Lean forward on the way up; go steady over the steps.', he: 'עליות תלולות ומדרגות. בעלייה נשענים קדימה; על המדרגות רוכבים לאט ובזהירות.', es: 'Subidas empinadas y escalones. Inclínate adelante al subir; pasa los escalones con calma.' },
+    gems: [[150, 50], [1520, 95], [3050, 50]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
     trail: [['flat', 250], ['slope', 300, -110], ['flat', 180], ['step', -12], ['flat', 160], ['step', -12], ['flat', 150], ['check'], ['slope', 350, -150], ['flat', 200], ['step', -14], ['flat', 160], ['step', -14], ['flat', 150], ['check'], ['slope', 300, -120], ['flat', 150], ['slope', 600, 300], ['flat', 200]] },
   { id: 'dwn', par: 10, name: { en: 'Downhill', he: 'ירידה', es: 'Cuesta abajo' },
     tip: { en: 'Down steep slopes and drops: lean back so you don’t go over the bars, and brake if it gets too fast.', he: 'ירידות תלולות ונפילות: נשענים אחורה כדי לא לעוף מעל הכידון, ובולמים אם זה מהיר מדי.', es: 'Bajadas y caídas: inclínate atrás para no salir por encima del manillar, y frena si vas muy rápido.' },
+    gems: [[100, 50], [1000, 50], [2780, 90]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
     trail: [['flat', 200], ['hill', 200, 30], ['flat', 100], ['slope', 400, 160], ['flat', 200], ['step', 40], ['flat', 200], ['check'], ['slope', 300, 140], ['flat', 150], ['gap', 60, 70], ['flat', 250], ['check'], ['slope', 500, 220], ['flat', 250], ['bumps', 400, 16, 3], ['flat', 100], ['step', 50], ['flat', 250]] },
   { id: 'big', par: 10, name: { en: 'The big gap', he: 'הקפיצה הגדולה', es: 'El gran salto' },
     tip: { en: 'Everything at once, and one big jump at the end: come at it fast.', he: 'הכול ביחד, וקפיצה גדולה אחת בסוף: מגיעים אליה מהר.', es: 'Todo junto, y un gran salto al final: llega rápido.' },
+    gems: [[150, 50], [885, 88], [2350, 95]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 11 }],
     trail: [['flat', 250], ['hill', 400, 70], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 150], ['check'], ['slope', 300, -120], ['flat', 180], ['step', -12], ['flat', 150], ['slope', 400, 200], ['check'], ['flat', 500], ['ramp', 180, 60], ['gap', 210, 60], ['flat', 300]] },
 
   { id: 'tbl', par: 9, name: { en: 'Tabletops', he: 'שולחנות', es: 'Mesas' },
     tip: { en: 'Up, along the top, and down the other side. Too fast and you fly off the end: brake (←) on top if you need to.', he: 'עולים, נוסעים לאורך החלק העליון ויורדים מהצד השני. מהר מדי ועפים מהקצה: אפשר לבלום (←) למעלה.', es: 'Sube, recorre la parte de arriba y baja por el otro lado. Si vas muy rápido sales volando: frena (←) arriba si hace falta.' },
+    gems: [[150, 50], [1610, 90], [1850, 110]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 10 }],
     trail: [['flat', 250], ['ramp', 120, 40], ['flat', 160], ['slope', 160, 40], ['flat', 200], ['ramp', 140, 60], ['flat', 200], ['slope', 200, 60], ['check'], ['flat', 200], ['ramp', 150, 80], ['flat', 140], ['slope', 220, 80], ['flat', 150], ['ramp', 120, 50], ['flat', 100], ['slope', 160, 50], ['flat', 200]] },
   { id: 'log', par: 10, name: { en: 'Over the logs', he: 'מעל הגזעים', es: 'Sobre los troncos' },
     tip: { en: 'Logs across the path. A little wheelie (↑) gets the front wheel over each one.', he: 'גזעים על השביל. ווילי קטן (↑) מעביר את הגלגל הקדמי מעל כל אחד.', es: 'Troncos en el camino. Un caballito (↑) pequeño pasa la rueda delantera por encima de cada uno.' },
+    gems: [[200, 95], [400, 95], [1090, 90]], goals: [{ kind: 'gems' }, { kind: 'wheelie', secs: 3 }],
     trail: [['flat', 250], ['bumps', 40, 14, 1], ['flat', 200], ['bumps', 44, 16, 1], ['flat', 160], ['bumps', 44, 16, 1], ['flat', 120], ['bumps', 48, 18, 1], ['check'], ['flat', 200], ['hill', 300, 40], ['flat', 120], ['bumps', 48, 18, 1], ['flat', 90], ['bumps', 48, 18, 1], ['flat', 90], ['bumps', 52, 20, 1], ['flat', 250]] },
   { id: 'dbl', par: 10, name: { en: 'Doubles', he: 'כפולות', es: 'Dobles' },
     tip: { en: 'Two jumps in a row: land on the second ramp and keep going.', he: 'שתי קפיצות ברצף: נוחתים על הרמפה השנייה וממשיכים.', es: 'Dos saltos seguidos: aterriza en la segunda rampa y sigue.' },
-    trail: [['flat', 300], ['ramp', 130, 35], ['gap', 90, 35], ['flat', 60], ['ramp', 110, 30], ['gap', 90, 30], ['flat', 250], ['check'], ['flat', 150], ['ramp', 140, 45], ['gap', 110, 45], ['flat', 50], ['ramp', 120, 40], ['gap', 120, 40], ['flat', 250], ['check'], ['flat', 200], ['ramp', 150, 50], ['gap', 130, 50], ['ramp', 130, 30], ['gap', 100, 30], ['flat', 250]] },
+    gems: [[475, 80], [1375, 62], [2385, 90]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 11 }],
+    trail: [['flat', 300], ['ramp', 130, 35], ['gap', 90, 35], ['flat', 60], ['ramp', 110, 30], ['gap', 90, 30], ['flat', 250], ['check'], ['flat', 150], ['ramp', 140, 45], ['gap', 110, 45], ['flat', 50], ['ramp', 120, 40], ['gap', 120, 40], ['flat', 250], ['check'], ['flat', 200], ['ramp', 150, 50], ['gap', 130, 50], ['flat', 60], ['ramp', 120, 30], ['gap', 100, 30], ['flat', 250]] },
   { id: 'cyn', par: 10, name: { en: 'The canyon', he: 'הקניון', es: 'El cañón' },
     tip: { en: 'Down into the canyon and out again: lean back on the drops, forward on the climb out.', he: 'למטה לתוך הקניון ובחזרה החוצה: נשענים אחורה בירידות, וקדימה בעלייה החוצה.', es: 'Baja al cañón y vuelve a salir: inclínate atrás en las caídas y adelante en la subida.' },
+    gems: [[350, 50], [1140, 90], [2470, 50]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
     trail: [['flat', 250], ['step', 40], ['flat', 200], ['step', 50], ['flat', 200], ['slope', 300, 120], ['flat', 200], ['check'], ['bumps', 500, 22, 4], ['flat', 150], ['slope', 400, -140], ['flat', 180], ['step', -12], ['flat', 160], ['check'], ['slope', 350, -130], ['flat', 250]] },
   { id: 'wav', par: 14, name: { en: 'Waves', he: 'גלים', es: 'Olas' },
     tip: { en: 'Bigger and bigger waves. Keep both wheels down: lean forward over each top.', he: 'גלים שהולכים וגדלים. שומרים על שני הגלגלים למטה: נשענים קדימה מעל כל פסגה.', es: 'Olas cada vez más grandes. Mantén las dos ruedas en el suelo: inclínate adelante en cada cresta.' },
+    gems: [[325, 50], [1057, 50], [2852, 50]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
     trail: [['flat', 250], ['bumps', 600, 20, 4], ['flat', 120], ['bumps', 700, 32, 4], ['check'], ['flat', 150], ['bumps', 800, 44, 4], ['flat', 120], ['check'], ['bumps', 900, 56, 4], ['flat', 250]] },
   { id: 'lng', par: 17, name: { en: 'The long way home', he: 'הדרך הארוכה הביתה', es: 'El camino largo a casa' },
     tip: { en: 'A bit of everything, a long way. The flags are your friends.', he: 'קצת מהכול, ודרך ארוכה. הדגלים עוזרים.', es: 'Un poco de todo, y largo. Las banderas te ayudan.' },
+    gems: [[1300, 95], [2930, 50], [4990, 70]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 18 }],
     trail: [['flat', 250], ['hill', 400, 60], ['bumps', 300, 18, 2], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['slope', 350, -130], ['flat', 180], ['step', -12], ['flat', 160], ['bumps', 48, 18, 1], ['flat', 200], ['check'], ['slope', 400, 180], ['flat', 200], ['step', 40], ['flat', 200], ['ramp', 120, 40], ['flat', 150], ['slope', 160, 40], ['check'], ['flat', 250], ['bumps', 700, 34, 4], ['flat', 200], ['ramp', 170, 55], ['gap', 190, 55], ['flat', 300]] },
+  { id: 'str', par: 7, name: { en: 'Gem hunt', he: 'ציד יהלומים', es: 'A por las gemas' },
+    tip: { en: 'Gems everywhere: up high, over a jump. A spring throws you up to the high ones.', he: 'יהלומים בכל מקום: למעלה, מעל קפיצה. קפיץ זורק אתכם למעלה אל הגבוהים.', es: 'Gemas por todas partes: en lo alto, sobre un salto. Un muelle te lanza hacia las altas.' },
+    gems: [[440, 260], [1690, 180], [2325, 262]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 9 }],
+    trail: [['flat', 250], ['spring', 80], ['flat', 350], ['hill', 300, 40], ['check'], ['flat', 150], ['boost', 200], ['ramp', 150, 50], ['gap', 200, 50], ['flat', 250], ['check'], ['flat', 150], ['spring', 80], ['flat', 400]] },
+  { id: 'mud', par: 13, name: { en: 'Mud season', he: 'עונת הבוץ', es: 'Temporada de barro' },
+    tip: { en: 'Mud slows you right down: come at it fast, and don’t stop in it before a climb. The orange strips speed you up.', he: 'בוץ מאט מאוד: מגיעים אליו מהר, ולא עוצרים בו לפני עלייה. הפסים הכתומים מאיצים.', es: 'El barro te frena mucho: llega rápido y no te pares en él antes de una subida. Las franjas naranjas te aceleran.' },
+    gems: [[450, 50], [1330, 78], [2590, 50]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }],
+    trail: [['flat', 300], ['mud', 250], ['slope', 300, -70], ['flat', 150], ['boost', 150], ['ramp', 120, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['mud', 200], ['flat', 80], ['mud', 200], ['boost', 120], ['slope', 300, -100], ['flat', 200], ['mud', 300], ['flat', 250]] },
+  { id: 'spr', par: 7, name: { en: 'Up the wall', he: 'במעלה הקיר', es: 'Muro arriba' },
+    tip: { en: 'Walls too high to ride up. Roll onto a spring and it throws you up: lean to land on the top.', he: 'קירות גבוהים מדי לעלות. עולים על קפיץ והוא זורק אתכם למעלה: נשענים כדי לנחות למעלה.', es: 'Muros demasiado altos para subir. Pasa por un muelle y te lanza arriba: inclínate para aterrizar en lo alto.' },
+    gems: [[468, 205], [966, 195], [1888, 205]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 1 }],
+    trail: [['flat', 300], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 300], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -120], ['flat', 250], ['slope', 300, 150], ['check'], ['flat', 200], ['spring', 60], ['gap', 220, -60], ['flat', 350]] },
+  { id: 'flp', par: 8, name: { en: 'Flip school', he: 'בית ספר לסלטות', es: 'Escuela de volteretas' },
+    tip: { en: 'Springs throw you high. In the air hold ↑ to flip backwards (or ↓ forwards), and let go in time to land on your wheels.', he: 'קפיצים זורקים גבוה. באוויר מחזיקים ↑ לסלטה אחורה (או ↓ קדימה), ומשחררים בזמן כדי לנחות על הגלגלים.', es: 'Los muelles te lanzan alto. En el aire mantén ↑ para dar una voltereta hacia atrás (o ↓ hacia delante), y suelta a tiempo para caer sobre las ruedas.' },
+    gems: [], goals: [{ kind: 'backflip', n: 1 }, { kind: 'flip', n: 3 }],
+    trail: [['flat', 300], ['spring', 80], ['flat', 450], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 150], ['spring', 80], ['flat', 400]] },
+  { id: 'bst', par: 11, name: { en: 'Boost jumps', he: 'קפיצות טורבו', es: 'Saltos turbo' },
+    tip: { en: 'Boost strips before the biggest jumps yet. Hold your lean steady in the air.', he: 'פסי האצה לפני הקפיצות הכי גדולות עד עכשיו. שומרים על הטיה יציבה באוויר.', es: 'Franjas turbo antes de los saltos más grandes. Mantén la inclinación firme en el aire.' },
+    gems: [[735, 84], [2060, 88], [3180, 78]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 1 }],
+    trail: [['flat', 250], ['boost', 200], ['ramp', 160, 60], ['gap', 250, 60], ['flat', 250], ['check'], ['flat', 100], ['hill', 300, 50], ['boost', 200], ['ramp', 200, 80], ['gap', 300, 80], ['flat', 300], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 270, 40], ['flat', 350]] },
+  { id: 'grd', par: 13, name: { en: 'The grand tour', he: 'הסיבוב הגדול', es: 'La gran vuelta' },
+    tip: { en: 'Everything you’ve learned, one trail. Good luck!', he: 'כל מה שלמדתם, במסלול אחד. בהצלחה!', es: 'Todo lo que has aprendido, en un solo camino. ¡Suerte!' },
+    gems: [[1140, 72], [1730, 235], [3150, 255]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 1 }, { kind: 'time', secs: 16 }],
+    trail: [['flat', 250], ['hill', 300, 50], ['mud', 200], ['boost', 150], ['ramp', 140, 50], ['gap', 200, 50], ['flat', 200], ['check'], ['bumps', 48, 18, 1], ['flat', 150], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['check'], ['slope', 400, 200], ['flat', 200], ['step', 40], ['flat', 150], ['check'], ['flat', 100], ['spring', 80], ['flat', 400], ['check'], ['boost', 200], ['ramp', 180, 60], ['gap', 230, 60], ['flat', 300]] },
 ];
 const COLOURS = [
   { id: 'teal_blue', hex: '#1fa3b8', name: { en: 'Teal', he: 'טורקיז', es: 'Turquesa' } },
@@ -319,6 +419,10 @@ const STRINGS = {
   restart: { en: 'Restart', he: 'מההתחלה', es: 'Reiniciar' },
   crash: { en: 'Oops! Back to the last flag…', he: 'אופס! חוזרים לדגל האחרון…', es: '¡Uy! Vuelta a la última bandera…' },
   check: { en: 'Flag! A crash starts you here now.', he: 'דגל! מעכשיו נפילה מחזירה לכאן.', es: '¡Bandera! Si te caes, empiezas aquí.' },
+  doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
+  backflip: { en: 'Backflip!', he: 'סלטה אחורה!', es: '¡Voltereta atrás!' },
+  frontflip: { en: 'Frontflip!', he: 'סלטה קדימה!', es: '¡Voltereta adelante!' },
+  wheelie: { en: 'Wheelie', he: 'ווילי', es: 'Caballito' },
   kGas: { en: 'pedal', he: 'דיווש', es: 'pedalear' },
   kBrake: { en: 'brake', he: 'בלימה', es: 'frenar' },
   kBack: { en: 'lean back (a wheelie)', he: 'להישען אחורה (ווילי)', es: 'atrás (caballito)' },
@@ -328,6 +432,15 @@ const STRINGS = {
 const starsFor = (L, t) => t <= L.par * 1.35 ? 3 : t <= L.par * 2.2 ? 2 : 1;
 const fmt = t => t.toFixed(1) + 's';
 const SAVE_KEY = 'bikeride-save';
+// what each challenge says
+const GOAL_TEXT = {
+  gems: () => ({ en: 'All 3 gems', he: 'כל 3 היהלומים', es: 'Las 3 gemas' }),
+  flip: g => g.n === 1 ? { en: 'Land a flip', he: 'לנחות סלטה', es: 'Aterriza una voltereta' } : { en: `Land ${g.n} flips`, he: `לנחות ${g.n} סלטות`, es: `Aterriza ${g.n} volteretas` },
+  backflip: g => g.n === 1 ? { en: 'Land a backflip', he: 'לנחות סלטה אחורה', es: 'Aterriza una voltereta atrás' } : { en: `Land ${g.n} backflips`, he: `לנחות ${g.n} סלטות אחורה`, es: `Aterriza ${g.n} volteretas atrás` },
+  wheelie: g => ({ en: `A ${g.secs} s wheelie`, he: `ווילי של ${g.secs} שניות`, es: `Caballito de ${g.secs} s` }),
+  nobrake: () => ({ en: 'No brakes', he: 'בלי בלמים', es: 'Sin frenar' }),
+  time: g => ({ en: `Under ${g.secs} s`, he: `פחות מ־${g.secs} שניות`, es: `En menos de ${g.secs} s` }),
+};
 
 // ── drawing ──
 const IMG = {};
@@ -388,6 +501,61 @@ function bike(ctx, s, colour) {
   ctx.drawImage(im, f * ART_W, 0, ART_W, ART_H, -ART_REAR[0] * ART_K, -ART_REAR[1] * ART_K, ART_W * ART_K, ART_H * ART_K);
   ctx.restore();
 }
+// the ground's kinds: mud, boost strips (arrows running along them), springs (squashed a moment after they throw)
+function zonesDraw(ctx, s, cam) {
+  for (const z of s.tr.zones) {
+    if (z.x1 < cam.x - 60 || z.x0 > cam.x + W + 60) continue;
+    if (z.kind === 'spring') {
+      const y = groundAt(s.tr, z.x0), w = z.x1 - z.x0, q = s.t - s.springT, near = Math.abs(s.rear.x - z.x0) < 160 || Math.abs(s.front.x - z.x0) < 160;
+      const h = near && q >= 0 && q < 0.25 ? 6 + 10 * q / 0.25 : 16;
+      ctx.fillStyle = '#6b7280'; ctx.fillRect(z.x0 - 2, y - 4, w + 4, 4);
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 0; i <= 6; i++) ctx.lineTo(z.x0 + 4 + (i % 2) * (w - 8), y - 4 - (h - 6) * i / 6);
+      ctx.stroke();
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#854d0e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(z.x0 - 4, y - h - 4, w + 8, 5, 2); ctx.fill(); ctx.stroke();
+      continue;
+    }
+    const pts = []; for (let x = z.x0; x <= z.x1; x += 6) pts.push([x, groundAt(s.tr, x)]);
+    ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(x, y + 1);
+    ctx.lineCap = 'round';
+    if (z.kind === 'mud') {
+      ctx.strokeStyle = '#3b2612'; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = '#5a3a1c'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = 'rgba(180,200,220,0.45)';
+      for (let x = z.x0 + 20; x < z.x1 - 10; x += 47) { const y = groundAt(s.tr, x); ctx.beginPath(); ctx.ellipse(x, y - 1, 9, 2, 0, 0, 7); ctx.fill(); }
+    } else {
+      ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 10; ctx.stroke(); ctx.strokeStyle = '#f97316'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = '#fff7ed';
+      for (let x = z.x0 + ((s.t * 120) % 26); x < z.x1 - 6; x += 26) { const y = groundAt(s.tr, x); ctx.beginPath(); ctx.moveTo(x - 4, y - 2); ctx.lineTo(x + 3, y + 1); ctx.lineTo(x - 4, y + 4); ctx.closePath(); ctx.fill(); }
+    }
+  }
+}
+// the gems still to collect, bobbing, and the sparkle where one was just collected
+function gemsDraw(ctx, s, sparks) {
+  s.tr.gems.forEach((g, i) => {
+    if (s.got[i]) return;
+    const y = g.y + Math.sin(s.t * 3 + i) * 3, r = GEM_R;
+    ctx.save(); ctx.translate(g.x, y);
+    const gr = ctx.createLinearGradient(0, -r, 0, r); gr.addColorStop(0, '#a5f3fc'); gr.addColorStop(0.5, '#22d3ee'); gr.addColorStop(1, '#1d4ed8');
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.85, -r * 0.25); ctx.lineTo(0, r); ctx.lineTo(-r * 0.85, -r * 0.25); ctx.closePath();
+    ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-r * 0.85, -r * 0.25); ctx.lineTo(r * 0.85, -r * 0.25); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+    const tw = (Math.sin(s.t * 5 + i * 2) + 1) / 2; ctx.fillStyle = `rgba(255,255,255,${tw})`; ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.45, 1.8, 0, 7); ctx.fill();
+    ctx.restore();
+  });
+  for (const p of sparks) {
+    const a = s.t - p.t; if (a > 0.6) continue;
+    ctx.globalAlpha = 1 - a / 0.6; ctx.fillStyle = '#a5f3fc';
+    for (let k = 0; k < 8; k++) { const ang = k * Math.PI / 4, d = 6 + a * 70; ctx.beginPath(); ctx.arc(p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d, 2.4 * (1 - a), 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+// a flip's name popping up over the trail, and how long the wheelie has gone on
+function trickText(ctx, s, T) {
+  const tr = s.trick, a = tr ? s.t - tr.t : 9;
+  const text = (word, x, y, size, col) => { ctx.save(); ctx.font = `900 ${size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = col; ctx.strokeText(word, x, y); ctx.fillText(word, x, y); ctx.restore(); };
+  if (a < 1.4) { const k = Math.min(1, a * 6) * (1 + 0.15 * Math.max(0, 1 - a * 4)); ctx.globalAlpha = Math.min(1, (1.4 - a) * 3); text((tr.n > 1 ? tr.n + '× ' : '') + T(tr.what), W / 2, 86, Math.round(34 * k), '#fbbf24'); ctx.globalAlpha = 1; }
+  if (s.wheelieT > 0.4) text(T('wheelie') + ' ' + s.wheelieT.toFixed(1) + 's', 110, 40, 20, '#86efac');
+}
 function dusts(ctx, list, t) {
   for (const d of list) { const a = t - d.t; if (a > 0.6) continue; ctx.globalAlpha = 0.5 * (1 - a / 0.6); ctx.fillStyle = '#c8a77a'; ctx.beginPath(); ctx.arc(d.x + d.vx * a, d.y - 10 * a, 4 + a * 14, 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
@@ -405,6 +573,9 @@ const Sound = (() => {
   return {
     unlock: ctx,
     land: () => tone(140, 60, 0.12, 'triangle', 0.18),
+    gem: () => { tone(1320, 1320, 0.08, 'sine', 0.1); tone(1760, 1760, 0.14, 'sine', 0.1, 0.07); },
+    spring: () => tone(180, 720, 0.25, 'triangle', 0.16),
+    flip: () => [784, 988, 1175].forEach((f, i) => tone(f, f, 0.12, 'square', 0.06, i * 0.07)),
     crash: () => { tone(220, 50, 0.35, 'sawtooth', 0.12); tone(90, 40, 0.3, 'square', 0.08, 0.05); },
     check: () => { tone(660, 660, 0.1, 'sine', 0.12); tone(990, 990, 0.16, 'sine', 0.12, 0.1); },
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.14, i * 0.12)),
@@ -440,17 +611,18 @@ createApp({
   setup() {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
     const lang = ref(saved.lang || 'en'), level = ref(0), best = ref(saved.best || {}), colour = ref(saved.colour || 'teal_blue');
-    const won = ref(false), lastTime = ref(0), lastStars = ref(0), clock = ref('0.0s'), status = ref(''), canvasEl = ref(null), stageEl = ref(null);
+    const won = ref(false), lastTime = ref(0), lastStars = ref(0), goalsDone = ref(saved.goals || {}), live = ref([]), gemsGot = ref(0), gemTotal = ref(0), clock = ref('0.0s'), status = ref(''), canvasEl = ref(null), stageEl = ref(null);
     const held = reactive({ gas: false, brake: false, back: false, fwd: false }), keys = { gas: false, brake: false, back: false, fwd: false };
     const touch = ref(window.matchMedia('(pointer: coarse)').matches);
     const isRTL = computed(() => lang.value === 'he');
     const T = k => STRINGS[k][lang.value];
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, colour: colour.value }));
-    let s = null, cam = { x: 0, y: 0 }, dust = [], msgUntil = 0;
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value }));
+    const goalText = g => GOAL_TEXT[g.kind](g)[lang.value];
+    let s = null, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0;
     const tip = () => LEVELS[level.value].tip[lang.value];
-    function restart() { s = newRide(LEVELS[level.value]); won.value = false; dust = []; status.value = tip(); msgUntil = 0; cam = { x: s.rear.x - 240, y: s.rear.y - 280 }; }
+    function restart() { s = newRide(LEVELS[level.value]); won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = { x: s.rear.x - 240, y: s.rear.y - 280 }; }
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
@@ -467,11 +639,14 @@ createApp({
       const k = canvasEl.value.width / W;
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const mx = (s.rear.x + s.front.x) / 2, my = (s.rear.y + s.front.y) / 2;
-      cam.x += (mx - 260 + s.rear.vx * 0.25 - cam.x) * 0.08; cam.y += (my - 270 - cam.y) * 0.08;
+      cam.x += (mx - 260 + s.rear.vx * 0.25 - cam.x) * 0.08; const g = groundAt(s.tr, mx) ?? my + 60;
+      // (the ground stays in sight when the bike is up high, as long as the bike does too)
+      cam.y += (Math.min(my - 90, Math.max(my - 270, g - H + 50)) - cam.y) * 0.08;
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
-      flags(ctx, s); ground(ctx, s, cam); dusts(ctx, dust, s.t); bike(ctx, s, colour.value);
+      flags(ctx, s); ground(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t); bike(ctx, s, colour.value);
       ctx.restore();
+      trickText(ctx, s, T);
       if (s.crashed) { ctx.save(); ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#fbbf24'; ctx.strokeText('!', W / 2, 90); ctx.fillText('!', W / 2, 90); ctx.restore(); }
     }
     onMounted(() => {
@@ -486,27 +661,34 @@ createApp({
         while (acc >= STEP) {
           acc -= STEP; step(s, input);
           for (const e of s.events) {
+            if (e === 'gem') { Sound.gem(); s.tr.gems.forEach((g, i) => { if (s.got[i] && !sparks.some(p => p.i === i)) sparks.push({ x: g.x, y: g.y, t: s.t, i }); }); }
+            if (e === 'spring') Sound.spring();
+            if (e === 'flip') Sound.flip();
             if (e === 'land') { Sound.land(); for (const w of [s.rear, s.front]) if (w.on) dust.push({ x: w.x, y: w.y + WHEEL_R, vx: (Math.random() - 0.5) * 40, t: s.t }); }
             if (e === 'crash') { Sound.crash(); status.value = T('crash'); msgUntil = s.t + 2; }
             if (e === 'check') { Sound.check(); status.value = T('check'); msgUntil = s.t + 2.5; }
             if (e === 'win') {
               const L = LEVELS[level.value]; Sound.win(); launchFireworks();
               lastTime.value = s.time; lastStars.value = starsFor(L, s.time); won.value = true;
+              const met = goalsMet(s), had = goalsDone.value[L.id] || [];
+              goalsDone.value = { ...goalsDone.value, [L.id]: met.map((m, k) => m || !!had[k]) };
               if (!(best.value[L.id] <= s.time)) best.value = { ...best.value, [L.id]: s.time };
               save();
             }
           }
         }
         if (msgUntil && s.t > msgUntil) { msgUntil = 0; status.value = tip(); }
-        dust = dust.filter(d => s.t - d.t < 0.6);
+        dust = dust.filter(d => s.t - d.t < 0.6); sparks = sparks.filter(p => s.t - p.t < 0.6);
         clock.value = fmt(s.time);
+        gemsGot.value = s.got.filter(Boolean).length;
+        const m = goalsMet(s); if (m.join() !== live.value.join()) live.value = m;
         frame(ctx);
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
     });
     document.documentElement.lang = lang.value;
-    return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
+    return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
       T, fmt, starsFor, restart, pick, setLang, setColour, hold };
   },
 }).mount('#app');
