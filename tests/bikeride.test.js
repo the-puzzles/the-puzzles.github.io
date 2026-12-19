@@ -1,4 +1,5 @@
-// Bike Ride: a simple rider (pedal, ease off when fast, lean to match the ground) finishes every trail within its par.
+// Bike Ride: a simple rider (pedal, ease off when fast, lean to match the ground, a wheelie for a gem up ahead)
+// finishes every trail within its par and collects all its gems; flips off the springs land.
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'bike-ride.html'), 'utf8');
@@ -6,23 +7,52 @@ let code = html.split('<script>').pop();
 code = code.slice(0, code.indexOf('const { createApp'));
 const ctx = { Image: class {}, window: {}, document: {} };
 vm.createContext(ctx);
-vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt };', ctx);
+vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, BASE };', ctx);
 const E = ctx.E;
-function ride(L) {
+function rider() {
+  let prevA = 0;
+  return s => {
+    const a0 = E.angleOf(s); if (s.t < 0.01) prevA = a0;
+    const w = (a0 - prevA) * 240; prevA = a0;
+    const air = !(s.rear.on || s.front.on), a = a0 + (air ? w * 0.3 : 0), mx = (s.rear.x + s.front.x) / 2, ahead = mx + (air ? 90 : 30);
+    const g1 = E.groundAt(s.tr, ahead - 40), g2 = E.groundAt(s.tr, ahead + 40), sl = g1 !== null && g2 !== null ? Math.atan2(g2 - g1, 80) : 0;
+    // (in the air, a wall ahead isn't a slope to land on)
+    const err = a - (air ? Math.max(-0.5, Math.min(0.5, sl)) : sl);
+    const fast = Math.hypot(s.rear.vx, s.rear.vy) > 420 && !s.tr.zones.some(z => z.kind === 'boost' && z.x1 > mx - 100 && z.x0 < mx + 900);
+    const [cx] = E.bikePoint(s, [E.BASE / 2, -22]);
+    if (s.t - s.rear.onT < 0.05 && s.tr.gems.some((g, i) => !s.got[i] && g.x - cx > -10 && g.x - cx < 320 && E.groundAt(s.tr, g.x) - g.y > 85 && Math.abs(err) < 0.6)) return { gas: !fast, back: true };
+    return { gas: !fast, brake: fast && !air, back: err > 0.06, fwd: err < -0.06 };
+  };
+}
+function ride(L, steer = rider()) {
   const s = E.newRide(L);
-  for (let i = 0; i < 240 * 60 && !s.won && !s.crashed; i++) {
-    const a = E.angleOf(s), mx = (s.rear.x + s.front.x) / 2, ahead = mx + (s.rear.on || s.front.on ? 30 : 90);
-    const g1 = E.groundAt(s.tr, ahead - 40), g2 = E.groundAt(s.tr, ahead + 40);
-    const err = a - (g1 !== null && g2 !== null ? Math.atan2(g2 - g1, 80) : 0), fast = Math.hypot(s.rear.vx, s.rear.vy) > 420;
-    E.step(s, { gas: !fast, brake: fast && (s.rear.on || s.front.on), back: err > 0.06, fwd: err < -0.06 });
-  }
+  for (let i = 0; i < 240 * 60 && !s.won && !s.crashed; i++) E.step(s, steer(s));
   return s;
 }
-test('every trail can be ridden to the finish without a crash, within its par', () => {
+test('every trail can be ridden to the finish without a crash, within its par, collecting every gem', () => {
   for (const L of E.LEVELS) {
     const s = ride(L);
     assert.ok(s.won, L.id + ' (' + L.name.en + '): stopped at x ' + Math.round(s.rear.x) + (s.crashed ? ', crashed' : ''));
     assert.ok(L.par >= s.time, L.id + ': par ' + L.par + ' but the ride takes ' + s.time.toFixed(1) + ' s');
+    assert.ok(s.got.every(Boolean), L.id + ': gems collected ' + s.got.map(Number).join(''));
   }
 });
-test('trail ids are unique', () => assert.strictEqual(new Set(E.LEVELS.map(L => L.id)).size, E.LEVELS.length));
+test('flips off the springs land, and count', () => {
+  const L = E.LEVELS.find(l => l.id === 'flp');
+  for (const dir of [-1, 1]) {
+    const base = rider();
+    const s = ride(L, s => {
+      if (s.rear.on || s.front.on || s.airT < 0.05 || s.t - s.springT > 1.5) return base(s);
+      const r = Math.abs(s.airRot);
+      // round till most of the way, then lean the other way to stop turning
+      return r < 4.8 ? { gas: true, back: dir < 0, fwd: dir > 0 } : { gas: true, back: dir > 0, fwd: dir < 0 };
+    });
+    assert.ok(s.won, 'flipping ' + (dir < 0 ? 'backwards' : 'forwards') + ' crashed');
+    assert.ok(s.flips >= 3 && (dir > 0 || s.backflips >= 1), 'flips ' + s.flips + ', backflips ' + s.backflips);
+    if (dir < 0) assert.ok(E.goalsMet(s).every(Boolean), 'flip school challenges met');
+  }
+});
+test('trail ids are unique, and every challenge is one the game knows', () => {
+  assert.strictEqual(new Set(E.LEVELS.map(L => L.id)).size, E.LEVELS.length);
+  for (const L of E.LEVELS) for (const g of L.goals) assert.ok(['gems', 'flip', 'backflip', 'wheelie', 'nobrake', 'time'].includes(g.kind), L.id + ': ' + g.kind);
+});
