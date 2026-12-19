@@ -19,19 +19,22 @@ CATEGORIES.find(c=>c.label==="Coming Soon").games.push({
     "→ pedal · ← brake",
     "↑ lean back, hold it for a wheelie · ↓ lean forward, with ← a stoppie",
     "Land on both wheels: the saddle or the bars on the ground is a crash",
-    "Flags along the way: a crash starts you from the last one"
+    "Flags along the way: a crash starts you from the last one",
+    "Gems to collect, flips, mud, boost strips and springs, and challenges on every trail"
   ],
   "rules_he": [
     "→ דיווש · ← בלימה",
     "↑ להישען אחורה, להחזיק לווילי · ↓ להישען קדימה, עם ← סטופי",
     "נוחתים על שני הגלגלים: אוכף או כידון על הקרקע זו נפילה",
-    "דגלים לאורך הדרך: אחרי נפילה מתחילים מהאחרון"
+    "דגלים לאורך הדרך: אחרי נפילה מתחילים מהאחרון",
+    "יהלומים לאסוף, סלטות, בוץ, פסי האצה וקפיצים, ואתגרים בכל מסלול"
   ],
   "rules_es": [
     "→ pedalear · ← frenar",
     "↑ inclinarse atrás, mantenlo para un caballito · ↓ adelante, con ← un stoppie",
     "Aterriza sobre las dos ruedas: el sillín o el manillar en el suelo es una caída",
-    "Banderas por el camino: tras una caída empiezas en la última"
+    "Banderas por el camino: tras una caída empiezas en la última",
+    "Gemas que recoger, volteretas, barro, franjas turbo y muelles, y retos en cada camino"
   ],
   "preview": "<div class=\"preview\" style=\"font-size:2.4rem\">🚵</div>"
 });
