@@ -139,6 +139,9 @@ const HEAD_PTS = [[(105 - 59) * ART_K, (36 - 134) * ART_K], [(195 - 59) * ART_K,
 const WHEELIE = 34, WHEELIE_MAX = 0.75, STOPPIE = 30, STOPPIE_MAX = 0.55;
 // mud slows them down; a boost strip pushes them on, faster than they can pedal; a spring throws them up
 const MUD_DRAG = 2.6, MUD_GAS = 0.45, BOOST = 1500, BOOST_TOP = 760, SPRING_V = 650, BACK_SPEED = 110, GEM_R = 11, GEM_REACH = 30;
+// what collects a gem it touches, from the back wheel's middle (the bike flat), and how far each reaches: the wheels,
+// the frame, his legs and body, his helmet
+const GEM_PTS = [[0, 0, WHEEL_R + GEM_R], [BASE, 0, WHEEL_R + GEM_R], [BASE / 2, -22, GEM_REACH], [36, -60, GEM_REACH], [50, -95, GEM_REACH], [56, -122, GEM_R + 16]];
 const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 9, ROLL_DRAG = 0.12, SPIN_DAMP = 1.4;
 
 // a trail from its pieces, left to right: [kind, length, ...]. The ground is solid below each run of points; a gap
@@ -290,8 +293,8 @@ function step(s, input) {
   }
   if (r.y > s.tr.bottom + 300) return crash(s);
   tricks(s, air, rOn, fOn);
-  const [cx, cy] = bikePoint(s, [BASE / 2, -22]);
-  s.tr.gems.forEach((st, i) => { if (!s.got[i] && Math.hypot(st.x - cx, st.y - cy) < GEM_REACH) { s.got[i] = true; s.events.push('gem'); } });
+  const pts = GEM_PTS.map(([x, y, r]) => [...bikePoint(s, [x, y]), r]);
+  s.tr.gems.forEach((st, i) => { if (!s.got[i] && pts.some(([x, y, r]) => Math.hypot(st.x - x, st.y - y) < r)) { s.got[i] = true; s.events.push('gem'); } });
   const fl = s.tr.flags;
   if (r.on && f.on && s.check + 1 < fl.length && r.x > fl[s.check + 1].x) { s.check++; s.events.push('check'); }
   if (r.x > s.tr.finish.x) { s.won = true; s.events.push('win'); }
