@@ -585,8 +585,8 @@ function pose(s) {
   if (!rOn && !fOn) {
     if (s.lean || Math.abs(s.airRot) > 0.6) return ['trick', 1];
     const g = groundAt(s.tr, s.rear.x), high = g == null ? 999 : g - s.rear.y - WHEEL_R;
-    if (s.airT > 0.22) return s.rear.vy > 0 && high < 70 ? ['trick', 4] : s.airT < 0.34 ? ['trick', 1] : ['trick', [2, 3, 5][Math.floor((s.t - s.airT) * 3) % 3]];
-    if (s.airT > 0.06) return ['trick', 0];
+    if (s.airT > 0.3) return s.rear.vy > 0 && high < 70 ? ['trick', 4] : s.airT < 0.45 ? ['trick', 1] : ['trick', [2, 3, 5][Math.floor((s.t - s.airT) * 3) % 3]];
+    if (s.airT > 0.12) return ['trick', 0];
   }
   return ['ride', Math.floor(s.dist / 14) % 6];
 }
@@ -638,7 +638,13 @@ function people(ctx, s, sc, colour) {
     if (m < MEET_T) return standing(ctx, 'meet', frameOf(m, MEET_T / 6, 6), meetX, g(meetX));
     return standing(ctx, 'hug', seq([2, 3, 4, 5, 4, 3], m - MEET_T, 0.6, true), meetX, g(meetX));
   }
-  const [anim, fr] = pose(s);
+  // (a new pose shows once it has lasted a moment, so wheels skipping on bumps or a tilt between two pictures don't
+  // flick him back and forth; pedalling goes on as it is)
+  const want = pose(s), now = sc.pose || want;
+  if (want[0] === 'ride' && now[0] === 'ride' || want.join() === now.join()) { sc.pose = want; sc.next = null; }
+  else if (!sc.next || sc.next.p.join() !== want.join()) sc.next = { p: want, t: s.t };
+  else if (s.t - sc.next.t > 0.09) { sc.pose = want; sc.next = null; }
+  const [anim, fr] = sc.pose || want;
   onBike(ctx, s, colour, anim, fr);
 }
 // what the scenes need moved on each frame: Panda running ahead from the start, running along (and away), the bike come
