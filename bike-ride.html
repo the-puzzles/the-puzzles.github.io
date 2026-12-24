@@ -831,14 +831,19 @@ createApp({
     // where the camera heads for: a little behind the bike, further ahead the faster it goes; the ground kept in sight
     // when the bike is up high, as long as the bike is too. (A trail opens with the camera already there, so nothing
     // slides into place.)
+    // (from the middle of the bike to above his helmet, in any pose)
+    const RIDER_TOP = 175;
     function camAim() {
       const mx = (s.rear.x + s.front.x) / 2, my = (s.rear.y + s.front.y) / 2, g = groundAt(s.tr, mx) ?? my + 60;
-      return { x: mx - 260 + s.rear.vx * 0.25, y: Math.min(my - 90, Math.max(my - 270, g - H + 50)) };
+      return { x: mx - 260 + s.rear.vx * 0.25, y: Math.min(my - RIDER_TOP, Math.max(my - 270, g - H + 50)) };
     }
     function frame(ctx) {
       const k = canvasEl.value.width / W;
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const aim = camAim(); cam.x += (aim.x - cam.x) * 0.08; cam.y += (aim.y - cam.y) * 0.08;
+      // (however fast he goes, all of him stays on the screen: his helmet below the top, the wheels above the bottom)
+      const mx = (s.rear.x + s.front.x) / 2, my = (s.rear.y + s.front.y) / 2;
+      cam.x = Math.max(mx - W + 160, Math.min(mx - 120, cam.x)); cam.y = Math.max(my - H + 60, Math.min(my - RIDER_TOP, cam.y));
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
       plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t); people(ctx, s, sc, colour.value);
