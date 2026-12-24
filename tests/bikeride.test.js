@@ -84,6 +84,17 @@ test('every parking box can be stopped in', () => {
     assert.ok(s2.won && s2.parked, L.id + ': parked ' + s2.parked);
   }
 });
+test('every stretch to coast can be coasted: riding on from its flag, and from a standstill there after a crash', () => {
+  for (const L of E.LEVELS) for (const g of L.goals.filter(g => g.kind === 'coast')) {
+    const base = rider();
+    const s = ride(L, s => s.check + 1 === g.flag ? { ...base(s), gas: false, brake: false } : base(s));
+    assert.ok(s.won && !s.pedalled[g.flag], L.id + ': coasting from flag ' + g.flag + ', won ' + s.won);
+    const flags = s.tr.flags, to = g.flag < flags.length ? flags[g.flag].x : s.tr.finish.x;
+    const st = E.newRide(L, flags[g.flag - 1].x - 20), steer = rider(); st.check = g.flag - 1; st.started = true;
+    for (let i = 0; i < 240 * 40 && st.rear.x <= to && !st.crashed; i++) E.step(st, { ...steer(st), gas: false, brake: false });
+    assert.ok(st.rear.x > to, L.id + ': from a standstill at flag ' + g.flag + ' it stops at x ' + Math.round(st.rear.x) + ' of ' + Math.round(to));
+  }
+});
 test('trail ids are unique, and every challenge is one the game knows', () => {
   assert.strictEqual(new Set(E.LEVELS.map(L => L.id)).size, E.LEVELS.length);
   for (const L of E.LEVELS) for (const g of L.goals) assert.ok(g.kind in E.GOALS, L.id + ': ' + g.kind);

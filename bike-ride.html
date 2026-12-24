@@ -212,7 +212,7 @@ function newRide(level, fromX) {
   const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
     check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
-    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, springT: -9, trick: null };
+    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, springT: -9, trick: null };
 }
 const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 // a point of the bike (from the back wheel's middle, the bike flat) where it is now
@@ -282,6 +282,8 @@ function step(s, input) {
     if (vt < TOP_SPEED) { const k = Math.min(GAS * dt * (mud ? MUD_GAS : 1), TOP_SPEED - vt); r.vx += tx * k; r.vy += ty * k; }
   }
   if (input.brake && s.started && !s.won) s.braked = true;
+  // (pedalling counts between which flags it was: the stretch after flag k is k + 1)
+  if (rOn && input.gas && !s.won) s.pedalled[s.check + 1] = true;
   // (← with the bike stopped backs it up, slowly: away from a wall, for another go)
   if (rOn && input.brake && !input.gas && !s.won) {
     const tx = -r.ny, ty = r.nx, vt = r.vx * tx + r.vy * ty;
@@ -346,8 +348,10 @@ function crash(s) { s.crashed = true; s.crashes++; s.crashT = 0; s.events.push('
 function fall(s) {
   for (const w of [s.rear, s.front]) { w.on = false; w.vy += GRAV * STEP; w.vx *= 1 - 2 * STEP; w.x += w.vx * STEP; w.y += w.vy * STEP; collide(s, w); }
   if (s.crashT > CRASH_T) {
-    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, bestStoppie: s.bestStoppie, bestAir: s.bestAir, crashes: s.crashes, braked: s.braked, parked: s.parked };
+    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, bestStoppie: s.bestStoppie, bestAir: s.bestAir, crashes: s.crashes, braked: s.braked, parked: s.parked, pedalled: s.pedalled };
     Object.assign(s, newRide(s.level, from ? from.x - 20 : null), keep, { started: true, airRot: 0, airT: 0 });
+    // (starting again at a flag, the stretch from it can be coasted again)
+    delete s.pedalled[s.check + 1];
     s.lastA = angleOf(s);
     s.events = ['respawn'];
   }
@@ -355,7 +359,7 @@ function fall(s) {
 
 // a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie or a stoppie that
 // long, that long in the air in one jump, no brakes, no crashes, a time (or beating Panda, who runs to the flag in
-// that time), stopping in the parking box
+// that time), stopping in the parking box, from flag k to the next one (or the finish) without pedalling
 const GOALS = {
   gems: { test: s => s.got.every(Boolean) },
   flip: { test: (s, g) => s.flips >= g.n },
@@ -368,6 +372,7 @@ const GOALS = {
   time: { test: (s, g) => s.time <= g.secs },
   race: { test: (s, g) => s.time <= g.secs },
   park: { test: s => s.parked },
+  coast: { test: (s, g) => !s.pedalled[g.flag] },
 };
 const goalsMet = s => (s.level.goals || []).map(g => GOALS[g.kind].test(s, g));
 // the trails, easy to hard ('check' is a flag to start again from)
@@ -390,7 +395,7 @@ const LEVELS = [
     trail: [['flat', 250], ['slope', 300, -110], ['flat', 180], ['step', -12], ['flat', 160], ['step', -12], ['flat', 150], ['check'], ['slope', 350, -150], ['flat', 200], ['step', -14], ['flat', 160], ['step', -14], ['flat', 150], ['check'], ['slope', 300, -120], ['flat', 150], ['slope', 600, 300], ['flat', 200]] },
   { id: 'dwn', par: 10, name: { en: 'Downhill', he: 'ירידה', es: 'Cuesta abajo' },
     tip: { en: 'Down steep slopes and drops: lean back so you don’t go over the bars, and brake if it gets too fast.', he: 'ירידות תלולות ונפילות: נשענים אחורה כדי לא לעוף מעל הכידון, ובולמים אם זה מהיר מדי.', es: 'Bajadas y caídas: inclínate atrás para no salir por encima del manillar, y frena si vas muy rápido.' },
-    gems: [[300, 50], [1000, 50], [2780, 90]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }, { kind: 'nocrash' }],
+    gems: [[300, 50], [1000, 50], [2780, 90]], goals: [{ kind: 'gems' }, { kind: 'nobrake' }, { kind: 'nocrash' }, { kind: 'coast', flag: 2 }],
     trail: [['flat', 200], ['hill', 200, 30], ['flat', 100], ['slope', 400, 160], ['flat', 200], ['step', 40], ['flat', 200], ['check'], ['slope', 300, 140], ['flat', 150], ['gap', 60, 70], ['flat', 250], ['check'], ['slope', 500, 220], ['flat', 250], ['bumps', 400, 16, 3], ['flat', 100], ['step', 50], ['flat', 250]] },
   { id: 'big', par: 10, name: { en: 'The big gap', he: 'הקפיצה הגדולה', es: 'El gran salto' },
     tip: { en: 'Everything at once, and one big jump at the end: come at it fast.', he: 'הכול ביחד, וקפיצה גדולה אחת בסוף: מגיעים אליה מהר.', es: 'Todo junto, y un gran salto al final: llega rápido.' },
@@ -508,7 +513,7 @@ const fmt = t => t.toFixed(1) + 's';
 const SAVE_KEY = 'bikeride-save';
 // what each challenge says
 const GOAL_TEXT = {
-  gems: (g, n) => ({ en: `All ${n} gems`, he: `כל ${n} היהלומים`, es: `Las ${n} gemas` }),
+  gems: (g, L) => ({ en: `All ${L.gems.length} gems`, he: `כל ${L.gems.length} היהלומים`, es: `Las ${L.gems.length} gemas` }),
   flip: g => g.n === 1 ? { en: 'Land a flip', he: 'לנחות סלטה', es: 'Aterriza una voltereta' } : { en: `Land ${g.n} flips`, he: `לנחות ${g.n} סלטות`, es: `Aterriza ${g.n} volteretas` },
   backflip: g => g.n === 1 ? { en: 'Land a backflip', he: 'לנחות סלטה אחורה', es: 'Aterriza una voltereta atrás' } : { en: `Land ${g.n} backflips`, he: `לנחות ${g.n} סלטות אחורה`, es: `Aterriza ${g.n} volteretas atrás` },
   wheelie: g => ({ en: `A ${g.secs} s wheelie`, he: `ווילי של ${g.secs} שניות`, es: `Caballito de ${g.secs} s` }),
@@ -518,7 +523,10 @@ const GOAL_TEXT = {
   nocrash: () => ({ en: 'No crashes', he: 'בלי נפילות', es: 'Sin caídas' }),
   race: g => ({ en: `Beat Panda to the finish (${g.secs} s)`, he: `להקדים את פנדה לסיום (${g.secs} שניות)`, es: `Gana a Panda hasta la meta (${g.secs} s)` }),
   park: () => ({ en: 'Stop in the parking box', he: 'לעצור בתוך ריבוע החנייה', es: 'Para en el recuadro de aparcar' }),
-
+  coast: (g, L) => {
+    const last = g.flag >= L.trail.filter(p => p[0] === 'check').length;
+    return { en: `Flag ${g.flag} → ${last ? 'finish' : 'flag ' + (g.flag + 1)} without pedalling`, he: `מדגל ${g.flag} עד ${last ? 'הסיום' : 'דגל ' + (g.flag + 1)} בלי לדווש`, es: `De la bandera ${g.flag} a ${last ? 'la meta' : 'la bandera ' + (g.flag + 1)} sin pedalear` };
+  },
   time: g => ({ en: `Under ${g.secs} s`, he: `פחות מ־${g.secs} שניות`, es: `En menos de ${g.secs} s` }),
 };
 
@@ -598,6 +606,7 @@ function flags(ctx, s) {
     const y = groundAt(s.tr, f.x), passed = i <= s.check;
     ctx.fillStyle = '#d1d5db'; ctx.fillRect(f.x - 1.5, y - 54, 3, 54);
     ctx.fillStyle = passed ? '#22c55e' : '#f97316'; ctx.beginPath(); ctx.moveTo(f.x + 1.5, y - 54); ctx.lineTo(f.x + 28, y - 46); ctx.lineTo(f.x + 1.5, y - 38); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(i + 1, f.x + 10, y - 42);
   });
   // (the finish arch, its left post on the line)
   const f = s.tr.finish, y = groundAt(s.tr, f.x);
@@ -904,7 +913,7 @@ createApp({
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
     const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value }));
-    const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value].gems.length)[lang.value];
+    const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value])[lang.value];
     let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0;
     const tip = () => LEVELS[level.value].tip[lang.value];
     // (he walks up and gets on when a trail is opened, not each time it's restarted; Panda joins him on half the rides)
