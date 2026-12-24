@@ -212,7 +212,7 @@ function newRide(level, fromX) {
   const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
     check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
-    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, braked: false, springT: -9, trick: null };
+    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, springT: -9, trick: null };
 }
 const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 // a point of the bike (from the back wheel's middle, the bike flat) where it is now
@@ -316,7 +316,8 @@ function step(s, input) {
   if (r.x > s.tr.finish.x) { s.won = true; s.events.push('win'); }
 }
 // flips, counted when they land on their wheels: how far round the bike has turned since it left the ground (most of
-// a turn is enough); and how long they've kept the front wheel up
+// a turn is enough); the longest they've been in the air in one go; and how long they've kept the front wheel up (or
+// the back one)
 function tricks(s, air, rOn, fOn) {
   const a = angleOf(s);
   let d = a - s.lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
@@ -324,34 +325,40 @@ function tricks(s, air, rOn, fOn) {
   if (air) { s.airT += STEP; s.airRot += d; }
   else {
     const n = Math.floor((Math.abs(s.airRot) + 0.9) / (2 * Math.PI));
+    if (s.airT > s.bestAir) s.bestAir = s.airT;
     if (n > 0 && s.airT > 0.3) { s.flips += n; if (s.airRot < 0) s.backflips += n; s.trick = { what: s.airRot < 0 ? 'backflip' : 'frontflip', n, t: s.t }; s.events.push('flip'); }
     s.airT = 0; s.airRot = 0;
   }
   if (rOn && !fOn && a - Math.atan2(s.rear.nx, -s.rear.ny) < -0.15) { s.wheelieT += STEP; s.bestWheelie = Math.max(s.bestWheelie, s.wheelieT); }
   else s.wheelieT = 0;
+  if (fOn && !rOn && a - Math.atan2(s.front.nx, -s.front.ny) > 0.15) { s.stoppieT += STEP; s.bestStoppie = Math.max(s.bestStoppie, s.stoppieT); }
+  else s.stoppieT = 0;
 }
 // (how long they lie there: long enough for him to pick himself up)
 const CRASH_T = 1.6;
-function crash(s) { s.crashed = true; s.crashT = 0; s.events.push('crash'); }
+function crash(s) { s.crashed = true; s.crashes++; s.crashT = 0; s.events.push('crash'); }
 // after a crash the bike tumbles a moment, then they start again at the last flag
 function fall(s) {
   for (const w of [s.rear, s.front]) { w.on = false; w.vy += GRAV * STEP; w.vx *= 1 - 2 * STEP; w.x += w.vx * STEP; w.y += w.vy * STEP; collide(s, w); }
   if (s.crashT > CRASH_T) {
-    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, braked: s.braked };
+    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, bestStoppie: s.bestStoppie, bestAir: s.bestAir, crashes: s.crashes, braked: s.braked };
     Object.assign(s, newRide(s.level, from ? from.x - 20 : null), keep, { started: true, airRot: 0, airT: 0 });
     s.lastA = angleOf(s);
     s.events = ['respawn'];
   }
 }
 
-// a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie that long, no
-// brakes, a time
+// a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie or a stoppie that
+// long, that long in the air in one jump, no brakes, no crashes, a time
 const GOALS = {
   gems: { test: s => s.got.every(Boolean) },
   flip: { test: (s, g) => s.flips >= g.n },
   backflip: { test: (s, g) => s.backflips >= g.n },
   wheelie: { test: (s, g) => s.bestWheelie >= g.secs },
+  stoppie: { test: (s, g) => s.bestStoppie >= g.secs },
+  air: { test: (s, g) => s.bestAir >= g.secs },
   nobrake: { test: s => !s.braked },
+  nocrash: { test: s => !s.crashes },
   time: { test: (s, g) => s.time <= g.secs },
 };
 const goalsMet = s => (s.level.goals || []).map(g => GOALS[g.kind].test(s, g));
@@ -465,11 +472,14 @@ const fmt = t => t.toFixed(1) + 's';
 const SAVE_KEY = 'bikeride-save';
 // what each challenge says
 const GOAL_TEXT = {
-  gems: () => ({ en: 'All 3 gems', he: 'כל 3 היהלומים', es: 'Las 3 gemas' }),
+  gems: (g, n) => ({ en: `All ${n} gems`, he: `כל ${n} היהלומים`, es: `Las ${n} gemas` }),
   flip: g => g.n === 1 ? { en: 'Land a flip', he: 'לנחות סלטה', es: 'Aterriza una voltereta' } : { en: `Land ${g.n} flips`, he: `לנחות ${g.n} סלטות`, es: `Aterriza ${g.n} volteretas` },
   backflip: g => g.n === 1 ? { en: 'Land a backflip', he: 'לנחות סלטה אחורה', es: 'Aterriza una voltereta atrás' } : { en: `Land ${g.n} backflips`, he: `לנחות ${g.n} סלטות אחורה`, es: `Aterriza ${g.n} volteretas atrás` },
   wheelie: g => ({ en: `A ${g.secs} s wheelie`, he: `ווילי של ${g.secs} שניות`, es: `Caballito de ${g.secs} s` }),
+  stoppie: g => ({ en: `A ${g.secs} s stoppie`, he: `סטופי של ${g.secs} שניות`, es: `Stoppie de ${g.secs} s` }),
+  air: g => ({ en: `${g.secs} s in the air in one jump`, he: `${g.secs} שניות באוויר בקפיצה אחת`, es: `${g.secs} s en el aire en un salto` }),
   nobrake: () => ({ en: 'No brakes', he: 'בלי בלמים', es: 'Sin frenar' }),
+  nocrash: () => ({ en: 'No crashes', he: 'בלי נפילות', es: 'Sin caídas' }),
   time: g => ({ en: `Under ${g.secs} s`, he: `פחות מ־${g.secs} שניות`, es: `En menos de ${g.secs} s` }),
 };
 
@@ -808,7 +818,7 @@ createApp({
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
     const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value }));
-    const goalText = g => GOAL_TEXT[g.kind](g)[lang.value];
+    const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value].gems.length)[lang.value];
     let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0;
     const tip = () => LEVELS[level.value].tip[lang.value];
     // (he walks up and gets on when a trail is opened, not each time it's restarted; Panda joins him on half the rides)

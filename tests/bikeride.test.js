@@ -7,7 +7,7 @@ let code = html.split('<script>').pop();
 code = code.slice(0, code.indexOf('const { createApp'));
 const ctx = { Image: class {}, window: {}, document: {} };
 vm.createContext(ctx);
-vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, BASE };', ctx);
+vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, GOALS, BASE };', ctx);
 const E = ctx.E;
 function rider() {
   let prevA = 0;
@@ -35,6 +35,8 @@ test('every trail can be ridden to the finish without a crash, within its par, c
     assert.ok(s.won, L.id + ' (' + L.name.en + '): stopped at x ' + Math.round(s.rear.x) + (s.crashed ? ', crashed' : ''));
     assert.ok(L.par >= s.time, L.id + ': par ' + L.par + ' but the ride takes ' + s.time.toFixed(1) + ' s');
     assert.ok(s.got.every(Boolean), L.id + ': gems collected ' + s.got.map(Number).join(''));
+    for (const g of L.goals) if (g.kind === 'air') assert.ok(s.bestAir >= g.secs, L.id + ': ' + g.secs + ' s in the air asked, the test rider manages ' + s.bestAir.toFixed(2));
+    for (const g of L.goals) if (g.kind === 'time') assert.ok(g.secs >= s.time, L.id + ': under ' + g.secs + ' s asked, the test rider takes ' + s.time.toFixed(1));
   }
 });
 test('no gem is collected before the bike moves: each one is out on the trail', () => {
@@ -59,7 +61,16 @@ test('flips off the springs land, and count', () => {
     if (dir < 0) assert.ok(E.goalsMet(s).every(Boolean), 'flip school challenges met');
   }
 });
+test('a stoppie can be held for as long as the trails ask', () => {
+  const s = E.newRide({ trail: [['flat', 3000]], gems: [], goals: [] });
+  for (let i = 0; i < 240 * 6 && !s.crashed; i++) {
+    const fast = Math.hypot(s.rear.vx, s.rear.vy) >= 350 || s.t > 1.5;
+    E.step(s, !fast ? { gas: true } : E.angleOf(s) > 0.5 ? { brake: true } : { brake: true, fwd: true });
+  }
+  const most = Math.max(...E.LEVELS.flatMap(L => L.goals.filter(g => g.kind === 'stoppie').map(g => g.secs)));
+  assert.ok(!s.crashed && s.bestStoppie >= most, 'stoppie held ' + s.bestStoppie.toFixed(2) + ' s, trails ask ' + most);
+});
 test('trail ids are unique, and every challenge is one the game knows', () => {
   assert.strictEqual(new Set(E.LEVELS.map(L => L.id)).size, E.LEVELS.length);
-  for (const L of E.LEVELS) for (const g of L.goals) assert.ok(['gems', 'flip', 'backflip', 'wheelie', 'nobrake', 'time'].includes(g.kind), L.id + ': ' + g.kind);
+  for (const L of E.LEVELS) for (const g of L.goals) assert.ok(g.kind in E.GOALS, L.id + ': ' + g.kind);
 });
