@@ -7,7 +7,7 @@ let code = html.split('<script>').pop();
 code = code.slice(0, code.indexOf('const { createApp'));
 const ctx = { Image: class {}, window: {}, document: {} };
 vm.createContext(ctx);
-vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, GOALS, BASE };', ctx);
+vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, GOALS, BASE, WHEEL_R };', ctx);
 const E = ctx.E;
 function rider() {
   let prevA = 0;
@@ -69,6 +69,20 @@ test('a stoppie can be held for as long as the trails ask', () => {
   }
   const most = Math.max(...E.LEVELS.flatMap(L => L.goals.filter(g => g.kind === 'stoppie').map(g => g.secs)));
   assert.ok(!s.crashed && s.bestStoppie >= most, 'stoppie held ' + s.bestStoppie.toFixed(2) + ' s, trails ask ' + most);
+});
+test('every parking box can be stopped in', () => {
+  for (const L of E.LEVELS.filter(L => L.goals.some(g => g.kind === 'park'))) {
+    const base = rider(), s = E.newRide(L), z = s.tr.zones.find(z => z.kind === 'park'), mid = (z.x0 + z.x1) / 2;
+    assert.ok(z.x1 - z.x0 >= E.BASE + 2 * E.WHEEL_R + 40, L.id + ': the box is too short for the bike');
+    const s2 = ride(L, s => {
+      const mx = (s.rear.x + s.front.x) / 2, v = s.rear.vx;
+      if (s.parked || mx < z.x0 - 600 || mx > z.x1 + 100) return base(s);
+      // (brake to stop on its middle; stopped off it, creep forward or back up)
+      if (Math.abs(v) < 3 && Math.abs(mx - mid) > 20) return mx < mid ? { gas: true } : { brake: true };
+      return mx + Math.max(0, v) * v / 1400 >= mid - 10 || mx > mid ? { brake: true } : base(s);
+    });
+    assert.ok(s2.won && s2.parked, L.id + ': parked ' + s2.parked);
+  }
 });
 test('trail ids are unique, and every challenge is one the game knows', () => {
   assert.strictEqual(new Set(E.LEVELS.map(L => L.id)).size, E.LEVELS.length);
