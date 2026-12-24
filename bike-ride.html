@@ -349,7 +349,8 @@ function fall(s) {
 }
 
 // a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie or a stoppie that
-// long, that long in the air in one jump, no brakes, no crashes, a time
+// long, that long in the air in one jump, no brakes, no crashes, a time (or beating Panda, who runs to the flag in
+// that time)
 const GOALS = {
   gems: { test: s => s.got.every(Boolean) },
   flip: { test: (s, g) => s.flips >= g.n },
@@ -360,6 +361,7 @@ const GOALS = {
   nobrake: { test: s => !s.braked },
   nocrash: { test: s => !s.crashes },
   time: { test: (s, g) => s.time <= g.secs },
+  race: { test: (s, g) => s.time <= g.secs },
 };
 const goalsMet = s => (s.level.goals || []).map(g => GOALS[g.kind].test(s, g));
 // the trails, easy to hard ('check' is a flag to start again from)
@@ -374,7 +376,7 @@ const LEVELS = [
     trail: [['flat', 250], ['slope', 400, -90], ['flat', 150], ['slope', 400, 90], ['hill', 500, 90], ['check'], ['flat', 150], ['slope', 350, -120], ['hill', 300, 40], ['slope', 450, 120], ['flat', 200], ['bumps', 600, 26, 5]] },
   { id: 'jmp', par: 8, name: { en: 'Little jumps', he: 'קפיצות קטנות', es: 'Saltitos' },
     tip: { en: 'Keep pedalling over the ramps. In the air, lean so both wheels land together.', he: 'ממשיכים לדווש על הרמפות. באוויר נשענים כך ששני הגלגלים ינחתו יחד.', es: 'Sigue pedaleando en las rampas. En el aire, inclínate para que las dos ruedas toquen el suelo a la vez.' },
-    gems: [[260, 50], [1010, 120], [2440, 78]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 10 }, { kind: 'air', secs: 0.5 }],
+    gems: [[260, 50], [1010, 120], [2440, 78]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 10 }, { kind: 'air', secs: 0.5 }],
     trail: [['flat', 300], ['ramp', 120, 30], ['gap', 80, 30], ['flat', 250], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['flat', 150], ['ramp', 150, 45], ['gap', 150, 45], ['flat', 200], ['bumps', 300, 20, 2], ['ramp', 150, 50], ['gap', 160, 50], ['flat', 200]] },
   { id: 'mtn', par: 11, name: { en: 'Up the mountain', he: 'במעלה ההר', es: 'Montaña arriba' },
     tip: { en: 'Steep climbs and steps. Lean forward on the way up; go steady over the steps.', he: 'עליות תלולות ומדרגות. בעלייה נשענים קדימה; על המדרגות רוכבים לאט ובזהירות.', es: 'Subidas empinadas y escalones. Inclínate adelante al subir; pasa los escalones con calma.' },
@@ -386,12 +388,12 @@ const LEVELS = [
     trail: [['flat', 200], ['hill', 200, 30], ['flat', 100], ['slope', 400, 160], ['flat', 200], ['step', 40], ['flat', 200], ['check'], ['slope', 300, 140], ['flat', 150], ['gap', 60, 70], ['flat', 250], ['check'], ['slope', 500, 220], ['flat', 250], ['bumps', 400, 16, 3], ['flat', 100], ['step', 50], ['flat', 250]] },
   { id: 'big', par: 10, name: { en: 'The big gap', he: 'הקפיצה הגדולה', es: 'El gran salto' },
     tip: { en: 'Everything at once, and one big jump at the end: come at it fast.', he: 'הכול ביחד, וקפיצה גדולה אחת בסוף: מגיעים אליה מהר.', es: 'Todo junto, y un gran salto al final: llega rápido.' },
-    gems: [[230, 50], [885, 88], [2350, 95]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 11 }, { kind: 'nocrash' }],
+    gems: [[230, 50], [885, 88], [2350, 95]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 11 }, { kind: 'nocrash' }],
     trail: [['flat', 250], ['hill', 400, 70], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 150], ['check'], ['slope', 300, -120], ['flat', 180], ['step', -12], ['flat', 150], ['slope', 400, 200], ['check'], ['flat', 500], ['ramp', 180, 60], ['gap', 210, 60], ['flat', 300]] },
 
   { id: 'tbl', par: 9, name: { en: 'Tabletops', he: 'שולחנות', es: 'Mesas' },
     tip: { en: 'Up, along the top, and down the other side. Too fast and you fly off the end: brake (←) on top if you need to.', he: 'עולים, נוסעים לאורך החלק העליון ויורדים מהצד השני. מהר מדי ועפים מהקצה: אפשר לבלום (←) למעלה.', es: 'Sube, recorre la parte de arriba y baja por el otro lado. Si vas muy rápido sales volando: frena (←) arriba si hace falta.' },
-    gems: [[230, 50], [1610, 90], [1850, 110]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 10 }, { kind: 'air', secs: 0.6 }],
+    gems: [[230, 50], [1610, 90], [1850, 110]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 10 }, { kind: 'air', secs: 0.6 }],
     trail: [['flat', 250], ['ramp', 120, 40], ['flat', 160], ['slope', 160, 40], ['flat', 200], ['ramp', 140, 60], ['flat', 200], ['slope', 200, 60], ['check'], ['flat', 200], ['ramp', 150, 80], ['flat', 140], ['slope', 220, 80], ['flat', 150], ['ramp', 120, 50], ['flat', 100], ['slope', 160, 50], ['flat', 200]] },
   { id: 'log', par: 10, name: { en: 'Over the logs', he: 'מעל הגזעים', es: 'Sobre los troncos' },
     tip: { en: 'Logs across the path. A little wheelie (↑) gets the front wheel over each one.', he: 'גזעים על השביל. ווילי קטן (↑) מעביר את הגלגל הקדמי מעל כל אחד.', es: 'Troncos en el camino. Un caballito (↑) pequeño pasa la rueda delantera por encima de cada uno.' },
@@ -399,7 +401,7 @@ const LEVELS = [
     trail: [['flat', 250], ['bumps', 40, 14, 1], ['flat', 200], ['bumps', 44, 16, 1], ['flat', 160], ['bumps', 44, 16, 1], ['flat', 120], ['bumps', 48, 18, 1], ['check'], ['flat', 200], ['hill', 300, 40], ['flat', 120], ['bumps', 48, 18, 1], ['flat', 90], ['bumps', 48, 18, 1], ['flat', 90], ['bumps', 52, 20, 1], ['flat', 250]] },
   { id: 'dbl', par: 10, name: { en: 'Doubles', he: 'כפולות', es: 'Dobles' },
     tip: { en: 'Two jumps in a row: land on the second ramp and keep going.', he: 'שתי קפיצות ברצף: נוחתים על הרמפה השנייה וממשיכים.', es: 'Dos saltos seguidos: aterriza en la segunda rampa y sigue.' },
-    gems: [[475, 80], [1375, 62], [2385, 90]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 11 }, { kind: 'nocrash' }],
+    gems: [[475, 80], [1375, 62], [2385, 90]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 11 }, { kind: 'nocrash' }],
     trail: [['flat', 300], ['ramp', 130, 35], ['gap', 90, 35], ['flat', 60], ['ramp', 110, 30], ['gap', 90, 30], ['flat', 250], ['check'], ['flat', 150], ['ramp', 140, 45], ['gap', 110, 45], ['flat', 50], ['ramp', 120, 40], ['gap', 120, 40], ['flat', 250], ['check'], ['flat', 200], ['ramp', 150, 50], ['gap', 130, 50], ['flat', 60], ['ramp', 120, 30], ['gap', 100, 30], ['flat', 250]] },
   { id: 'cyn', par: 10, name: { en: 'The canyon', he: 'הקניון', es: 'El cañón' },
     tip: { en: 'Down into the canyon and out again: lean back on the drops, forward on the climb out.', he: 'למטה לתוך הקניון ובחזרה החוצה: נשענים אחורה בירידות, וקדימה בעלייה החוצה.', es: 'Baja al cañón y vuelve a salir: inclínate atrás en las caídas y adelante en la subida.' },
@@ -411,11 +413,11 @@ const LEVELS = [
     trail: [['flat', 250], ['bumps', 600, 20, 4], ['flat', 120], ['bumps', 700, 32, 4], ['check'], ['flat', 150], ['bumps', 800, 44, 4], ['flat', 120], ['check'], ['bumps', 900, 56, 4], ['flat', 250]] },
   { id: 'lng', par: 17, name: { en: 'The long way home', he: 'הדרך הארוכה הביתה', es: 'El camino largo a casa' },
     tip: { en: 'A bit of everything, a long way. The flags are your friends.', he: 'קצת מהכול, ודרך ארוכה. הדגלים עוזרים.', es: 'Un poco de todo, y largo. Las banderas te ayudan.' },
-    gems: [[1300, 95], [2930, 50], [4990, 70]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 18 }, { kind: 'nocrash' }],
+    gems: [[1300, 95], [2930, 50], [4990, 70]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 18 }, { kind: 'nocrash' }],
     trail: [['flat', 250], ['hill', 400, 60], ['bumps', 300, 18, 2], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['slope', 350, -130], ['flat', 180], ['step', -12], ['flat', 160], ['bumps', 48, 18, 1], ['flat', 200], ['check'], ['slope', 400, 180], ['flat', 200], ['step', 40], ['flat', 200], ['ramp', 120, 40], ['flat', 150], ['slope', 160, 40], ['check'], ['flat', 250], ['bumps', 700, 34, 4], ['flat', 200], ['ramp', 170, 55], ['gap', 190, 55], ['flat', 300]] },
   { id: 'str', par: 7, name: { en: 'Gem hunt', he: 'ציד יהלומים', es: 'A por las gemas' },
     tip: { en: 'Gems everywhere: up high, over a jump. A spring throws you up to the high ones.', he: 'יהלומים בכל מקום: למעלה, מעל קפיצה. קפיץ זורק אתכם למעלה אל הגבוהים.', es: 'Gemas por todas partes: en lo alto, sobre un salto. Un muelle te lanza hacia las altas.' },
-    gems: [[440, 260], [1690, 180], [2325, 262]], goals: [{ kind: 'gems' }, { kind: 'time', secs: 9 }, { kind: 'air', secs: 1.2 }],
+    gems: [[440, 260], [1690, 180], [2325, 262]], goals: [{ kind: 'gems' }, { kind: 'race', secs: 9 }, { kind: 'air', secs: 1.2 }],
     trail: [['flat', 250], ['spring', 80], ['flat', 350], ['hill', 300, 40], ['check'], ['flat', 150], ['boost', 200], ['ramp', 150, 50], ['gap', 200, 50], ['flat', 250], ['check'], ['flat', 150], ['spring', 80], ['flat', 400]] },
   { id: 'mud', par: 13, name: { en: 'Mud season', he: 'עונת הבוץ', es: 'Temporada de barro' },
     tip: { en: 'Mud slows you right down: come at it fast, and don’t stop in it before a climb. The orange strips speed you up.', he: 'בוץ מאט מאוד: מגיעים אליו מהר, ולא עוצרים בו לפני עלייה. הפסים הכתומים מאיצים.', es: 'El barro te frena mucho: llega rápido y no te pares en él antes de una subida. Las franjas naranjas te aceleran.' },
@@ -435,7 +437,7 @@ const LEVELS = [
     trail: [['flat', 250], ['boost', 200], ['ramp', 160, 60], ['gap', 250, 60], ['flat', 250], ['check'], ['flat', 100], ['hill', 300, 50], ['boost', 200], ['ramp', 200, 80], ['gap', 300, 80], ['flat', 300], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 270, 40], ['flat', 350]] },
   { id: 'grd', par: 13, name: { en: 'The grand tour', he: 'הסיבוב הגדול', es: 'La gran vuelta' },
     tip: { en: 'Everything you’ve learned, one trail. Good luck!', he: 'כל מה שלמדתם, במסלול אחד. בהצלחה!', es: 'Todo lo que has aprendido, en un solo camino. ¡Suerte!' },
-    gems: [[1140, 72], [1730, 235], [3150, 255]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 1 }, { kind: 'time', secs: 16 }],
+    gems: [[1140, 72], [1730, 235], [3150, 255]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 1 }, { kind: 'race', secs: 16 }],
     trail: [['flat', 250], ['hill', 300, 50], ['mud', 200], ['boost', 150], ['ramp', 140, 50], ['gap', 200, 50], ['flat', 200], ['check'], ['bumps', 48, 18, 1], ['flat', 150], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['check'], ['slope', 400, 200], ['flat', 200], ['step', 40], ['flat', 150], ['check'], ['flat', 100], ['spring', 80], ['flat', 400], ['check'], ['boost', 200], ['ramp', 180, 60], ['gap', 230, 60], ['flat', 300]] },
 
   { id: 'frs', par: 23, name: { en: 'Forest run', he: 'ריצה ביער', es: 'Por el bosque' },
@@ -448,7 +450,7 @@ const LEVELS = [
     trail: [['flat', 300], ['slope', 400, -100], ['flat', 200], ['step', -12], ['flat', 180], ['slope', 400, -140], ['flat', 250], ['check'], ['hill', 300, 40], ['flat', 150], ['hill', 300, 50], ['flat', 200], ['slope', 300, 80], ['flat', 150], ['slope', 350, -110], ['flat', 250], ['check'], ['bumps', 500, 24, 3], ['flat', 200], ['step', 30], ['flat', 200], ['step', 30], ['flat', 250], ['check'], ['slope', 400, -100], ['flat', 200], ['hill', 400, 60], ['flat', 150], ['slope', 600, 260], ['flat', 300], ['bumps', 400, 16, 3], ['flat', 250]] },
   { id: 'pmp', par: 20, name: { en: 'Pump track', he: 'מסלול פאמפ', es: 'Pump track' },
     tip: { en: 'Rollers and tables one after another. Lean back off each top to fly further.', he: 'גלים ושולחנות אחד אחרי השני. נשענים אחורה בכל פסגה כדי לעוף רחוק יותר.', es: 'Rodillos y mesas uno tras otro. Inclínate atrás en cada cresta para volar más lejos.' },
-    gems: [[470, 68], [2800, 84], [3720, 136], [5940, 78], [6620, 77]], goals: [{ kind: 'gems' }, { kind: 'air', secs: 0.7 }, { kind: 'time', secs: 23 }],
+    gems: [[470, 68], [2800, 84], [3720, 136], [5940, 78], [6620, 77]], goals: [{ kind: 'gems' }, { kind: 'air', secs: 0.7 }, { kind: 'race', secs: 23 }],
     trail: [['flat', 300], ['bumps', 600, 26, 3], ['flat', 100], ['ramp', 140, 50], ['flat', 180], ['slope', 180, 50], ['check'], ['flat', 150], ['bumps', 800, 30, 4], ['flat', 100], ['ramp', 150, 60], ['flat', 200], ['slope', 200, 60], ['check'], ['flat', 120], ['boost', 150], ['ramp', 150, 55], ['gap', 200, 55], ['flat', 200], ['bumps', 600, 28, 3], ['check'], ['flat', 150], ['ramp', 140, 50], ['flat', 120], ['slope', 160, 50], ['flat', 80], ['ramp', 140, 50], ['flat', 120], ['slope', 160, 50], ['flat', 150], ['check'], ['bumps', 900, 34, 4], ['flat', 100], ['boost', 150], ['ramp', 160, 60], ['gap', 230, 60], ['flat', 300]] },
   { id: 'qry', par: 18, name: { en: 'The quarry', he: 'המחצבה', es: 'La cantera' },
     tip: { en: 'Springs, walls and deep gaps. Up high, there’s time for a flip or two.', he: 'קפיצים, קירות ובורות עמוקים. למעלה יש זמן לסלטה או שתיים.', es: 'Muelles, muros y huecos profundos. Allá arriba hay tiempo para una voltereta o dos.' },
@@ -456,11 +458,11 @@ const LEVELS = [
     trail: [['flat', 300], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['check'], ['flat', 100], ['boost', 150], ['ramp', 160, 50], ['gap', 260, 80], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -120], ['flat', 250], ['slope', 400, 200], ['check'], ['flat', 200], ['spring', 60], ['gap', 220, -60], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 240, 40], ['flat', 300], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 350]] },
   { id: 'mrs', par: 21, name: { en: 'Marsh marathon', he: 'מרתון הביצה', es: 'Maratón del pantano' },
     tip: { en: 'A long way through the marsh. Save your speed for the mud, and use every orange strip.', he: 'דרך ארוכה בביצה. שומרים על המהירות לקראת הבוץ, ומנצלים כל פס כתום.', es: 'Un largo camino por el pantano. Guarda la velocidad para el barro y aprovecha cada franja naranja.' },
-    gems: [[900, 69], [1710, 58], [2930, 76], [3970, 98], [5630, 66]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }, { kind: 'time', secs: 23 }],
+    gems: [[900, 69], [1710, 58], [2930, 76], [3970, 98], [5630, 66]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }, { kind: 'race', secs: 23 }],
     trail: [['flat', 300], ['mud', 200], ['flat', 150], ['hill', 300, 40], ['boost', 150], ['mud', 250], ['flat', 200], ['check'], ['slope', 300, 80], ['mud', 300], ['boost', 150], ['slope', 300, -90], ['flat', 200], ['check'], ['bumps', 400, 18, 3], ['mud', 200], ['flat', 100], ['boost', 150], ['ramp', 130, 40], ['gap', 130, 40], ['flat', 200], ['check'], ['mud', 250], ['flat', 100], ['mud', 250], ['boost', 150], ['slope', 300, -110], ['flat', 200], ['hill', 300, 40], ['mud', 200], ['flat', 300]] },
   { id: 'epc', par: 27, name: { en: 'The epic', he: 'האפוס', es: 'La épica' },
     tip: { en: 'The longest trail of all: every kind of ground, and flags all the way. Take a breath and go!', he: 'המסלול הכי ארוך: כל סוגי השטח, ודגלים לאורך כל הדרך. נושמים עמוק ויוצאים!', es: 'El camino más largo: todo tipo de terreno, y banderas por todas partes. ¡Respira hondo y adelante!' },
-    gems: [[1210, 85], [2360, 269], [4410, 121], [5930, 256], [7260, 56], [8120, 268]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 2 }, { kind: 'nocrash' }, { kind: 'time', secs: 30 }],
+    gems: [[1210, 85], [2360, 269], [4410, 121], [5930, 256], [7260, 56], [8120, 268]], goals: [{ kind: 'gems' }, { kind: 'flip', n: 2 }, { kind: 'nocrash' }, { kind: 'race', secs: 30 }],
     trail: [['flat', 300], ['hill', 400, 60], ['bumps', 48, 18, 1], ['flat', 200], ['ramp', 140, 40], ['gap', 120, 40], ['flat', 200], ['check'], ['slope', 350, -130], ['flat', 180], ['step', -12], ['flat', 200], ['spring', 80], ['flat', 450], ['check'], ['slope', 500, 220], ['flat', 250], ['mud', 200], ['flat', 150], ['boost', 250], ['ramp', 160, 60], ['gap', 230, 60], ['flat', 250], ['check'], ['bumps', 800, 36, 4], ['flat', 200], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['slope', 400, 200], ['check'], ['flat', 150], ['ramp', 120, 50], ['flat', 150], ['slope', 160, 50], ['flat', 150], ['bumps', 48, 18, 1], ['flat', 100], ['bumps', 52, 20, 1], ['flat', 200], ['check'], ['flat', 100], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 240, 40], ['flat', 350]] },
 ];
 const COLOURS = [
@@ -482,6 +484,8 @@ const STRINGS = {
   resetAsk: { en: 'Clear every trail\'s stars, best times and challenges, and lock the trails again?', he: 'למחוק את הכוכבים, השיאים והאתגרים של כל המסלולים ולנעול אותם שוב?', es: '¿Borrar las estrellas, los récords y los retos de todos los recorridos y volver a bloquearlos?' },
   crash: { en: 'Oops! Back to the last flag…', he: 'אופס! חוזרים לדגל האחרון…', es: '¡Uy! Vuelta a la última bandera…' },
   check: { en: 'Flag! A crash starts you here now.', he: 'דגל! מעכשיו נפילה מחזירה לכאן.', es: '¡Bandera! Si te caes, empiezas aquí.' },
+  pandaFirst: { en: 'Panda got to the finish first!', he: 'פנדה הגיעה ראשונה לסיום!', es: '¡Panda llegó primero a la meta!' },
+  panda: { en: 'Panda', he: 'פנדה', es: 'Panda' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
   backflip: { en: 'Backflip!', he: 'סלטה אחורה!', es: '¡Voltereta atrás!' },
   frontflip: { en: 'Frontflip!', he: 'סלטה קדימה!', es: '¡Voltereta adelante!' },
@@ -505,6 +509,8 @@ const GOAL_TEXT = {
   air: g => ({ en: `${g.secs} s in the air in one jump`, he: `${g.secs} שניות באוויר בקפיצה אחת`, es: `${g.secs} s en el aire en un salto` }),
   nobrake: () => ({ en: 'No brakes', he: 'בלי בלמים', es: 'Sin frenar' }),
   nocrash: () => ({ en: 'No crashes', he: 'בלי נפילות', es: 'Sin caídas' }),
+  race: g => ({ en: `Beat Panda to the finish (${g.secs} s)`, he: `להקדים את פנדה לסיום (${g.secs} שניות)`, es: `Gana a Panda hasta la meta (${g.secs} s)` }),
+
   time: g => ({ en: `Under ${g.secs} s`, he: `פחות מ־${g.secs} שניות`, es: `En menos de ${g.secs} s` }),
 };
 
@@ -667,11 +673,15 @@ function people(ctx, s, sc, colour) {
   const f = s.tr.finish, standX = s.rear.x + STAND_AT;
   if (sc.pal) { const p = sc.pal; panda(ctx, p.air ? 'dogJump' : 'dogRun', p.air ? 1 : Math.floor(p.d / 22) % 6, p.x, p.y); }
   const e = sc.end, stopped = e && e.stopT != null, a = stopped ? s.t - e.stopT : 0, meetX = s.rear.x + MEET_AT;
-  const meet = stopped && a > DISMOUNT_T + CHEER_T && e.px <= meetX + PANDA_MEET + 1;
+  const meet = stopped && a > DISMOUNT_T + CHEER_T && Math.abs(e.px - meetX - PANDA_MEET) < 1;
   if (!stopped) {
     const x = f.x + PANDA_AT;
-    if (!sc.pal) panda(ctx, 'dogStart', s.rear.x > f.x - 450 ? seq(PANDA_EAGER, s.t, 0.25, true) : seq(PANDA_WAIT, s.t, 0.4, true), x, g(x), true);
-  } else if (!meet) panda(ctx, 'dogRun', Math.floor(a * 9) % 6, e.px, g(e.px), true);
+    const r = sc.race;
+    if (r && !sc.intro && r.x < x) {
+      if (!s.started) panda(ctx, 'dogStart', seq(PANDA_EAGER, s.t, 0.2, true), r.x0, g(r.x0));
+      else panda(ctx, r.air ? 'dogJump' : 'dogRun', r.air ? 1 : Math.floor(r.d / 22) % 6, r.x, r.y);
+    } else if (!sc.pal) panda(ctx, 'dogStart', s.rear.x > f.x - 450 ? seq(PANDA_EAGER, s.t, 0.25, true) : seq(PANDA_WAIT, s.t, 0.4, true), x, g(x), true);
+  } else if (!meet) panda(ctx, 'dogRun', Math.floor(a * 9) % 6, e.px, g(e.px), e.px > meetX + PANDA_MEET);
   if (sc.intro) {
     const t = s.t - sc.intro.t, px = s.rear.x + 210;
     panda(ctx, 'dogStart', t < WALK_T ? 0 : t < WALK_T + HELMET_T ? seq([1, 2], t - WALK_T, 0.5) : seq(PANDA_EAGER, t, 0.2, true), px, g(px));
@@ -708,14 +718,39 @@ function people(ctx, s, sc, colour) {
   const [anim, fr] = sc.pose || want;
   onBike(ctx, s, colour, anim, fr, anim === 'ride' ? sinkOf(s) : 0);
 }
+// on a trail with a race, Panda runs from beside him at the start to the finish in the race's time, at one steady
+// pace, jumping the gaps. Her clock is his until he finishes, then goes on
+function raceAt(s, sc) {
+  const r = sc.race, f = s.tr.finish.x, rt = s.time + (sc.end ? s.t - sc.end.t : 0);
+  return { rt, x: Math.min(f + PANDA_AT, r.x0 + (f - r.x0) * rt / r.secs) };
+}
+function raceGround(tr, x) {
+  const g = groundAt(tr, x); if (g != null) return { y: g, gap: false };
+  const a = tr.runs.filter(r => r[r.length - 1][0] < x).pop(), b = tr.runs.find(r => r[0][0] > x);
+  if (!a || !b) return { y: tr.bottom, gap: true };
+  const [ax, ay] = a[a.length - 1], [bx, by] = b[0], u = (x - ax) / (bx - ax);
+  return { y: ay + (by - ay) * u - Math.min(120, 40 + (bx - ax) * 0.25) * 4 * u * (1 - u), gap: true };
+}
 // what the scenes need moved on each frame: Panda running ahead from the start, running along (and away), the bike come
 // to a stop at the finish and Panda on her way to him
 function scenes(sc, s, dt, camX) {
   const e = sc.end;
-  if (e && e.stopT == null && (Math.hypot(s.rear.vx, s.rear.vy) < 8 || s.t - e.t > 3)) { e.stopT = s.t; e.px = s.tr.finish.x + PANDA_AT; }
-  if (e && e.stopT != null && s.t - e.stopT > DISMOUNT_T + CHEER_T * 0.5) e.px = Math.max(s.rear.x + MEET_AT + PANDA_MEET, e.px - 300 * dt);
+  if (e && e.stopT == null && (Math.hypot(s.rear.vx, s.rear.vy) < 8 || s.t - e.t > 3)) { e.stopT = s.t; e.px = sc.race ? sc.race.x : s.tr.finish.x + PANDA_AT; }
+  if (e && e.stopT != null) {
+    const to = s.rear.x + MEET_AT + PANDA_MEET;
+    // (still racing behind him, she comes on at a run, from just off the screen if she's far back)
+    if (e.px < to) e.px = Math.min(to, Math.max(e.px, camX - 60) + 450 * dt);
+    else if (s.t - e.stopT > DISMOUNT_T + CHEER_T * 0.5) e.px = Math.max(to, e.px - 300 * dt);
+  }
   if (sc.palAt != null && !sc.pal && s.time > sc.palAt && !s.crashed && !s.won && s.rear.vx > 120 && s.rear.x < s.tr.finish.x - 1100) {
     const x = camX - 80, y = groundAt(s.tr, x); if (y != null) { sc.pal = { x, y, vy: 0, d: 0, air: false, t: s.t }; sc.palAt = null; }
+  }
+  if (sc.race && !(e && e.stopT != null)) {
+    const r = sc.race, { x } = raceAt(s, sc), q = raceGround(s.tr, x);
+    // (up a wall she bounds up it rather than being at the top at once)
+    r.y = r.y == null || q.gap || q.y > r.y ? q.y : r.y + (q.y - r.y) * Math.min(1, dt * 14);
+    r.air = q.gap || Math.abs(q.y - r.y) > 12; r.d = (r.d || 0) + Math.max(0, x - (r.x ?? x)); r.x = x;
+    if (!r.told && x >= s.tr.finish.x && !s.won) { r.told = true; sc.pandaFirst = true; }
   }
   const p = sc.pal; if (!p) return;
   // (she keeps up with him a few seconds, then drops back, or home after a crash; with the finish coming up she runs on
@@ -779,6 +814,15 @@ function trickText(ctx, s, T) {
   const text = (word, x, y, size, col) => { ctx.save(); ctx.font = `900 ${size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = col; ctx.strokeText(word, x, y); ctx.fillText(word, x, y); ctx.restore(); };
   if (a < 1.4) { const k = Math.min(1, a * 6) * (1 + 0.15 * Math.max(0, 1 - a * 4)); ctx.globalAlpha = Math.min(1, (1.4 - a) * 3); text((tr.n > 1 ? tr.n + '× ' : '') + T(tr.what), W / 2, 86, Math.round(34 * k), '#fbbf24'); ctx.globalAlpha = 1; }
   if (s.wheelieT > 0.4) text(T('wheelie') + ' ' + s.wheelieT.toFixed(1) + 's', 110, 40, 20, '#86efac');
+}
+// (a tag at the edge of the screen pointing to Panda in a race when she's out of sight)
+function raceTag(ctx, s, sc, cam, T) {
+  const r = sc.race; if (!r || r.x == null || sc.intro || !s.started || sc.end) return;
+  const sx = r.x - cam.x, ahead = sx > W + 10; if (!ahead && sx > -10) return;
+  const label = ahead ? T('panda') + ' ▶' : '◀ ' + T('panda');
+  ctx.save(); ctx.font = 'bold 15px sans-serif'; const w = ctx.measureText(label).width + 18, x = ahead ? W - w - 8 : 8;
+  ctx.fillStyle = 'rgba(13,17,23,0.75)'; ctx.beginPath(); ctx.roundRect(x, 62, w, 26, 13); ctx.fill();
+  ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'left'; ctx.fillText(label, x + 9, 80); ctx.restore();
 }
 function dusts(ctx, list, t) {
   for (const d of list) { const a = t - d.t; if (a > 0.6) continue; ctx.globalAlpha = 0.5 * (1 - a / 0.6); ctx.fillStyle = '#c8a77a'; ctx.beginPath(); ctx.arc(d.x + d.vx * a, d.y - 10 * a, 4 + a * 14, 0, 7); ctx.fill(); }
@@ -848,7 +892,8 @@ createApp({
     const tip = () => LEVELS[level.value].tip[lang.value];
     // (he walks up and gets on when a trail is opened, not each time it's restarted; Panda joins him on half the rides)
     function restart(intro) {
-      s = newRide(LEVELS[level.value]); sc = { intro: intro === true ? { t: 0 } : null, end: null, crash: null, pal: null, palAt: Math.random() < 0.5 ? 3 + Math.random() * 8 : null };
+      const L = LEVELS[level.value], race = L.goals.find(g => g.kind === 'race');
+      s = newRide(L); sc = { intro: intro === true ? { t: 0 } : null, end: null, crash: null, pal: null, palAt: !race && Math.random() < 0.5 ? 3 + Math.random() * 8 : null, race: race ? { x0: s.rear.x + 210, secs: race.secs } : null };
       won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = camAim(); }
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
@@ -884,7 +929,7 @@ createApp({
       ctx.save(); ctx.translate(-cam.x, -cam.y);
       plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t); people(ctx, s, sc, colour.value);
       ctx.restore();
-      trickText(ctx, s, T);
+      trickText(ctx, s, T); raceTag(ctx, s, sc, cam, T);
       if (s.crashed) { ctx.save(); ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#fbbf24'; ctx.strokeText('!', W / 2, 90); ctx.fillText('!', W / 2, 90); ctx.restore(); }
     }
     onMounted(() => {
@@ -897,7 +942,7 @@ createApp({
         const dt = Math.min((now - last) / 1000, 0.1); acc = Math.min(acc + dt, 0.1); last = now;
         let input = { gas: keys.gas || held.gas, brake: keys.brake || held.brake, back: keys.back || held.back, fwd: keys.fwd || held.fwd };
         // (pedalling skips his getting ready)
-        if (sc.intro && (input.gas || s.t - sc.intro.t > WALK_T + HELMET_T + MOUNT_T)) { const x = s.rear.x + 210; sc.intro = null; sc.pal = { x, y: groundAt(s.tr, x), vy: 0, d: 0, air: false, t: s.t, lead: true }; }
+        if (sc.intro && (input.gas || s.t - sc.intro.t > WALK_T + HELMET_T + MOUNT_T)) { const x = s.rear.x + 210; sc.intro = null; if (!sc.race) sc.pal = { x, y: groundAt(s.tr, x), vy: 0, d: 0, air: false, t: s.t, lead: true }; }
         if (sc.intro) input = {};
         while (acc >= STEP) {
           acc -= STEP; step(s, input);
@@ -924,6 +969,7 @@ createApp({
           }
         }
         scenes(sc, s, dt, cam.x);
+        if (sc.pandaFirst) { sc.pandaFirst = false; status.value = T('pandaFirst'); msgUntil = s.t + 2.5; }
         // (the card once he's off the bike and cheering)
         if (sc.end && sc.end.stopT != null && !won.value && sc.end.meetT && s.t - sc.end.meetT > MEET_T) won.value = true;
         if (msgUntil && s.t > msgUntil) { msgUntil = 0; status.value = tip(); }
