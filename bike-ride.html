@@ -120,6 +120,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
   </div>
   <div class="tools">
     <button class="btn alt" @click="restart">↻ {{ T('restart') }}</button>
+    <button class="btn alt" @click="resetStars">✕ {{ T('resetStars') }}</button>
     <span v-for="c in COLOURS" :key="c.id" class="sw" :class="{on: colour === c.id}" :style="{background: c.hex}" :title="c.name[lang]" @click="setColour(c.id)"></span>
   </div>
   <div class="keys" v-if="!touch"><kbd>→</kbd> {{ T('kGas') }} · <kbd>←</kbd> {{ T('kBrake') }} · <kbd>↑</kbd> {{ T('kBack') }} · <kbd>↓</kbd> {{ T('kFwd') }} · <kbd>R</kbd> {{ T('restart') }}</div>
@@ -439,6 +440,8 @@ const STRINGS = {
   again: { en: 'Ride again', he: 'שוב', es: 'Otra vez' },
   next: { en: 'Next trail', he: 'המסלול הבא', es: 'Siguiente' },
   restart: { en: 'Restart', he: 'מההתחלה', es: 'Reiniciar' },
+  resetStars: { en: 'Reset stars', he: 'איפוס כוכבים', es: 'Borrar estrellas' },
+  resetAsk: { en: 'Clear every trail\'s stars, best times and challenges, and lock the trails again?', he: 'למחוק את הכוכבים, השיאים והאתגרים של כל המסלולים ולנעול אותם שוב?', es: '¿Borrar las estrellas, los récords y los retos de todos los recorridos y volver a bloquearlos?' },
   crash: { en: 'Oops! Back to the last flag…', he: 'אופס! חוזרים לדגל האחרון…', es: '¡Uy! Vuelta a la última bandera…' },
   check: { en: 'Flag! A crash starts you here now.', he: 'דגל! מעכשיו נפילה מחזירה לכאן.', es: '¡Bandera! Si te caes, empiezas aquí.' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
@@ -809,6 +812,7 @@ createApp({
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
+    function resetStars() { if (!confirm(T('resetAsk'))) return; best.value = {}; goalsDone.value = {}; level.value = 0; save(); restart(true); }
     function hold(k, on) { held[k] = on; Sound.unlock(); }
     const KEYMAP = { ArrowRight: 'gas', d: 'gas', D: 'gas', ArrowLeft: 'brake', a: 'brake', A: 'brake', ArrowUp: 'back', w: 'back', W: 'back', ArrowDown: 'fwd', s: 'fwd', S: 'fwd' };
     window.addEventListener('keydown', e => {
@@ -883,7 +887,7 @@ createApp({
     });
     document.documentElement.lang = lang.value;
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
-      T, fmt, starsFor, restart, pick, setLang, setColour, hold };
+      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars };
   },
 }).mount('#app');
 </script>
