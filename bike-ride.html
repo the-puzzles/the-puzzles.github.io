@@ -858,6 +858,7 @@ createApp({
     const KEYMAP = { ArrowRight: 'gas', d: 'gas', D: 'gas', ArrowLeft: 'brake', a: 'brake', A: 'brake', ArrowUp: 'back', w: 'back', W: 'back', ArrowDown: 'fwd', s: 'fwd', S: 'fwd' };
     window.addEventListener('keydown', e => {
       if (e.key === 'r' || e.key === 'R') return restart(false);
+      if (e.key === 'Enter' && won.value && level.value < LEVELS.length - 1) { e.preventDefault(); return pick(level.value + 1); }
       const k = KEYMAP[e.key]; if (!k) return; e.preventDefault(); keys[k] = true; Sound.unlock();
     });
     window.addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k) keys[k] = false; });
