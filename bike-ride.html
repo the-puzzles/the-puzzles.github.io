@@ -54,7 +54,39 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #f97316; }
 .keys { margin-top: 10px; font-size: 0.78rem; color: #6e7681; text-align: center; }
 .keys kbd { background: #161b22; border: 1px solid #30363d; border-radius: 4px; padding: 1px 5px; color: #c9d1d9; font-family: inherit; }
-.pad button svg { width: 30px; height: 30px; display: block; margin: auto; pointer-events: none; }
+.pad button svg, .pb svg { width: 30px; height: 30px; display: block; margin: auto; pointer-events: none; }
+/* ── the phone: the trail is the whole screen, the controls on top of it under the thumbs ── */
+body.phone-mode { padding: 0; overflow: hidden; }
+.phone { position: fixed; inset: 0; background: #0d1117; }
+.phone .stage { position: absolute; inset: 0; width: auto; height: auto; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; background: #0d1117; display: flex; align-items: center; justify-content: center; }
+.phone .stage canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+.hud { position: absolute; display: flex; gap: 10px; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); align-items: flex-start; justify-content: space-between; }
+.hud-mid { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; min-width: 0; }
+.hud-title { color: #e6edf3; font-weight: 800; font-size: .85rem; background: #0d1117b0; border-radius: 10px; padding: 5px 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hud-goals { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.hud-goals .goal { font-size: .62rem; padding: 1px 7px; background: #0d1117b0; }
+.hud-goals .goal.ok { background: #0b1f12c0; }
+.hud-pads { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); justify-content: space-between; align-items: flex-end; }
+.hud-pads.swapped { flex-direction: row-reverse; }
+.hud-pads .grp { display: flex; gap: 14px; }
+.pb { width: 74px; height: 74px; border-radius: 50%; border: 2px solid #ffffff80; background: #0d111760; color: #fff; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
+.pb.small { width: 44px; height: 44px; }
+.pb.small svg { width: 22px; height: 22px; }
+.pb.down { background: #f97316b0; border-color: #fdba74; }
+/* (under the challenges, so the two never cover each other) */
+.toast { margin-top: 2px; width: min(90vw, 520px); background: #0d1117e0; border: 1px solid #30363d; border-radius: 12px; padding: 7px 12px; color: #c9d1d9; font-size: .85rem; text-align: center; pointer-events: none; }
+/* (held upright, a word below the trail: it's much bigger sideways) */
+.turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 100px); text-align: center; color: #8b949e; font-size: .85rem; pointer-events: none; }
+@media (orientation: portrait) { .turn { display: block; } }
+.menu { position: absolute; inset: 0; background: #0d1117f4; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 16px 20px; overflow: auto; }
+.menu h1 { font-size: 1.6rem; margin: 6px 0 2px; }
+.menu .levels { max-width: 560px; margin: 0; }
+.menu .tip { color: #8b949e; font-size: .88rem; text-align: center; max-width: 480px; }
+.menu .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.menu .close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.menu a { color: #8b949e; font-size: .85rem; }
 /* a phone on its side: everything above the trail on one short line, and the trail as big as the screen allows */
 @media (max-height: 520px) {
   body { padding: 6px 10px 10px; }
@@ -71,6 +103,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 </head>
 <body>
 <div id="app" class="wrap" :dir="isRTL ? 'rtl' : 'ltr'">
+  <template v-if="!phone">
   <div class="top-bar">
     <a class="back-link" href="index.html">{{ T('back') }}</a>
     <div class="lang-toggle">
@@ -127,6 +160,70 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
     <span v-for="c in COLOURS" :key="c.id" class="sw" :class="{on: colour === c.id}" :style="{background: c.hex}" :title="c.name[lang]" @click="setColour(c.id)"></span>
   </div>
   <div class="keys" v-if="!touch"><kbd>→</kbd> {{ T('kGas') }} · <kbd>←</kbd> {{ T('kBrake') }} · <kbd>↑</kbd> {{ T('kBack') }} · <kbd>↓</kbd> {{ T('kFwd') }} · <kbd>R</kbd> {{ T('restart') }}</div>
+  </template>
+  <!-- the phone: the trail fills the screen; pedal and brake under one thumb, leaning under the other -->
+  <div v-else class="phone">
+    <div class="stage" ref="stageEl">
+      <canvas ref="canvasEl"></canvas>
+      <div class="done" v-if="won">
+        <div class="card">
+          <div class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
+          <div>{{ T('done') }} <bdi dir="ltr">{{ fmt(lastTime) }}</bdi></div>
+          <div class="glist"><span v-for="(g, k) in LEVELS[level].goals" :key="k" :class="live[k] ? 'ok' : 'no'">{{ live[k] ? '✓' : '✗' }} {{ goalText(g) }}</span></div>
+          <div class="row">
+            <button class="btn alt" @click="restart">{{ T('again') }}</button>
+            <button class="btn" v-if="level < LEVELS.length - 1" @click="pick(level + 1)">{{ T('next') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hud hud-top" dir="ltr">
+      <button class="pb small" @click="menuOpen = true" :aria-label="T('menu')"><svg viewBox="0 0 24 24" v-html="ICONS.menu"></svg></button>
+      <div class="hud-mid" :dir="isRTL ? 'rtl' : 'ltr'">
+        <span class="hud-title">{{ level + 1 }} · {{ LEVELS[level].name[lang] }}<template v-if="gemTotal"> · 💎 <bdi dir="ltr">{{ gemsGot }}/{{ gemTotal }}</bdi></template> · <bdi dir="ltr">{{ clock }}</bdi></span>
+        <div class="hud-goals"><span v-for="(g, k) in LEVELS[level].goals" :key="k" class="goal" :class="{ok: live[k], was: !live[k] && (goalsDone[LEVELS[level].id] || [])[k]}">{{ live[k] ? '✓ ' : '' }}{{ goalText(g) }}</span></div>
+        <div v-if="fullHelp && !menuOpen" class="toast" style="pointer-events: auto" @click="fullHelp = false">{{ fullHelp }}</div>
+        <div v-else-if="toast && !menuOpen && !won" class="toast">{{ toast }}</div>
+      </div>
+      <button v-if="showFull" class="pb small" @click="toggleFull" :aria-label="T('full')"><svg viewBox="0 0 24 24" v-html="isFull ? ICONS.unfull : ICONS.full"></svg></button>
+    </div>
+    <div class="turn">↻ {{ T('turn') }}</div>
+    <div v-if="!won && !menuOpen" class="hud hud-pads" :class="{swapped: pedalsRight}" dir="ltr">
+      <div class="grp">
+        <button v-for="k in ['brake', 'gas']" :key="k" class="pb" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'gas' ? 'kGas' : 'kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg></button>
+      </div>
+      <div class="grp">
+        <button v-for="k in ['back', 'fwd']" :key="k" class="pb" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'back' ? 'kBack' : 'kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg></button>
+      </div>
+    </div>
+    <div v-if="menuOpen" class="menu">
+      <button class="pb small close" @click="menuOpen = false" :aria-label="T('close')">✕</button>
+      <h1>{{ T('title') }}</h1>
+      <div class="levels">
+        <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i); menuOpen = false" :title="L.name[lang]">
+          {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, best[L.id])) : '' }}</span>
+          <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
+        </button>
+      </div>
+      <div class="tip"><b>{{ LEVELS[level].name[lang] }}</b><template v-if="best[LEVELS[level].id]"> · {{ T('best') }} <bdi dir="ltr">{{ fmt(best[LEVELS[level].id]) }}</bdi></template><br>{{ tip() }}</div>
+      <div class="goals"><span v-for="(g, k) in LEVELS[level].goals" :key="k" class="goal" :class="{ok: (goalsDone[LEVELS[level].id] || [])[k]}">{{ (goalsDone[LEVELS[level].id] || [])[k] ? '✓ ' : '' }}{{ goalText(g) }}</span></div>
+      <div class="row">
+        <button class="btn" @click="restart(); menuOpen = false">↻ {{ T('restart') }}</button>
+        <button class="btn alt" :class="{off: !showGhost}" :aria-pressed="showGhost" @click="toggleGhost">👻 {{ T('ghost') }}</button>
+        <button class="btn alt" @click="resetStars">✕ {{ T('resetStars') }}</button>
+      </div>
+      <div class="row">
+        <span v-for="c in COLOURS" :key="c.id" class="sw" :class="{on: colour === c.id}" :style="{background: c.hex}" :title="c.name[lang]" @click="setColour(c.id)"></span>
+      </div>
+      <div class="row">
+        <button class="lang-btn" @click="swapSides">⇆ {{ T(pedalsRight ? 'pedalsLeft' : 'pedalsRight') }}</button>
+        <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
+        <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
+        <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
+      </div>
+      <a href="index.html">{{ T('back') }}</a>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -484,12 +581,15 @@ const LEVELS = [
     trail: [['flat', 250], ['slope', 300, -60], ['flat', 120], ['check'], ['flat', 60], ['slope', 700, 250], ['flat', 100], ['hill', 600, 90], ['flat', 100], ['bumps', 300, 16, 2], ['flat', 60], ['check'], ['flat', 160],
       ['flat', 150], ['slope', 400, -160], ['flat', 80], ['park', 220], ['flat', 60], ['check'], ['flat', 60], ['slope', 500, 220], ['bumps', 400, 20, 2], ['flat', 100], ['ramp', 120, 30], ['gap', 100, 30], ['flat', 150], ['hill', 300, 50], ['flat', 250]] },
 ];
-// the touch buttons' pictures: pedal, brake (and back up), lean back, lean forward
+// the touch buttons' pictures: pedal, brake (and back up), lean back, lean forward; the menu; full screen in and out
 const ICONS = {
   gas: '<path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/>',
   brake: '<path d="M17 4.5L5 12l12 7.5z" fill="currentColor"/>',
   back: '<path d="M8.5 13.5L3.5 8.5l5-5M3.5 8.5h10a6.5 6.5 0 0 1 0 13H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   fwd: '<path d="M15.5 13.5l5-5-5-5M20.5 8.5h-10a6.5 6.5 0 0 0 0 13H14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  unfull: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const COLOURS = [
   { id: 'teal_blue', hex: '#1fa3b8', name: { en: 'Teal', he: 'טורקיז', es: 'Turquesa' } },
@@ -513,6 +613,14 @@ const STRINGS = {
   parked: { en: 'Parked! Now on to the finish.', he: 'חנייה מושלמת! עכשיו ממשיכים לסיום.', es: '¡Aparcamiento perfecto! Ahora, a la meta.' },
   pandaFirst: { en: 'Panda got to the finish first!', he: 'פנדה הגיעה ראשונה לסיום!', es: '¡Panda llegó primero a la meta!' },
   panda: { en: 'Panda', he: 'פנדה', es: 'Panda' },
+  turn: { en: 'Turn the phone sideways for a bigger trail', he: 'מסובבים את הטלפון לרוחב והמסלול גדל', es: 'Gira el teléfono de lado para ver el recorrido más grande' },
+  menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
+  close: { en: 'Close', he: 'סגירה', es: 'Cerrar' },
+  pedalsRight: { en: 'Pedals on the right', he: 'דיווש מימין', es: 'Pedales a la derecha' },
+  pedalsLeft: { en: 'Pedals on the left', he: 'דיווש משמאל', es: 'Pedales a la izquierda' },
+  full: { en: 'Full screen', he: 'מסך מלא', es: 'Pantalla completa' },
+  fullNo: { en: 'The browser didn’t allow full screen', he: 'הדפדפן לא איפשר מסך מלא', es: 'El navegador no permitió la pantalla completa' },
+  fullIos: { en: 'An iPhone doesn’t let a web page fill the screen. In Safari tap Share, then “Add to Home Screen”, and play from that icon: it opens without the address bar.', he: 'באייפון דף אינטרנט לא יכול למלא את המסך. בספארי מקישים על ״שיתוף״ ואז ״הוספה למסך הבית״, ומשחקים מהסמל שנוסף: הוא נפתח בלי שורת הכתובת.', es: 'El iPhone no deja que una página web ocupe toda la pantalla. En Safari toca Compartir y luego «Añadir a pantalla de inicio», y juega desde ese icono: se abre sin la barra de direcciones.' },
   ghost: { en: 'Ghost', he: 'רוח רפאים', es: 'Fantasma' },
   ghostTip: { en: 'Race a see-through copy of your best ride', he: 'מתחרים בעותק שקוף של הרכיבה הכי טובה שלכם', es: 'Compite con una copia transparente de tu mejor recorrido' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
@@ -922,12 +1030,39 @@ function launchFireworks() {
   burst(canvas.width * 0.5, canvas.height * 0.35); requestAnimationFrame(frame);
 }
 
-const { createApp, ref, reactive, computed, onMounted } = Vue;
+const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
 createApp({
   setup() {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
     const lang = ref(saved.lang || 'en'), level = ref(0), best = ref(saved.best || {}), colour = ref(saved.colour || 'teal_blue');
     const showGhost = ref(saved.ghost !== false);
+    // two layouts: the computer's (a page around the trail) and the phone's (the trail is the whole screen);
+    // ?layout=phone or ?layout=computer picks one by hand
+    const asked = new URLSearchParams(location.search).get('layout');
+    const phone = ref(asked ? asked === 'phone' : matchMedia('(pointer: coarse)').matches);
+    const menuOpen = ref(false), toast = ref(''), pedalsRight = ref(!!saved.pedalsRight);
+    let toastTimer = 0;
+    const say = (text, secs) => { toast.value = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = ''; }, secs * 1000); };
+    // on a phone the trail takes the whole screen, turned sideways: asked for at the first touch (a browser only allows
+    // it when a touch ends), and not again once they've left it themselves, until they ask with the button
+    const el = document.documentElement, canFull = !!(el.requestFullscreen || el.webkitRequestFullscreen), isFull = ref(false), fullHelp = ref(false);
+    // (an iPhone has no way for a page to do it: there the button says how, from the home screen, where it opens
+    // without the browser's bars; and once opened that way there's nothing left to ask for)
+    const installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+    const showFull = computed(() => phone.value && (canFull || !installed));
+    let wantFull = true, asking = false;
+    const fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+    function enterFull() {
+      // (one tap reaches this more than once: as the touch ends, as a click, and from the button itself)
+      if (asking || fullNow()) return; asking = true;
+      const pr = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen();
+      Promise.resolve(pr).then(() => { fullHelp.value = false; return screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); })
+        .catch(e => { fullHelp.value = T('fullNo') + ' (' + (e && (e.message || e.name) || e) + ')'; }).finally(() => { asking = false; });
+    }
+    function toggleFull() { if (!canFull) { fullHelp.value = fullHelp.value ? false : T('fullIos'); return; } if (fullNow()) { wantFull = false; (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { wantFull = true; enterFull(); } }
+    const onFullChange = () => { isFull.value = !!fullNow(); if (!isFull.value) wantFull = false; };
+    const firstTouch = () => { if (phone.value && canFull && wantFull && !fullNow()) enterFull(); };
+    function swapSides() { pedalsRight.value = !pedalsRight.value; save(); }
     let ghosts = (() => { try { return JSON.parse(localStorage.getItem(GHOST_KEY)) || {}; } catch { return {}; } })();
     const won = ref(false), lastTime = ref(0), lastStars = ref(0), goalsDone = ref(saved.goals || {}), live = ref([]), gemsGot = ref(0), gemTotal = ref(0), clock = ref('0.0s'), status = ref(''), canvasEl = ref(null), stageEl = ref(null);
     const held = reactive({ gas: false, brake: false, back: false, fwd: false }), keys = { gas: false, brake: false, back: false, fwd: false };
@@ -936,7 +1071,7 @@ createApp({
     const T = k => STRINGS[k][lang.value];
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value }));
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value, pedalsRight: pedalsRight.value }));
     const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value])[lang.value];
     let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0, rec = [], gs = null, gRun = null;
     const tip = () => LEVELS[level.value].tip[lang.value];
@@ -945,7 +1080,11 @@ createApp({
       const L = LEVELS[level.value], race = L.goals.find(g => g.kind === 'race');
       s = newRide(L); sc = { intro: intro === true ? { t: 0 } : null, end: null, crash: null, pal: null, palAt: !race && Math.random() < 0.5 ? 3 + Math.random() * 8 : null, race: race ? { x0: s.rear.x + 210, secs: race.secs } : null };
       rec = []; gRun = ghosts[L.id] ? { list: ghosts[L.id], i: 0, n: 0 } : null; gs = gRun ? newRide(L) : null;
-      won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = camAim(); }
+      won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = camAim();
+      if (phone.value) say(tip(), 4); }
+    // (on the phone the trail's tip shows a few seconds when it opens, and each message as it comes)
+    watch(status, v => { if (phone.value && v !== tip()) say(v, 2.5); });
+    watch(menuOpen, open => { if (open) for (const k in held) held[k] = false; });
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
@@ -994,12 +1133,18 @@ createApp({
     }
     onMounted(() => {
       const cv = canvasEl.value, ctx = cv.getContext('2d');
-      const fit = () => { const dpr = Math.min(2, window.devicePixelRatio || 1), r = stageEl.value.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.width * dpr * H / W); };
-      fit(); window.addEventListener('resize', fit);
+      const fit = () => { const dpr = Math.min(2, window.devicePixelRatio || 1), r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.width * dpr * H / W); };
+      // (sized again whenever its box changes: turning the phone, full screen, the layout settling)
+      fit(); window.addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(cv);
+      document.body.classList.toggle('phone-mode', phone.value);
+      window.addEventListener('pointerup', firstTouch, true); window.addEventListener('click', firstTouch, true);
+      for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { onFullChange(); setTimeout(fit, 200); });
       restart(true);
       let last = performance.now(), acc = 0;
       const loop = now => {
         const dt = Math.min((now - last) / 1000, 0.1); acc = Math.min(acc + dt, 0.1); last = now;
+        // (the ride waits while the phone's menu is open)
+        if (menuOpen.value) { acc = 0; frame(ctx); requestAnimationFrame(loop); return; }
         let input = { gas: keys.gas || held.gas, brake: keys.brake || held.brake, back: keys.back || held.back, fwd: keys.fwd || held.fwd };
         // (pedalling skips his getting ready)
         if (sc.intro && (input.gas || s.t - sc.intro.t > WALK_T + HELMET_T + MOUNT_T)) { const x = s.rear.x + 210; sc.intro = null; if (!sc.race) sc.pal = { x, y: groundAt(s.tr, x), vy: 0, d: 0, air: false, t: s.t, lead: true }; }
@@ -1021,6 +1166,7 @@ createApp({
               const cx = s.rear.x - 45, cy = groundAt(s.tr, cx); const rx = s.rear.x, ry = groundAt(s.tr, rx), slope = ry == null ? 0 : Math.atan2((groundAt(s.tr, rx + 20) ?? ry) - ry, 20);
               // (nose first over the bars: him flying off, the bike down; otherwise picking himself up beside it)
               sc.crash = cy == null || s.rear.y >= cy + 20 ? null : ry != null && angleOf(s) - slope > 0.25 ? { fall: true, x: rx, y: ry } : { x: cx, y: cy, brush: (sc.crashes = (sc.crashes || 0) + 1) % 2 === 1 };
+              if (phone.value) try { navigator.vibrate && navigator.vibrate(40); } catch { }
               Sound.crash(); status.value = T('crash'); msgUntil = s.t + 2; }
             if (e === 'park') { Sound.check(); status.value = T('parked'); msgUntil = s.t + 2.5; }
             if (e === 'check') { Sound.check(); status.value = T('check'); msgUntil = s.t + 2.5; }
@@ -1054,7 +1200,8 @@ createApp({
     });
     document.documentElement.lang = lang.value;
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
-      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost, ICONS };
+      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost,
+      ICONS, phone, menuOpen, toast, pedalsRight, swapSides, showFull, isFull, fullHelp, toggleFull, tip };
   },
 }).mount('#app');
 </script>
