@@ -219,7 +219,7 @@ const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 function bikePoint(s, [px, py]) { const a = angleOf(s), c = Math.cos(a), n = Math.sin(a); return [s.rear.x + px * c - py * n, s.rear.y + px * n + py * c]; }
 
 function collide(s, w) {
-  const seen = new Set();
+  const seen = new Set(), hits = [];
   for (let b = Math.floor((w.x - WHEEL_R - 2) / 64); b <= Math.floor((w.x + WHEEL_R + 2) / 64); b++) for (const sg of s.tr.near.get(b) || []) {
     if (seen.has(sg)) continue; seen.add(sg);
     const [ax, ay, bx, by] = sg;
@@ -228,7 +228,13 @@ function collide(s, w) {
     const qx = ax + dx * t, qy = ay + dy * t, ex = w.x - qx, ey = w.y - qy, d = Math.hypot(ex, ey);
     // (just touching counts as on the ground)
     if (d >= WHEEL_R + 0.5 || d === 0) continue;
-    const nx = ex / d, ny = ey / d;
+    hits.push({ nx: ex / d, ny: ey / d, d, corner: t === 0 || t === 1 });
+  }
+  // (a wheel lying along a line of the ground doesn't also feel the corners where its pieces meet: on flat ground they
+  // nudged it along, so a bike left standing crept forward. Corners count where nothing flat holds it: lips and edges)
+  const flat = hits.some(h => !h.corner);
+  for (const { nx, ny, d, corner } of hits) {
+    if (corner && flat) continue;
     if (d < WHEEL_R) { w.x += nx * (WHEEL_R - d); w.y += ny * (WHEEL_R - d); }
     const vn = w.vx * nx + w.vy * ny;
     if (vn < 0) { w.vx -= nx * vn; w.vy -= ny * vn; w.hit = Math.max(w.hit || 0, -vn); }
@@ -808,7 +814,7 @@ createApp({
     // (he walks up and gets on when a trail is opened, not each time it's restarted; Panda joins him on half the rides)
     function restart(intro) {
       s = newRide(LEVELS[level.value]); sc = { intro: intro === true ? { t: 0 } : null, end: null, crash: null, pal: null, palAt: Math.random() < 0.5 ? 3 + Math.random() * 8 : null };
-      won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = { x: s.rear.x - 240, y: s.rear.y - 280 }; }
+      won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = camAim(); }
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
@@ -822,13 +828,17 @@ createApp({
     window.addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k) keys[k] = false; });
     window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
     // (in the right-to-left page the arrows still mean the same: the trail always runs left to right)
+    // where the camera heads for: a little behind the bike, further ahead the faster it goes; the ground kept in sight
+    // when the bike is up high, as long as the bike is too. (A trail opens with the camera already there, so nothing
+    // slides into place.)
+    function camAim() {
+      const mx = (s.rear.x + s.front.x) / 2, my = (s.rear.y + s.front.y) / 2, g = groundAt(s.tr, mx) ?? my + 60;
+      return { x: mx - 260 + s.rear.vx * 0.25, y: Math.min(my - 90, Math.max(my - 270, g - H + 50)) };
+    }
     function frame(ctx) {
       const k = canvasEl.value.width / W;
       ctx.setTransform(k, 0, 0, k, 0, 0);
-      const mx = (s.rear.x + s.front.x) / 2, my = (s.rear.y + s.front.y) / 2;
-      cam.x += (mx - 260 + s.rear.vx * 0.25 - cam.x) * 0.08; const g = groundAt(s.tr, mx) ?? my + 60;
-      // (the ground stays in sight when the bike is up high, as long as the bike does too)
-      cam.y += (Math.min(my - 90, Math.max(my - 270, g - H + 50)) - cam.y) * 0.08;
+      const aim = camAim(); cam.x += (aim.x - cam.x) * 0.08; cam.y += (aim.y - cam.y) * 0.08;
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
       plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t); people(ctx, s, sc, colour.value);
