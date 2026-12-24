@@ -37,6 +37,13 @@ test('every trail can be ridden to the finish without a crash, within its par, c
     assert.ok(s.got.every(Boolean), L.id + ': gems collected ' + s.got.map(Number).join(''));
   }
 });
+test('no gem is collected before the bike moves: each one is out on the trail', () => {
+  for (const L of E.LEVELS) {
+    const s = E.newRide(L);
+    for (let i = 0; i < 240; i++) E.step(s, {});
+    assert.ok(!s.got.some(Boolean), L.id + ': gems collected standing at the start ' + s.got.map(Number).join(''));
+  }
+});
 test('flips off the springs land, and count', () => {
   const L = E.LEVELS.find(l => l.id === 'flp');
   for (const dir of [-1, 1]) {
