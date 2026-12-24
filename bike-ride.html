@@ -48,6 +48,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .done .row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .btn { background: #1f130a; border: 1px solid #f97316; color: #fdba74; border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
 .btn.alt { background: #161b22; border-color: #30363d; color: #c9d1d9; }
+.btn.off { opacity: 0.5; text-decoration: line-through; }
 .tools { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #30363d; cursor: pointer; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #f97316; }
@@ -121,6 +122,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
   <div class="tools">
     <button class="btn alt" @click="restart">↻ {{ T('restart') }}</button>
     <button class="btn alt" @click="resetStars">✕ {{ T('resetStars') }}</button>
+    <button class="btn alt" :class="{off: !showGhost}" :title="T('ghostTip')" :aria-pressed="showGhost" @click="toggleGhost">👻 {{ T('ghost') }}</button>
     <span v-for="c in COLOURS" :key="c.id" class="sw" :class="{on: colour === c.id}" :style="{background: c.hex}" :title="c.name[lang]" @click="setColour(c.id)"></span>
   </div>
   <div class="keys" v-if="!touch"><kbd>→</kbd> {{ T('kGas') }} · <kbd>←</kbd> {{ T('kBrake') }} · <kbd>↑</kbd> {{ T('kBack') }} · <kbd>↓</kbd> {{ T('kFwd') }} · <kbd>R</kbd> {{ T('restart') }}</div>
@@ -503,6 +505,8 @@ const STRINGS = {
   parked: { en: 'Parked! Now on to the finish.', he: 'חנייה מושלמת! עכשיו ממשיכים לסיום.', es: '¡Aparcamiento perfecto! Ahora, a la meta.' },
   pandaFirst: { en: 'Panda got to the finish first!', he: 'פנדה הגיעה ראשונה לסיום!', es: '¡Panda llegó primero a la meta!' },
   panda: { en: 'Panda', he: 'פנדה', es: 'Panda' },
+  ghost: { en: 'Ghost', he: 'רוח רפאים', es: 'Fantasma' },
+  ghostTip: { en: 'Race a see-through copy of your best ride', he: 'מתחרים בעותק שקוף של הרכיבה הכי טובה שלכם', es: 'Compite con una copia transparente de tu mejor recorrido' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
   backflip: { en: 'Backflip!', he: 'סלטה אחורה!', es: '¡Voltereta atrás!' },
   frontflip: { en: 'Frontflip!', he: 'סלטה קדימה!', es: '¡Voltereta adelante!' },
@@ -515,7 +519,12 @@ const STRINGS = {
 // stars for a trail done in t seconds: three near its par (how long the test rider takes), two for a while longer
 const starsFor = (L, t) => t <= L.par * 1.35 ? 3 : t <= L.par * 2.2 ? 2 : 1;
 const fmt = t => t.toFixed(1) + 's';
-const SAVE_KEY = 'bikeride-save';
+const SAVE_KEY = 'bikeride-save', GHOST_KEY = 'bikeride-ghost';
+// a ride kept as its inputs, step by step from the first push on the pedals (pedal 1, brake 2, back 4, forward 8), each
+// run of one input as [input, steps]: the ride is the same every time it's played back
+const inputBits = i => (i.gas ? 1 : 0) | (i.brake ? 2 : 0) | (i.back ? 4 : 0) | (i.fwd ? 8 : 0);
+const bitsInput = b => ({ gas: !!(b & 1), brake: !!(b & 2), back: !!(b & 4), fwd: !!(b & 8) });
+function packRuns(list) { const out = []; for (const b of list) { if (out.length && out[out.length - 2] === b) out[out.length - 1]++; else out.push(b, 1); } return out; }
 // what each challenge says
 const GOAL_TEXT = {
   gems: (g, L) => ({ en: `All ${L.gems.length} gems`, he: `כל ${L.gems.length} היהלומים`, es: `Las ${L.gems.length} gemas` }),
@@ -910,6 +919,8 @@ createApp({
   setup() {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
     const lang = ref(saved.lang || 'en'), level = ref(0), best = ref(saved.best || {}), colour = ref(saved.colour || 'teal_blue');
+    const showGhost = ref(saved.ghost !== false);
+    let ghosts = (() => { try { return JSON.parse(localStorage.getItem(GHOST_KEY)) || {}; } catch { return {}; } })();
     const won = ref(false), lastTime = ref(0), lastStars = ref(0), goalsDone = ref(saved.goals || {}), live = ref([]), gemsGot = ref(0), gemTotal = ref(0), clock = ref('0.0s'), status = ref(''), canvasEl = ref(null), stageEl = ref(null);
     const held = reactive({ gas: false, brake: false, back: false, fwd: false }), keys = { gas: false, brake: false, back: false, fwd: false };
     const touch = ref(window.matchMedia('(pointer: coarse)').matches);
@@ -917,19 +928,27 @@ createApp({
     const T = k => STRINGS[k][lang.value];
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value }));
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value }));
     const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value])[lang.value];
-    let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0;
+    let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0, rec = [], gs = null, gRun = null;
     const tip = () => LEVELS[level.value].tip[lang.value];
     // (he walks up and gets on when a trail is opened, not each time it's restarted; Panda joins him on half the rides)
     function restart(intro) {
       const L = LEVELS[level.value], race = L.goals.find(g => g.kind === 'race');
       s = newRide(L); sc = { intro: intro === true ? { t: 0 } : null, end: null, crash: null, pal: null, palAt: !race && Math.random() < 0.5 ? 3 + Math.random() * 8 : null, race: race ? { x0: s.rear.x + 210, secs: race.secs } : null };
+      rec = []; gRun = ghosts[L.id] ? { list: ghosts[L.id], i: 0, n: 0 } : null; gs = gRun ? newRide(L) : null;
       won.value = false; dust = []; sparks = []; gemTotal.value = s.tr.gems.length; status.value = tip(); msgUntil = 0; cam = camAim(); }
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
     function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
-    function resetStars() { if (!confirm(T('resetAsk'))) return; best.value = {}; goalsDone.value = {}; level.value = 0; save(); restart(true); }
+    function toggleGhost() { showGhost.value = !showGhost.value; save(); }
+    // (the ghost's next input, or nothing once its ride is over: past the finish it brakes by itself)
+    function ghostInput() {
+      const r = gRun; if (r.i >= r.list.length) return {};
+      const b = r.list[r.i]; if (++r.n >= r.list[r.i + 1]) { r.i += 2; r.n = 0; }
+      return bitsInput(b);
+    }
+    function resetStars() { if (!confirm(T('resetAsk'))) return; best.value = {}; goalsDone.value = {}; ghosts = {}; localStorage.removeItem(GHOST_KEY); level.value = 0; save(); restart(true); }
     function hold(k, on) { held[k] = on; Sound.unlock(); }
     const KEYMAP = { ArrowRight: 'gas', d: 'gas', D: 'gas', ArrowLeft: 'brake', a: 'brake', A: 'brake', ArrowUp: 'back', w: 'back', W: 'back', ArrowDown: 'fwd', s: 'fwd', S: 'fwd' };
     window.addEventListener('keydown', e => {
@@ -958,7 +977,9 @@ createApp({
       cam.x = Math.max(mx - W + 160, Math.min(mx - 120, cam.x)); cam.y = Math.max(my - H + 60, Math.min(my - RIDER_TOP, cam.y));
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
-      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t); people(ctx, s, sc, colour.value);
+      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t);
+      if (gs && showGhost.value && !gs.crashed) { ctx.save(); ctx.globalAlpha = 0.35; ctx.filter = 'grayscale(1) brightness(1.4)'; const [an, fr] = pose(gs); onBike(ctx, gs, colour.value, an, fr); ctx.restore(); }
+      people(ctx, s, sc, colour.value);
       ctx.restore();
       trickText(ctx, s, T); raceTag(ctx, s, sc, cam, T);
       if (s.crashed) { ctx.save(); ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#fbbf24'; ctx.strokeText('!', W / 2, 90); ctx.fillText('!', W / 2, 90); ctx.restore(); }
@@ -976,7 +997,12 @@ createApp({
         if (sc.intro && (input.gas || s.t - sc.intro.t > WALK_T + HELMET_T + MOUNT_T)) { const x = s.rear.x + 210; sc.intro = null; if (!sc.race) sc.pal = { x, y: groundAt(s.tr, x), vy: 0, d: 0, air: false, t: s.t, lead: true }; }
         if (sc.intro) input = {};
         while (acc >= STEP) {
-          acc -= STEP; step(s, input);
+          acc -= STEP;
+          // (the ghost sets off on the same step as him)
+          const going = s.started || input.gas;
+          if (going && !s.won) rec.push(inputBits(input));
+          if (gs) step(gs, going ? ghostInput() : {});
+          step(s, input);
           for (const e of s.events) {
             if (e === 'gem') { Sound.gem(); s.tr.gems.forEach((g, i) => { if (s.got[i] && !sparks.some(p => p.i === i)) sparks.push({ x: g.x, y: g.y, t: s.t, i }); }); }
             if (e === 'spring') Sound.spring();
@@ -995,7 +1021,11 @@ createApp({
               lastTime.value = s.time; lastStars.value = starsFor(L, s.time); sc.end = { t: s.t, stopT: null, px: 0 };
               const met = goalsMet(s), had = goalsDone.value[L.id] || [];
               goalsDone.value = { ...goalsDone.value, [L.id]: met.map((m, k) => m || !!had[k]) };
-              if (!(best.value[L.id] <= s.time)) best.value = { ...best.value, [L.id]: s.time };
+              if (!(best.value[L.id] <= s.time)) {
+                best.value = { ...best.value, [L.id]: s.time };
+                ghosts = { ...ghosts, [L.id]: packRuns(rec) };
+                try { localStorage.setItem(GHOST_KEY, JSON.stringify(ghosts)); } catch { }
+              }
               save();
             }
           }
@@ -1016,7 +1046,7 @@ createApp({
     });
     document.documentElement.lang = lang.value;
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
-      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars };
+      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost };
   },
 }).mount('#app');
 </script>

@@ -7,7 +7,7 @@ let code = html.split('<script>').pop();
 code = code.slice(0, code.indexOf('const { createApp'));
 const ctx = { Image: class {}, window: {}, document: {} };
 vm.createContext(ctx);
-vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, GOALS, BASE, WHEEL_R };', ctx);
+vm.runInContext(code + ';globalThis.E = { LEVELS, newRide, step, angleOf, groundAt, bikePoint, goalsMet, GOALS, BASE, WHEEL_R, inputBits, bitsInput, packRuns };', ctx);
 const E = ctx.E;
 function rider() {
   let prevA = 0;
@@ -93,6 +93,16 @@ test('every stretch to coast can be coasted: riding on from its flag, and from a
     const st = E.newRide(L, flags[g.flag - 1].x - 20), steer = rider(); st.check = g.flag - 1; st.started = true;
     for (let i = 0; i < 240 * 40 && st.rear.x <= to && !st.crashed; i++) E.step(st, { ...steer(st), gas: false, brake: false });
     assert.ok(st.rear.x > to, L.id + ': from a standstill at flag ' + g.flag + ' it stops at x ' + Math.round(st.rear.x) + ' of ' + Math.round(to));
+  }
+});
+test('a ride played back from its kept inputs goes exactly the same way', () => {
+  for (const id of ['jmp', 'grd']) {
+    const L = E.LEVELS.find(l => l.id === id), steer = rider(), rec = [];
+    const s = E.newRide(L);
+    for (let i = 0; i < 240 * 60 && !s.won; i++) { const inp = steer(s); if (s.started || inp.gas) rec.push(E.inputBits(inp)); E.step(s, inp); }
+    const runs = JSON.parse(JSON.stringify(E.packRuns(rec))), g = E.newRide(L);
+    for (let i = 0; i < runs.length; i += 2) for (let n = 0; n < runs[i + 1]; n++) E.step(g, E.bitsInput(runs[i]));
+    assert.ok(g.won && g.time === s.time && g.rear.x === s.rear.x, id + ': played back ' + g.time + ' against ' + s.time);
   }
 });
 test('trail ids are unique, and every challenge is one the game knows', () => {
