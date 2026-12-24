@@ -54,6 +54,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #f97316; }
 .keys { margin-top: 10px; font-size: 0.78rem; color: #6e7681; text-align: center; }
 .keys kbd { background: #161b22; border: 1px solid #30363d; border-radius: 4px; padding: 1px 5px; color: #c9d1d9; font-family: inherit; }
+.pad button svg { width: 30px; height: 30px; display: block; margin: auto; pointer-events: none; }
 /* a phone on its side: everything above the trail on one short line, and the trail as big as the screen allows */
 @media (max-height: 520px) {
   body { padding: 6px 10px 10px; }
@@ -99,12 +100,12 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
     <canvas ref="canvasEl"></canvas>
     <template v-if="touch">
       <div class="pad left">
-        <button :class="{down: held.brake}" @pointerdown.prevent="hold('brake', true)" @pointerup="hold('brake', false)" @pointercancel="hold('brake', false)" @pointerleave="hold('brake', false)">⏴</button>
-        <button :class="{down: held.gas}" @pointerdown.prevent="hold('gas', true)" @pointerup="hold('gas', false)" @pointercancel="hold('gas', false)" @pointerleave="hold('gas', false)">⏵</button>
+        <button :class="{down: held.brake}" @pointerdown.prevent="hold('brake', true)" @pointerup="hold('brake', false)" @pointercancel="hold('brake', false)" @pointerleave="hold('brake', false)" :aria-label="T('kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS.brake"></svg></button>
+        <button :class="{down: held.gas}" @pointerdown.prevent="hold('gas', true)" @pointerup="hold('gas', false)" @pointercancel="hold('gas', false)" @pointerleave="hold('gas', false)" :aria-label="T('kGas')"><svg viewBox="0 0 24 24" v-html="ICONS.gas"></svg></button>
       </div>
       <div class="pad right">
-        <button :class="{down: held.back}" @pointerdown.prevent="hold('back', true)" @pointerup="hold('back', false)" @pointercancel="hold('back', false)" @pointerleave="hold('back', false)">↶</button>
-        <button :class="{down: held.fwd}" @pointerdown.prevent="hold('fwd', true)" @pointerup="hold('fwd', false)" @pointercancel="hold('fwd', false)" @pointerleave="hold('fwd', false)">↷</button>
+        <button :class="{down: held.back}" @pointerdown.prevent="hold('back', true)" @pointerup="hold('back', false)" @pointercancel="hold('back', false)" @pointerleave="hold('back', false)" :aria-label="T('kBack')"><svg viewBox="0 0 24 24" v-html="ICONS.back"></svg></button>
+        <button :class="{down: held.fwd}" @pointerdown.prevent="hold('fwd', true)" @pointerup="hold('fwd', false)" @pointercancel="hold('fwd', false)" @pointerleave="hold('fwd', false)" :aria-label="T('kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS.fwd"></svg></button>
       </div>
     </template>
     <div class="done" v-if="won">
@@ -483,6 +484,13 @@ const LEVELS = [
     trail: [['flat', 250], ['slope', 300, -60], ['flat', 120], ['check'], ['flat', 60], ['slope', 700, 250], ['flat', 100], ['hill', 600, 90], ['flat', 100], ['bumps', 300, 16, 2], ['flat', 60], ['check'], ['flat', 160],
       ['flat', 150], ['slope', 400, -160], ['flat', 80], ['park', 220], ['flat', 60], ['check'], ['flat', 60], ['slope', 500, 220], ['bumps', 400, 20, 2], ['flat', 100], ['ramp', 120, 30], ['gap', 100, 30], ['flat', 150], ['hill', 300, 50], ['flat', 250]] },
 ];
+// the touch buttons' pictures: pedal, brake (and back up), lean back, lean forward
+const ICONS = {
+  gas: '<path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/>',
+  brake: '<path d="M17 4.5L5 12l12 7.5z" fill="currentColor"/>',
+  back: '<path d="M8.5 13.5L3.5 8.5l5-5M3.5 8.5h10a6.5 6.5 0 0 1 0 13H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  fwd: '<path d="M15.5 13.5l5-5-5-5M20.5 8.5h-10a6.5 6.5 0 0 0 0 13H14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+};
 const COLOURS = [
   { id: 'teal_blue', hex: '#1fa3b8', name: { en: 'Teal', he: 'טורקיז', es: 'Turquesa' } },
   { id: 'crimson_red', hex: '#b91c3c', name: { en: 'Red', he: 'אדום', es: 'Rojo' } },
@@ -1046,7 +1054,7 @@ createApp({
     });
     document.documentElement.lang = lang.value;
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
-      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost };
+      T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost, ICONS };
   },
 }).mount('#app');
 </script>
