@@ -38,6 +38,7 @@ test('every trail can be ridden to the finish without a crash, within its par, c
     assert.ok(s.won, L.id + ' (' + L.name.en + '): stopped at x ' + Math.round(s.rear.x) + (s.crashed ? ', crashed' : ''));
     assert.ok(L.par >= s.time, L.id + ': par ' + L.par + ' but the ride takes ' + s.time.toFixed(1) + ' s');
     assert.ok(s.got.every(Boolean), L.id + ': gems collected ' + s.got.map(Number).join(''));
+    for (const g of L.goals) if (g.kind === 'loop') assert.ok(s.loops >= g.n, L.id + ': ' + g.n + ' loops asked, the test rider rides ' + s.loops);
     for (const g of L.goals) if (g.kind === 'air') assert.ok(s.bestAir >= g.secs, L.id + ': ' + g.secs + ' s in the air asked, the test rider manages ' + s.bestAir.toFixed(2));
     for (const g of L.goals) if (g.kind === 'time' || g.kind === 'race') assert.ok(g.secs >= s.time, L.id + ': under ' + g.secs + ' s asked, the test rider takes ' + s.time.toFixed(1));
   }
