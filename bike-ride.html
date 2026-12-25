@@ -253,10 +253,11 @@ const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 9,
 
 // a trail from its pieces, left to right: [kind, length, ...]. The ground is solid below each run of points; a gap
 // ends one run and starts the next. Besides the ground: ['mud', length] and ['boost', length] (flat ground of that
-// kind), ['spring'] (a pad, then flat ground past it), ['park', length] (flat ground with a box to stop in). The gems to collect are where the trail says, [x, height above
+// kind), ['spring'] (a pad, then flat ground past it), ['park', length] (flat ground with a box to stop in),
+// ['loop', radius] (a loop standing on flat ground). The gems to collect are where the trail says, [x, height above
 // the ground there]
 function buildTrail(pieces, gemList = []) {
-  const runs = [[]], flags = [], gems = gemList.map(([x, h]) => ({ x, h })), zones = [], props = [];
+  const runs = [[]], flags = [], gems = gemList.map(([x, h]) => ({ x, h })), zones = [], props = [], loops = [];
   let x = 0, y = 330;
   const at = (px, py) => runs[runs.length - 1].push([px, py]);
   at(-400, y); at(0, y);
@@ -275,6 +276,7 @@ function buildTrail(pieces, gemList = []) {
     else if (kind === 'gap') { x += len; y += a || 0; runs.push([]); at(x, y); }
     else if (kind === 'check') flags.push({ x, y });
     else if (kind === 'mud' || kind === 'boost' || kind === 'park') { zones.push({ kind, x0: x, x1: x + len }); curve(len, () => 0); }
+    else if (kind === 'loop') { loops.push({ cx: x + len + 80, cy: y - len, R: len }); curve(2 * len + 160, () => 0); }
     else if (kind === 'spring') { zones.push({ kind, x0: x + 10, x1: x + 46 }); curve(len || 80, () => 0); }
   });
   curve(260, () => 0);
@@ -287,10 +289,18 @@ function buildTrail(pieces, gemList = []) {
     const [x0, y0] = r[0], [x1, y1] = r[r.length - 1];
     segs.push([x0, y0, x0, y0 + 900], [x1, y1, x1, y1 + 900]);
   }
+  // the loops' track, all round (the wheels roll on its inside): solid only some of the time
+  loops.forEach((L, i) => {
+    for (let k = 0; k < 72; k++) {
+      const a0 = k * Math.PI / 36, a1 = (k + 1) * Math.PI / 36, sg = [L.cx + L.R * Math.sin(a0), L.cy + L.R * Math.cos(a0), L.cx + L.R * Math.sin(a1), L.cy + L.R * Math.cos(a1)];
+      // (how far round from the bottom, going up the far side first)
+      sg.loop = i; sg.th = (k + 0.5) * 5; segs.push(sg);
+    }
+  });
   // (each segment filed under the 64-wide strips it crosses, so a wheel only looks at the ones near it)
   const near = new Map();
   for (const sg of segs) for (let b = Math.floor(Math.min(sg[0], sg[2]) / 64); b <= Math.floor(Math.max(sg[0], sg[2]) / 64); b++) { if (!near.has(b)) near.set(b, []); near.get(b).push(sg); }
-  const tr = { runs, segs, near, flags, zones, props, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
+  const tr = { runs, segs, near, flags, zones, props, loops, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
   // (a gem's height is from the ground under it, or over a gap from the edge it's jumped from)
   tr.gems = gems.map(st => { let g = groundAt(tr, st.x); if (g === null) { const r = runs.filter(r => r[r.length - 1][0] < st.x).pop(); g = r[r.length - 1][1]; } return { x: st.x, y: g - st.h }; });
   return tr;
@@ -312,7 +322,7 @@ function newRide(level, fromX) {
   const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
     check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
-    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, springT: -9, trick: null };
+    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, loopPh: {}, loops: 0, springT: -9, trick: null };
 }
 const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 // a point of the bike (from the back wheel's middle, the bike flat) where it is now
@@ -322,6 +332,7 @@ function collide(s, w) {
   const seen = new Set(), hits = [];
   for (let b = Math.floor((w.x - WHEEL_R - 2) / 64); b <= Math.floor((w.x + WHEEL_R + 2) / 64); b++) for (const sg of s.tr.near.get(b) || []) {
     if (seen.has(sg)) continue; seen.add(sg);
+    if (sg.loop != null && !solid(s, sg)) continue;
     const [ax, ay, bx, by] = sg;
     if (Math.max(ax, bx) < w.x - WHEEL_R - 2 || Math.min(ax, bx) > w.x + WHEEL_R + 2) continue;
     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((w.x - ax) * dx + (w.y - ay) * dy) / l2));
@@ -343,6 +354,15 @@ function collide(s, w) {
     w.on = true; w.onT = s.t;
   }
 }
+// a loop: on the way in, the side going up and over the top is
+// solid, not the low part coming back down (or the bike coming up to it would run into its outside); once over the
+// top, the side coming down and the bottom, not the low part going up (or he'd go round again); once out, none of it
+function solid(s, sg) {
+  const ph = s.loopPh[sg.loop] || 0;
+  return ph === 0 ? sg.th <= 290 : ph === 1 ? sg.th >= 70 : false;
+}
+// (riding round a loop, the bike is on its track, even where a wheel skips off it a moment upside down)
+const inLoop = s => s.tr.loops.some((L, i) => (s.loopPh[i] || 0) < 2 && Math.hypot((s.rear.x + s.front.x) / 2 - L.cx, (s.rear.y + s.front.y) / 2 - L.cy) < L.R);
 function holdFrame(s) {
   const r = s.rear, f = s.front, dx = f.x - r.x, dy = f.y - r.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, e = (d - BASE) / 2;
   r.x += ux * e; r.y += uy * e; f.x -= ux * e; f.y -= uy * e;
@@ -377,7 +397,8 @@ function step(s, input) {
   if (lean < 0 && rOn) dw = -WHEELIE * Math.max(0, Math.min(1, (rel(r) + WHEELIE_MAX) / 0.35)) * dt - spin * 6 * dt;
   else if (lean > 0 && input.brake && fOn && speed > 60) dw = STOPPIE * Math.max(0, Math.min(1, (STOPPIE_MAX - rel(f)) / 0.3)) * Math.min(1, speed / 200) * dt - spin * 6 * dt;
   f.vx += px * dw * BASE / 2; f.vy += py * dw * BASE / 2; r.vx -= px * dw * BASE / 2; r.vy -= py * dw * BASE / 2;
-  if (rOn && input.gas) {
+  // (pedalling pushes on ground that faces up: up a loop's side and over its top only speed carries him)
+  if (rOn && input.gas && r.ny < -0.3) {
     const tx = -r.ny, ty = r.nx, vt = r.vx * tx + r.vy * ty, mud = (zoneAt(s.tr, r.x) || {}).kind === 'mud';
     if (vt < TOP_SPEED) { const k = Math.min(GAS * dt * (mud ? MUD_GAS : 1), TOP_SPEED - vt); r.vx += tx * k; r.vy += ty * k; }
   }
@@ -400,6 +421,16 @@ function step(s, input) {
   }
   for (const w of [r, f]) { w.x += w.vx * dt; w.y += w.vy * dt; w.hit = 0; w.on = false; }
   for (let i = 0; i < 3; i++) { holdFrame(s); collide(s, r); collide(s, f); }
+  // (over the top of a loop, and out the far side of it: one loop ridden)
+  let crashed = false;
+  s.tr.loops.forEach((L, i) => {
+    const ph = s.loopPh[i] || 0, mx = (r.x + f.x) / 2, my = (r.y + f.y) / 2;
+    if (ph === 0 && mx < L.cx && my < L.cy && Math.hypot(mx - L.cx, my - L.cy) < L.R) s.loopPh[i] = 1;
+    // (most of the way up the far side and sliding back down it: too slow, he falls off)
+    else if (ph === 0 && mx > L.cx && my < L.cy + L.R * 0.3 && r.vy > 40 && f.vy > 40 && Math.hypot(mx - L.cx, my - L.cy) < L.R) { s.loopPh[i] = 0; crashed = true; }
+    else if (ph === 1 && r.x > L.cx + L.R && f.x > L.cx + L.R) { s.loopPh[i] = 2; s.loops++; s.trick = { what: 'loop', n: 1, t: s.t }; s.events.push('loop'); }
+  });
+  if (crashed) return crash(s);
   const hit = Math.max(r.hit, f.hit);
   if (hit > 220 && s.t - s.squashT > 0.3) { s.squashT = s.t; s.landSpeed = hit; s.events.push('land'); }
   s.dist += Math.hypot(r.vx, r.vy) * dt * (r.on ? 1 : 0.3);
@@ -429,7 +460,7 @@ function tricks(s, air, rOn, fOn) {
   const a = angleOf(s);
   let d = a - s.lastA; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
   s.lastA = a;
-  if (air) { s.airT += STEP; s.airRot += d; }
+  if (air && !inLoop(s)) { s.airT += STEP; s.airRot += d; }
   else {
     const n = Math.floor((Math.abs(s.airRot) + 0.9) / (2 * Math.PI));
     if (s.airT > s.bestAir) s.bestAir = s.airT;
@@ -448,7 +479,7 @@ function crash(s) { s.crashed = true; s.crashes++; s.crashT = 0; s.events.push('
 function fall(s) {
   for (const w of [s.rear, s.front]) { w.on = false; w.vy += GRAV * STEP; w.vx *= 1 - 2 * STEP; w.x += w.vx * STEP; w.y += w.vy * STEP; collide(s, w); }
   if (s.crashT > CRASH_T) {
-    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, bestStoppie: s.bestStoppie, bestAir: s.bestAir, crashes: s.crashes, braked: s.braked, parked: s.parked, pedalled: s.pedalled };
+    const from = s.check >= 0 ? s.tr.flags[s.check] : null, keep = { t: s.t, time: s.time, check: s.check, got: s.got, flips: s.flips, backflips: s.backflips, bestWheelie: s.bestWheelie, bestStoppie: s.bestStoppie, bestAir: s.bestAir, crashes: s.crashes, braked: s.braked, parked: s.parked, pedalled: s.pedalled, loops: s.loops };
     Object.assign(s, newRide(s.level, from ? from.x - 20 : null), keep, { started: true, airRot: 0, airT: 0 });
     // (starting again at a flag, the stretch from it can be coasted again)
     delete s.pedalled[s.check + 1];
@@ -459,7 +490,7 @@ function fall(s) {
 
 // a trail's challenges, besides getting to the end: all its gems, n flips (or backflips), a wheelie or a stoppie that
 // long, that long in the air in one jump, no brakes, no crashes, a time (or beating Panda, who runs to the flag in
-// that time), stopping in the parking box, from flag k to the next one (or the finish) without pedalling
+// that time), stopping in the parking box, from flag k to the next one (or the finish) without pedalling, n loops
 const GOALS = {
   gems: { test: s => s.got.every(Boolean) },
   flip: { test: (s, g) => s.flips >= g.n },
@@ -473,6 +504,7 @@ const GOALS = {
   race: { test: (s, g) => s.time <= g.secs },
   park: { test: s => s.parked },
   coast: { test: (s, g) => !s.pedalled[g.flag] },
+  loop: { test: (s, g) => s.loops >= g.n },
 };
 const goalsMet = s => (s.level.goals || []).map(g => GOALS[g.kind].test(s, g));
 // the trails, easy to hard ('check' is a flag to start again from)
@@ -645,6 +677,7 @@ const STRINGS = {
   ghostTip: { en: 'Race a see-through copy of your best ride', he: 'מתחרים בעותק שקוף של הרכיבה הכי טובה שלכם', es: 'Compite con una copia transparente de tu mejor recorrido' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
   backflip: { en: 'Backflip!', he: 'סלטה אחורה!', es: '¡Voltereta atrás!' },
+  loop: { en: 'Loop!', he: 'לולאה!', es: '¡Rizo!' },
   frontflip: { en: 'Frontflip!', he: 'סלטה קדימה!', es: '¡Voltereta adelante!' },
   wheelie: { en: 'Wheelie', he: 'ווילי', es: 'Caballito' },
   kGas: { en: 'pedal', he: 'דיווש', es: 'pedalear' },
@@ -673,6 +706,7 @@ const GOAL_TEXT = {
   nocrash: () => ({ en: 'No crashes', he: 'בלי נפילות', es: 'Sin caídas' }),
   race: g => ({ en: `Beat Panda to the finish (${g.secs} s)`, he: `להקדים את פנדה לסיום (${g.secs} שניות)`, es: `Gana a Panda hasta la meta (${g.secs} s)` }),
   park: () => ({ en: 'Stop in the parking box', he: 'לעצור בתוך ריבוע החנייה', es: 'Para en el recuadro de aparcar' }),
+  loop: g => g.n === 1 ? { en: 'Ride the loop', he: 'לעבור את הלולאה', es: 'Completa el rizo' } : { en: `Ride ${g.n} loops`, he: `לעבור ${g.n} לולאות`, es: `Completa ${g.n} rizos` },
   coast: (g, L) => {
     const last = g.flag >= L.trail.filter(p => p[0] === 'check').length;
     return { en: `Flag ${g.flag} → ${last ? 'finish' : 'flag ' + (g.flag + 1)} without pedalling`, he: `מדגל ${g.flag} עד ${last ? 'הסיום' : 'דגל ' + (g.flag + 1)} בלי לדווש`, es: `De la bandera ${g.flag} a ${last ? 'la meta' : 'la bandera ' + (g.flag + 1)} sin pedalear` };
@@ -812,6 +846,7 @@ const nearest = (list, ang) => list.reduce((b, i) => Math.abs(RIDER[i[0]][i[1]].
 function pose(s) {
   const rOn = s.t - s.rear.onT < 0.05, fOn = s.t - s.front.onT < 0.05, a = angleOf(s);
   const rel = w => a - Math.atan2(w.nx, -w.ny);
+  if (inLoop(s)) return ['ride', Math.floor(s.dist / 14) % 6];
   if (rOn && !fOn && rel(s.rear) < -0.08) return nearest([0, 1, 2, 3, 4].map(i => ['wheelie', i]), rel(s.rear));
   if (fOn && !rOn && rel(s.front) > 0.08) return nearest([0, 1, 2, 3].map(i => ['stoppie', i]), rel(s.front));
   // in the air: tucked in while he flips; on a long jump a trick (a leg kicked out, superman, no hands, one of them
@@ -930,6 +965,19 @@ function scenes(sc, s, dt, camX) {
   if (p.air) { p.vy += 1400 * dt; p.y += p.vy * dt; if (gnd != null && p.y >= gnd && p.vy > 0) { p.y = gnd; p.air = false; } }
   else p.y = gnd;
   if (p.y > s.tr.bottom + 300 || p.x < camX - 200 || (p.lead && p.x > camX + W + 60) || (!ahead && p.x > camX + W + 400) || p.x >= s.tr.finish.x + PANDA_AT) sc.pal = null;
+}
+// the loops: a wooden ring standing on the ground on a post each side (the wheels roll on its inside)
+function loopsDraw(ctx, s, cam) {
+  for (const L of s.tr.loops) {
+    if (L.cx + L.R + 30 < cam.x || L.cx - L.R - 30 > cam.x + W) continue;
+    ctx.save();
+    ctx.fillStyle = '#6b4423'; for (const k of [-1, 1]) ctx.fillRect(L.cx + k * (L.R + 8) - 4, L.cy, 8, L.R);
+    ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R + 7, 0, 2 * Math.PI);
+    ctx.lineWidth = 16; ctx.strokeStyle = '#4a2f17'; ctx.stroke();
+    ctx.lineWidth = 10; ctx.strokeStyle = '#a0662f'; ctx.stroke();
+    ctx.setLineDash([3, 14]); ctx.lineWidth = 10; ctx.strokeStyle = '#6b4423'; ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
 }
 // the ground's kinds: mud, boost strips (arrows running along them), springs (squashed a moment after they throw)
 function zonesDraw(ctx, s, cam) {
@@ -1144,7 +1192,7 @@ createApp({
       cam.x = Math.max(mx - W + 160, Math.min(mx - 120, cam.x)); cam.y = Math.max(my - H + 60, Math.min(my - RIDER_TOP, cam.y));
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
-      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t);
+      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); loopsDraw(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t);
       if (gs && showGhost.value && !gs.crashed) { ctx.save(); ctx.globalAlpha = 0.35; ctx.filter = 'grayscale(1) brightness(1.4)'; const [an, fr] = pose(gs); onBike(ctx, gs, colour.value, an, fr); ctx.restore(); }
       people(ctx, s, sc, colour.value);
       ctx.restore();
@@ -1179,7 +1227,7 @@ createApp({
           for (const e of s.events) {
             if (e === 'gem') { Sound.gem(); s.tr.gems.forEach((g, i) => { if (s.got[i] && !sparks.some(p => p.i === i)) sparks.push({ x: g.x, y: g.y, t: s.t, i }); }); }
             if (e === 'spring') Sound.spring();
-            if (e === 'flip') Sound.flip();
+            if (e === 'flip' || e === 'loop') Sound.flip();
             if (e === 'land') { Sound.land(); for (const w of [s.rear, s.front]) if (w.on) dust.push({ x: w.x, y: w.y + WHEEL_R, vx: (Math.random() - 0.5) * 40, t: s.t }); }
             if (e === 'respawn') sc.crash = null;
             if (e === 'crash') {

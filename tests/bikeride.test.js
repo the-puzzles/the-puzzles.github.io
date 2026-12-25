@@ -15,6 +15,9 @@ function rider() {
     const a0 = E.angleOf(s); if (s.t < 0.01) prevA = a0;
     const w = (a0 - prevA) * 240; prevA = a0;
     const air = !(s.rear.on || s.front.on), a = a0 + (air ? w * 0.3 : 0), mx = (s.rear.x + s.front.x) / 2, ahead = mx + (air ? 90 : 30);
+    // (a loop just ahead, or riding round it: flat out, as it comes)
+    const lp = s.tr.loops.find((L, i) => (s.loopPh[i] || 0) < 2 && mx > L.cx - L.R - 1300 && mx < L.cx + L.R + 60);
+    if (lp) return { gas: true };
     const g1 = E.groundAt(s.tr, ahead - 40), g2 = E.groundAt(s.tr, ahead + 40), sl = g1 !== null && g2 !== null ? Math.atan2(g2 - g1, 80) : 0;
     // (in the air, a wall ahead isn't a slope to land on)
     const err = a - (air ? Math.max(-0.5, Math.min(0.5, sl)) : sl);
