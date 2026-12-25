@@ -245,6 +245,8 @@ const ART_K = 30 / 57.5, WHEEL_R = 30, BASE = 180 * ART_K, ART_REAR = [59, 134],
 const HEAD_PTS = [[(105 - 59) * ART_K, (36 - 134) * ART_K], [(195 - 59) * ART_K, (25 - 134) * ART_K], [56, -120]];
 const WHEELIE = 34, WHEELIE_MAX = 0.75, STOPPIE = 30, STOPPIE_MAX = 0.55;
 // mud slows them down; a boost strip pushes them on, faster than they can pedal; a spring throws them up
+// a bridge's planks fall this long after a wheel first touches them
+const PLANK_HOLD = 0.32, PLANK_W = 44;
 const MUD_DRAG = 2.6, MUD_GAS = 0.45, BOOST = 1500, BOOST_TOP = 760, SPRING_V = 650, BACK_SPEED = 110, GEM_R = 11, GEM_REACH = 30;
 // what collects a gem it touches, from the back wheel's middle (the bike flat), and how far each reaches: the wheels,
 // the frame, his legs and body, his helmet
@@ -254,10 +256,10 @@ const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 9,
 // a trail from its pieces, left to right: [kind, length, ...]. The ground is solid below each run of points; a gap
 // ends one run and starts the next. Besides the ground: ['mud', length] and ['boost', length] (flat ground of that
 // kind), ['spring'] (a pad, then flat ground past it), ['park', length] (flat ground with a box to stop in),
-// ['loop', radius] (a loop standing on flat ground). The gems to collect are where the trail says, [x, height above
+// ['loop', radius] (a loop standing on flat ground), ['bridge', length] (planks over a gap, falling once ridden on). The gems to collect are where the trail says, [x, height above
 // the ground there]
 function buildTrail(pieces, gemList = []) {
-  const runs = [[]], flags = [], gems = gemList.map(([x, h]) => ({ x, h })), zones = [], props = [], loops = [];
+  const runs = [[]], flags = [], gems = gemList.map(([x, h]) => ({ x, h })), zones = [], props = [], loops = [], planks = [];
   let x = 0, y = 330;
   const at = (px, py) => runs[runs.length - 1].push([px, py]);
   at(-400, y); at(0, y);
@@ -277,6 +279,11 @@ function buildTrail(pieces, gemList = []) {
     else if (kind === 'check') flags.push({ x, y });
     else if (kind === 'mud' || kind === 'boost' || kind === 'park') { zones.push({ kind, x0: x, x1: x + len }); curve(len, () => 0); }
     else if (kind === 'loop') { loops.push({ cx: x + len + 80, cy: y - len, R: len }); curve(2 * len + 160, () => 0); }
+    else if (kind === 'bridge') {
+      const n = Math.max(1, Math.round(len / PLANK_W));
+      for (let k = 0; k < n; k++) planks.push({ x0: x + len * k / n, x1: x + len * (k + 1) / n, y });
+      x += len; runs.push([]); at(x, y);
+    }
     else if (kind === 'spring') { zones.push({ kind, x0: x + 10, x1: x + 46 }); curve(len || 80, () => 0); }
   });
   curve(260, () => 0);
@@ -289,7 +296,7 @@ function buildTrail(pieces, gemList = []) {
     const [x0, y0] = r[0], [x1, y1] = r[r.length - 1];
     segs.push([x0, y0, x0, y0 + 900], [x1, y1, x1, y1 + 900]);
   }
-  // the loops' track, all round (the wheels roll on its inside): solid only some of the time
+  // the loops' track, all round (the wheels roll on its inside), and the bridges' planks: solid only some of the time
   loops.forEach((L, i) => {
     for (let k = 0; k < 72; k++) {
       const a0 = k * Math.PI / 36, a1 = (k + 1) * Math.PI / 36, sg = [L.cx + L.R * Math.sin(a0), L.cy + L.R * Math.cos(a0), L.cx + L.R * Math.sin(a1), L.cy + L.R * Math.cos(a1)];
@@ -297,10 +304,11 @@ function buildTrail(pieces, gemList = []) {
       sg.loop = i; sg.th = (k + 0.5) * 5; segs.push(sg);
     }
   });
+  planks.forEach((p, i) => { const sg = [p.x0, p.y, p.x1, p.y]; sg.plank = i; segs.push(sg); });
   // (each segment filed under the 64-wide strips it crosses, so a wheel only looks at the ones near it)
   const near = new Map();
   for (const sg of segs) for (let b = Math.floor(Math.min(sg[0], sg[2]) / 64); b <= Math.floor(Math.max(sg[0], sg[2]) / 64); b++) { if (!near.has(b)) near.set(b, []); near.get(b).push(sg); }
-  const tr = { runs, segs, near, flags, zones, props, loops, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
+  const tr = { runs, segs, near, flags, zones, props, loops, planks, finish, end: x, bottom: Math.max(...runs.flat().map(p => p[1])) };
   // (a gem's height is from the ground under it, or over a gap from the edge it's jumped from)
   tr.gems = gems.map(st => { let g = groundAt(tr, st.x); if (g === null) { const r = runs.filter(r => r[r.length - 1][0] < st.x).pop(); g = r[r.length - 1][1]; } return { x: st.x, y: g - st.h }; });
   return tr;
@@ -322,7 +330,7 @@ function newRide(level, fromX) {
   const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
     check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
-    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, loopPh: {}, loops: 0, springT: -9, trick: null };
+    flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, loopPh: {}, loops: 0, planks: {}, springT: -9, trick: null };
 }
 const angleOf = s => Math.atan2(s.front.y - s.rear.y, s.front.x - s.rear.x);
 // a point of the bike (from the back wheel's middle, the bike flat) where it is now
@@ -332,20 +340,21 @@ function collide(s, w) {
   const seen = new Set(), hits = [];
   for (let b = Math.floor((w.x - WHEEL_R - 2) / 64); b <= Math.floor((w.x + WHEEL_R + 2) / 64); b++) for (const sg of s.tr.near.get(b) || []) {
     if (seen.has(sg)) continue; seen.add(sg);
-    if (sg.loop != null && !solid(s, sg)) continue;
+    if ((sg.loop != null || sg.plank != null) && !solid(s, sg)) continue;
     const [ax, ay, bx, by] = sg;
     if (Math.max(ax, bx) < w.x - WHEEL_R - 2 || Math.min(ax, bx) > w.x + WHEEL_R + 2) continue;
     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((w.x - ax) * dx + (w.y - ay) * dy) / l2));
     const qx = ax + dx * t, qy = ay + dy * t, ex = w.x - qx, ey = w.y - qy, d = Math.hypot(ex, ey);
     // (just touching counts as on the ground)
     if (d >= WHEEL_R + 0.5 || d === 0) continue;
-    hits.push({ nx: ex / d, ny: ey / d, d, corner: t === 0 || t === 1 });
+    hits.push({ nx: ex / d, ny: ey / d, d, corner: t === 0 || t === 1, sg });
   }
   // (a wheel lying along a line of the ground doesn't also feel the corners where its pieces meet: on flat ground they
   // nudged it along, so a bike left standing crept forward. Corners count where nothing flat holds it: lips and edges)
   const flat = hits.some(h => !h.corner);
-  for (const { nx, ny, d, corner } of hits) {
+  for (const { nx, ny, d, corner, sg } of hits) {
     if (corner && flat) continue;
+    if (sg.plank != null && s.planks[sg.plank] == null) s.planks[sg.plank] = s.t;
     if (d < WHEEL_R) { w.x += nx * (WHEEL_R - d); w.y += ny * (WHEEL_R - d); }
     const vn = w.vx * nx + w.vy * ny;
     if (vn < 0) { w.vx -= nx * vn; w.vy -= ny * vn; w.hit = Math.max(w.hit || 0, -vn); }
@@ -354,10 +363,11 @@ function collide(s, w) {
     w.on = true; w.onT = s.t;
   }
 }
-// a loop: on the way in, the side going up and over the top is
+// a plank holds until a moment after it's first ridden on. A loop: on the way in, the side going up and over the top is
 // solid, not the low part coming back down (or the bike coming up to it would run into its outside); once over the
 // top, the side coming down and the bottom, not the low part going up (or he'd go round again); once out, none of it
 function solid(s, sg) {
+  if (sg.plank != null) { const t0 = s.planks[sg.plank]; return t0 == null || s.t - t0 < PLANK_HOLD; }
   const ph = s.loopPh[sg.loop] || 0;
   return ph === 0 ? sg.th <= 290 : ph === 1 ? sg.th >= 70 : false;
 }
@@ -979,6 +989,28 @@ function loopsDraw(ctx, s, cam) {
     ctx.restore();
   }
 }
+// the bridges: planks between a post at each end, a rope along the top; a plank ridden on shakes, then drops
+function planksDraw(ctx, s, cam) {
+  const P = s.tr.planks;
+  P.forEach((pl, i) => {
+    if (pl.x1 < cam.x - 40 || pl.x0 > cam.x + W + 40) return;
+    // (the posts and rope, once for each bridge, from its first plank)
+    if (!i || P[i - 1].x1 !== pl.x0) {
+      let j = i; while (P[j + 1] && P[j + 1].x0 === P[j].x1) j++;
+      const a = pl.x0, b = P[j].x1;
+      ctx.fillStyle = '#6b4423'; ctx.fillRect(a - 5, pl.y - 34, 6, 40); ctx.fillRect(b - 1, pl.y - 34, 6, 40);
+      ctx.strokeStyle = '#d6c08f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a - 2, pl.y - 32); ctx.quadraticCurveTo((a + b) / 2, pl.y - 14, b + 2, pl.y - 32); ctx.stroke();
+    }
+    const t0 = s.planks[i], q = t0 == null ? -1 : s.t - t0 - PLANK_HOLD;
+    let dx = 0, dy = 0, rot = 0;
+    if (t0 != null && q < 0) dx = Math.sin(s.t * 90 + i) * 1.2;
+    if (q >= 0) { dy = 490 * q * q; rot = q * (i % 2 ? 2.2 : -2.2); if (dy > 700) return; }
+    ctx.save(); ctx.translate((pl.x0 + pl.x1) / 2 + dx, pl.y + 5 + dy); ctx.rotate(rot);
+    const w = pl.x1 - pl.x0 - 3;
+    ctx.fillStyle = '#a16207'; ctx.fillRect(-w / 2, -5, w, 10); ctx.strokeStyle = '#5b3a12'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -5, w, 10);
+    ctx.restore();
+  });
+}
 // the ground's kinds: mud, boost strips (arrows running along them), springs (squashed a moment after they throw)
 function zonesDraw(ctx, s, cam) {
   for (const z of s.tr.zones) {
@@ -1192,7 +1224,7 @@ createApp({
       cam.x = Math.max(mx - W + 160, Math.min(mx - 120, cam.x)); cam.y = Math.max(my - H + 60, Math.min(my - RIDER_TOP, cam.y));
       backdrop(ctx, cam);
       ctx.save(); ctx.translate(-cam.x, -cam.y);
-      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); loopsDraw(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t);
+      plants(ctx, s, cam); flags(ctx, s); ground(ctx, s, cam); props(ctx, s, cam); loopsDraw(ctx, s, cam); planksDraw(ctx, s, cam); zonesDraw(ctx, s, cam); gemsDraw(ctx, s, sparks); dusts(ctx, dust, s.t);
       if (gs && showGhost.value && !gs.crashed) { ctx.save(); ctx.globalAlpha = 0.35; ctx.filter = 'grayscale(1) brightness(1.4)'; const [an, fr] = pose(gs); onBike(ctx, gs, colour.value, an, fr); ctx.restore(); }
       people(ctx, s, sc, colour.value);
       ctx.restore();
