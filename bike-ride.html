@@ -45,6 +45,7 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .done .card { position: absolute; right: 5%; top: 50%; transform: translateY(-50%); pointer-events: auto; background: rgba(13,17,23,0.9); border: 1px solid #f97316; border-radius: 16px; padding: 16px 22px; text-align: center; color: #c9d1d9; }
 .done .stars { font-size: 2rem; color: #fbbf24; letter-spacing: 4px; }
 .done .stars .off { color: #30363d; }
+.done .hint { font-size: 0.75rem; color: #8b949e; margin-bottom: 4px; }
 .done .row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .btn { background: #1f130a; border: 1px solid #f97316; color: #fdba74; border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
 .btn.alt { background: #161b22; border-color: #30363d; color: #c9d1d9; }
@@ -115,7 +116,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
   <h1>{{ T('title') }}</h1>
   <div class="levels">
     <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i)" :title="L.name[lang]">
-      {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, best[L.id])) : '' }}</span>
+      {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, goalsDone[L.id])) : '' }}</span>
       <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
     </button>
   </div>
@@ -144,6 +145,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div class="done" v-if="won">
       <div class="card">
         <div class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
+        <div v-if="lastStars < 3" class="hint">{{ T('starsHint') }}</div>
         <div>{{ T('done') }} <bdi dir="ltr">{{ fmt(lastTime) }}</bdi></div>
         <div class="glist"><span v-for="(g, k) in LEVELS[level].goals" :key="k" :class="live[k] ? 'ok' : 'no'">{{ live[k] ? '✓' : '✗' }} {{ goalText(g) }}</span></div>
         <div class="row">
@@ -168,6 +170,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <div class="done" v-if="won">
         <div class="card">
           <div class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
+          <div v-if="lastStars < 3" class="hint">{{ T('starsHint') }}</div>
           <div>{{ T('done') }} <bdi dir="ltr">{{ fmt(lastTime) }}</bdi></div>
           <div class="glist"><span v-for="(g, k) in LEVELS[level].goals" :key="k" :class="live[k] ? 'ok' : 'no'">{{ live[k] ? '✓' : '✗' }} {{ goalText(g) }}</span></div>
           <div class="row">
@@ -201,7 +204,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <h1>{{ T('title') }}</h1>
       <div class="levels">
         <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i); menuOpen = false" :title="L.name[lang]">
-          {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, best[L.id])) : '' }}</span>
+          {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, goalsDone[L.id])) : '' }}</span>
           <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
         </button>
       </div>
@@ -701,6 +704,7 @@ const STRINGS = {
   fullIos: { en: 'An iPhone doesn’t let a web page fill the screen. In Safari tap Share, then “Add to Home Screen”, and play from that icon: it opens without the address bar.', he: 'באייפון דף אינטרנט לא יכול למלא את המסך. בספארי מקישים על ״שיתוף״ ואז ״הוספה למסך הבית״, ומשחקים מהסמל שנוסף: הוא נפתח בלי שורת הכתובת.', es: 'El iPhone no deja que una página web ocupe toda la pantalla. En Safari toca Compartir y luego «Añadir a pantalla de inicio», y juega desde ese icono: se abre sin la barra de direcciones.' },
   ghost: { en: 'Ghost', he: 'רוח רפאים', es: 'Fantasma' },
   ghostTip: { en: 'Race a see-through copy of your best ride', he: 'מתחרים בעותק שקוף של הרכיבה הכי טובה שלכם', es: 'Compite con una copia transparente de tu mejor recorrido' },
+  starsHint: { en: 'Do every challenge for ★★★', he: 'כל האתגרים = ★★★', es: 'Completa todos los retos para ★★★' },
   doneBefore: { en: 'done before', he: 'הושג כבר', es: 'ya conseguido' },
   backflip: { en: 'Backflip!', he: 'סלטה אחורה!', es: '¡Voltereta atrás!' },
   loop: { en: 'Loop!', he: 'לולאה!', es: '¡Rizo!' },
@@ -711,8 +715,9 @@ const STRINGS = {
   kBack: { en: 'lean back (a wheelie)', he: 'להישען אחורה (ווילי)', es: 'atrás (caballito)' },
   kFwd: { en: 'lean forward (with ←, a stoppie)', he: 'להישען קדימה (עם ←, סטופי)', es: 'adelante (con ←, un stoppie)' },
 };
-// stars for a trail done in t seconds: three near its par (how long the test rider takes), two for a while longer
-const starsFor = (L, t) => t <= L.par * 1.35 ? 3 : t <= L.par * 2.2 ? 2 : 1;
+// stars for a trail, from its challenges met (on one ride, or over all of them): one for the finish, two for half the
+// challenges or more, three for all of them
+const starsFor = (L, met) => { const k = L.goals.filter((g, i) => met && met[i]).length; return k === L.goals.length ? 3 : k * 2 >= L.goals.length ? 2 : 1; };
 const fmt = t => t.toFixed(1) + 's';
 const SAVE_KEY = 'bikeride-save', GHOST_KEY = 'bikeride-ghost';
 // a ride kept as its inputs, step by step from the first push on the pedals (pedal 1, brake 2, back 4, forward 8), each
@@ -1288,7 +1293,7 @@ createApp({
             if (e === 'check') { Sound.check(); status.value = T('check'); msgUntil = s.t + 2.5; }
             if (e === 'win') {
               const L = LEVELS[level.value]; Sound.win(); launchFireworks();
-              lastTime.value = s.time; lastStars.value = starsFor(L, s.time); sc.end = { t: s.t, stopT: null, px: 0 };
+              lastTime.value = s.time; lastStars.value = starsFor(L, goalsMet(s)); sc.end = { t: s.t, stopT: null, px: 0 };
               const met = goalsMet(s), had = goalsDone.value[L.id] || [];
               goalsDone.value = { ...goalsDone.value, [L.id]: met.map((m, k) => m || !!had[k]) };
               if (!(best.value[L.id] <= s.time)) {
