@@ -44,6 +44,7 @@ h1 .w2 { color: #7dd3c0; }
 
 .tray { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; max-width: 720px; min-height: 90px; padding: 10px; background: #161b22; border: 1px solid #21262d; border-radius: 14px; margin-bottom: 10px; }
 .tray-piece { touch-action: none; cursor: grab; border-radius: 6px; padding: 3px; }
+.tray-piece.lifted { visibility: hidden; }
 .tray-piece.sel { background: #e0a45826; outline: 2px solid #e0a458; }
 .tray-empty { color: #6e7681; font-size: .9rem; }
 
@@ -87,7 +88,7 @@ h1 .w2 { color: #7dd3c0; }
     <button v-for="i in groupLevels" :key="i" class="lv" :class="{on: i === idx, done: done[LEVELS[i].id]}" @click="goLevel(i)">{{ i + 1 }}</button>
   </div>
 
-  <div class="status" :class="{win: won}">{{ statusText }}</div>
+  <div class="status" ref="statusEl" :class="{win: won}">{{ statusText }}</div>
 
   <div v-if="won" class="win-box">
     <p>{{ winText }}</p>
@@ -112,8 +113,8 @@ h1 .w2 { color: #7dd3c0; }
     </svg>
   </div>
 
-  <div class="tray" :dir="'ltr'">
-    <svg v-for="k in trayList" :key="k" class="tray-piece" :class="{sel: sel === k}" :width="pieceW(k) * ts + 6" :height="pieceH(k) * ts + 6" :view-box.camel="'-0.1 -0.1 ' + (pieceW(k) + 0.2) + ' ' + (pieceH(k) + 0.2)" @pointerdown="trayDown(k, $event)">
+  <div class="tray" ref="trayEl" :dir="'ltr'" :style="{ minHeight: trayMin ? trayMin + 'px' : null }">
+    <svg v-for="k in trayList" :key="k" class="tray-piece" :class="{sel: sel === k, lifted: drag && drag.moved && drag.k === k}" :width="pieceW(k) * ts + 6" :height="pieceH(k) * ts + 6" :view-box.camel="'-0.1 -0.1 ' + (pieceW(k) + 0.2) + ' ' + (pieceH(k) + 0.2)" @pointerdown="trayDown(k, $event)">
       <piece-art :cells="orientCells(k)" :color="COLORS[k]" :x="0" :y="0"></piece-art>
     </svg>
     <span v-if="!trayList.length && !drag" class="tray-empty">{{ won ? '🎉' : t('allOut') }}</span>
@@ -278,7 +279,7 @@ function canonical(rows) {
   return [rows, flipH(rows), [...rows].reverse(), flipH([...rows].reverse())].map(r => r.join('/')).sort()[0];
 }
 
-const { createApp, ref, computed, watch, watchEffect, onMounted, onBeforeUnmount } = Vue;
+const { createApp, ref, computed, watch, watchEffect, onMounted, onBeforeUnmount, nextTick } = Vue;
 
 const T = {
   en: { title: 'PENTOMINO', back: 'Back', level: 'Level', time: 'Time', best: 'Best', solved: 'Solved', found: 'Found',
@@ -384,9 +385,10 @@ const app = createApp({
     const level = computed(() => levelInfo(LEVELS[idx.value]));
     const W = computed(() => level.value.W), H = computed(() => level.value.H);
     const isBox = computed(() => LEVELS[idx.value].id === 'box');
-    const vw = ref(innerWidth);
-    const onResize = () => { vw.value = innerWidth; };
-    const cs = computed(() => Math.max(16, Math.min(46, Math.floor((Math.min(vw.value, 760) - 40) / W.value))));
+    const vw = ref(innerWidth), vh = ref(innerHeight);
+    const onResize = () => { vw.value = innerWidth; vh.value = innerHeight; };
+    // (small enough that the board, the tray and the buttons fit on the screen together)
+    const cs = computed(() => Math.max(16, Math.min(46, Math.floor((Math.min(vw.value, 760) - 40) / W.value), Math.floor((vh.value - 300) / H.value))));
     const pad = computed(() => Math.round(cs.value * 0.3));
     const ts = computed(() => Math.max(12, Math.min(22, Math.round(cs.value * 0.55))));
 
@@ -402,7 +404,7 @@ const app = createApp({
     const maskCells = computed(() => { const out = []; level.value.mask.forEach((r, y) => r.forEach((m, x) => { if (m) out.push([x, y]); })); return out; });
     const frameCells = maskCells;
     const placedList = computed(() => Object.entries(placed.value).map(([k, p]) => ({ k, x: p.x, y: p.y, cells: orient(k, p.rot, p.flip) })));
-    const trayList = computed(() => level.value.pieces.filter(k => !placed.value[k] && !(drag.value && drag.value.moved && drag.value.k === k)));
+    const trayList = computed(() => level.value.pieces.filter(k => !placed.value[k]));
 
     function grid(except) {
       const g = level.value.mask.map(r => r.map(m => m ? null : '#'));
@@ -423,7 +425,9 @@ const app = createApp({
     }
     const stopTimer = () => { clearInterval(timer); started.value = false; };
 
-    function goLevel(i) {
+    // (the tray keeps the height it starts a level with, so the page doesn't move as pieces leave it)
+    const statusEl = ref(null), trayEl = ref(null), trayMin = ref(0);
+    function goLevel(i, scroll = true) {
       if (i !== idx.value) persist();
       stopTimer();
       idx.value = i;
@@ -435,6 +439,10 @@ const app = createApp({
       hints.value = b ? b.h || 0 : 0;
       sel.value = null; won.value = false; msg.value = ''; wonInfo.value = null;
       persist();
+      // on a phone the board and the tray may not both be on the screen: bring them up together
+      trayMin.value = 0;
+      nextTick(() => { if (trayEl.value) trayMin.value = trayEl.value.getBoundingClientRect().height; });
+      if (scroll) nextTick(() => { if (trayEl.value && trayEl.value.getBoundingClientRect().bottom > innerHeight) statusEl.value.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     }
     function pickGroup(k) { if (!(idx.value >= GROUPS[k].from && idx.value < GROUPS[k].to)) goLevel(GROUPS[k].from); group.value = k; }
     const groupLevels = computed(() => { const g = GROUPS[group.value]; return Array.from({ length: g.to - g.from }, (_, i) => g.from + i); });
@@ -617,7 +625,7 @@ const app = createApp({
       else if (k === 'enter' && won.value && idx.value < LEVELS.length - 1) goLevel(idx.value + 1);
       else if (k === 'escape') sel.value = null;
     }
-    onMounted(() => { addEventListener('keydown', onKey); addEventListener('resize', onResize); goLevel(idx.value); });
+    onMounted(() => { addEventListener('keydown', onKey); addEventListener('resize', onResize); goLevel(idx.value, false); });
     onBeforeUnmount(() => { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); stopTimer(); });
     addEventListener('pagehide', persist);
 
@@ -628,7 +636,7 @@ const app = createApp({
 
     return {
       lang, t, LEVELS, GROUPS, COLORS, idx, group, groupLevels, done, found, doneCount, isBox, W, H, cs, pad, ts,
-      maskCells, frameCells, placedList, trayList, sel, drag, ghostCells, ghostOk, boardEl, elapsed, bestTime, won, statusText, winText,
+      statusEl, trayEl, trayMin, maskCells, frameCells, placedList, trayList, sel, drag, ghostCells, ghostOk, boardEl, elapsed, bestTime, won, statusText, winText,
       clock, goLevel, pickGroup, clearBoard, rotate, flip, hint, trayDown, boardDown, orientCells, pieceW, pieceH, pieceWc, pieceHc,
     };
   }
