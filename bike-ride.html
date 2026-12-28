@@ -118,7 +118,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
 </style>
 </head>
 <body>
-<div id="app" class="wrap" :dir="isRTL ? 'rtl' : 'ltr'">
+<div id="app" class="wrap">
   <template v-if="!phone">
   <div class="top-bar">
     <a class="back-link" href="index.html">{{ T('back') }}</a>
@@ -1209,7 +1209,7 @@ function raceTag(ctx, s, sc, cam, T) {
   const r = sc.race; if (!r || r.x == null || sc.intro || !s.started || sc.end) return;
   const sx = r.x - cam.x, ahead = sx > W + 10; if (!ahead && sx > -10) return;
   const label = ahead ? T('panda') + ' ▶' : '◀ ' + T('panda');
-  ctx.save(); ctx.font = 'bold 15px sans-serif'; const w = ctx.measureText(label).width + 18, x = ahead ? W - w - 8 : 8;
+  ctx.save(); ctx.direction = 'ltr'; ctx.font = 'bold 15px sans-serif'; const w = ctx.measureText(label).width + 18, x = ahead ? W - w - 8 : 8;
   ctx.fillStyle = 'rgba(13,17,23,0.75)'; ctx.beginPath(); ctx.roundRect(x, 62, w, 26, 13); ctx.fill();
   ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'left'; ctx.fillText(label, x + 9, 80); ctx.restore();
 }
@@ -1319,7 +1319,7 @@ createApp({
     watch(status, v => { if (phone.value && v !== tip()) say(v, v.length > 40 ? 5 : 2.5); });
     watch(menuOpen, open => { if (open) for (const k in held) held[k] = false; });
     function pick(i) { if (i > unlocked.value) return; level.value = i; save(); restart(true); }
-    function setLang(l) { lang.value = l; document.documentElement.lang = l; save(); if (!msgUntil) status.value = tip(); }
+    function setLang(l) { lang.value = l; document.documentElement.lang = l; document.documentElement.dir = l === 'he' ? 'rtl' : 'ltr'; save(); if (!msgUntil) status.value = tip(); }
     function setColour(c) { colour.value = c; save(); }
     function toggleGhost() { showGhost.value = !showGhost.value; save(); }
     // (the ghost's next input, or nothing once its ride is over: past the finish it brakes by itself)
@@ -1436,7 +1436,7 @@ createApp({
       };
       requestAnimationFrame(loop);
     });
-    document.documentElement.lang = lang.value;
+    document.documentElement.lang = lang.value; document.documentElement.dir = isRTL.value ? 'rtl' : 'ltr';
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
       T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost,
       ICONS, phone, menuOpen, toast, pedalsLeft, swapSides, showFull, isFull, fullHelp, toggleFull, tip };
