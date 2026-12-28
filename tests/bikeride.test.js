@@ -57,6 +57,19 @@ test('holding the pedal alone, without leaning or braking, meets every challenge
   }).map(L => L.id);
   assert.ok(easy.length <= 10, 'every challenge met by holding the pedal on ' + easy.length + ' trails: ' + easy.join(' '));
 });
+test('every crash says why, so it can be learned from', () => {
+  const kinds = new Set();
+  for (const id of ['grd', 'qry', 'thr', 'spr', 'jmp']) {
+    const L = E.LEVELS.find(l => l.id === id), s = E.newRide(L);
+    // (holding the pedal all the way, and leaning at random now and then)
+    for (let i = 0; i < 240 * 30 && !s.won; i++) {
+      const k = Math.floor(i / 90) % 4;
+      E.step(s, { gas: true, back: k === 1, fwd: k === 3 });
+      if (s.events.includes('crash')) { assert.ok(s.why, id + ': a crash at x ' + Math.round(s.rear.x) + ' with no reason'); kinds.add(s.why); }
+    }
+  }
+  assert.ok(kinds.size >= 2, 'crash reasons seen: ' + [...kinds].join(' '));
+});
 test('holding the pedal over the grand tour\'s first jump lands it: the small bumps after a ramp aren\'t a crash', () => {
   const s = E.newRide(E.LEVELS.find(l => l.id === 'grd'));
   for (let i = 0; i < 240 * 8 && s.rear.x < 1700; i++) { E.step(s, { gas: true }); assert.ok(!s.events.includes('crash'), 'crashed at x ' + Math.round(s.rear.x) + ' (' + s.why + ')'); }
