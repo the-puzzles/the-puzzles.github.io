@@ -1314,7 +1314,8 @@ createApp({
             if (e === 'land') { Sound.land(); for (const w of [s.rear, s.front]) if (w.on) dust.push({ x: w.x, y: w.y + WHEEL_R, vx: (Math.random() - 0.5) * 40, t: s.t }); }
             if (e === 'respawn') sc.crash = null;
             if (e === 'crash') {
-              const cx = s.rear.x - 45, cy = groundAt(s.tr, cx); const rx = s.rear.x, ry = groundAt(s.tr, rx), slope = ry == null ? 0 : Math.atan2((groundAt(s.tr, rx + 20) ?? ry) - ry, 20);
+              // (him beside the bike on ground near it: not over a gap it came down by)
+              const cx = [-45, 45, -20, 20, 0, -80, 80].map(d => s.rear.x + d).find(x => { const y = groundAt(s.tr, x); return y != null && Math.abs(y - s.rear.y - WHEEL_R) < 60; }) ?? s.rear.x - 45, cy = groundAt(s.tr, cx); const rx = s.rear.x, ry = groundAt(s.tr, rx), slope = ry == null ? 0 : Math.atan2((groundAt(s.tr, rx + 20) ?? ry) - ry, 20);
               // (nose first over the bars: him flying off, the bike down; otherwise picking himself up beside it)
               sc.crash = cy == null || s.rear.y >= cy + 20 ? null : ry != null && angleOf(s) - slope > 0.25 ? { fall: true, x: rx, y: ry } : { x: cx, y: cy, brush: (sc.crashes = (sc.crashes || 0) + 1) % 2 === 1 };
               if (phone.value) try { navigator.vibrate && navigator.vibrate(40); } catch { }
