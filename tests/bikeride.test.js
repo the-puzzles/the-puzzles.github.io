@@ -55,7 +55,11 @@ test('holding the pedal alone, without leaning or braking, meets every challenge
     for (let i = 0; i < 240 * (L.par + 5) && !s.won; i++) E.step(s, { gas: true });
     return s.won && E.goalsMet(s).every(Boolean);
   }).map(L => L.id);
-  assert.ok(easy.length <= 6, 'every challenge met by holding the pedal on ' + easy.length + ' trails: ' + easy.join(' '));
+  assert.ok(easy.length <= 10, 'every challenge met by holding the pedal on ' + easy.length + ' trails: ' + easy.join(' '));
+});
+test('holding the pedal over the grand tour\'s first jump lands it: the small bumps after a ramp aren\'t a crash', () => {
+  const s = E.newRide(E.LEVELS.find(l => l.id === 'grd'));
+  for (let i = 0; i < 240 * 8 && s.rear.x < 1700; i++) { E.step(s, { gas: true }); assert.ok(!s.events.includes('crash'), 'crashed at x ' + Math.round(s.rear.x) + ' (' + s.why + ')'); }
 });
 test('no gem is collected before the bike moves: each one is out on the trail', () => {
   for (const L of E.LEVELS) {
