@@ -35,11 +35,6 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .status { height: 2.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.88rem; color: #c9d1d9; padding: 0 8px; }
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid #30363d; background: #8ecae6; touch-action: none; }
 .stage canvas { width: 100%; height: 100%; display: block; }
-.pad { position: absolute; bottom: 10px; display: flex; gap: 10px; }
-.pad.left { left: 10px; } .pad.right { right: 10px; }
-.pad button { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7); background: rgba(13,17,23,0.35); color: #fff;
-  font-size: 1.6rem; font-weight: 900; touch-action: none; -webkit-tap-highlight-color: transparent; }
-.pad button.down { background: rgba(249,115,22,0.65); }
 /* (to the right, clear of the rider and Panda, in either language) */
 .done { position: absolute; inset: 0; pointer-events: none; }
 .done .card { position: absolute; right: 5%; top: 50%; transform: translateY(-50%); pointer-events: auto; background: rgba(13,17,23,0.9); border: 1px solid #f97316; border-radius: 16px; padding: 16px 22px; text-align: center; color: #c9d1d9; }
@@ -55,7 +50,28 @@ h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: 0.14em; margin-bottom:
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #f97316; }
 .keys { margin-top: 10px; font-size: 0.78rem; color: #6e7681; text-align: center; }
 .keys kbd { background: #161b22; border: 1px solid #30363d; border-radius: 4px; padding: 1px 5px; color: #c9d1d9; font-family: inherit; }
-.pad button svg, .pb svg { width: 30px; height: 30px; display: block; margin: auto; pointer-events: none; }
+.pb svg { width: 30px; height: 30px; display: block; margin: auto; pointer-events: none; }
+/* the touch controls: leaning under one thumb (a bike tipped back, a bike tipped forward), the pedals under the other
+   (brake, and the pedal, taller), each with its word; which thumb is which can be swapped */
+.controls { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.controls.swapped { flex-direction: row-reverse; }
+.controls > div { display: flex; gap: 12px; align-items: flex-end; pointer-events: auto; }
+.phone-ctl { bottom: max(12px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); }
+.ctl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; font: 800 .68rem/1 sans-serif; letter-spacing: .02em;
+  touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; padding: 0; transition: transform .06s; }
+.ctl svg { pointer-events: none; }
+.ctl span { pointer-events: none; text-shadow: 0 1px 2px #000; }
+.ctl.down { transform: scale(.93); }
+.ctl.tilt { width: 76px; height: 76px; border-radius: 50%; border: 2px solid #ffffffa0; background: #0d1117a0; }
+.ctl.tilt svg { width: 40px; height: 40px; }
+.ctl.tilt.down { background: #f97316c0; border-color: #fdba74; }
+.ctl.pedal { width: 74px; height: 96px; border-radius: 16px 16px 24px 24px; border: 2px solid #ffffffb0; box-shadow: inset 0 -6px 0 #00000040;
+  background-image: repeating-linear-gradient(0deg, #ffffff22 0 3px, transparent 3px 11px); }
+.ctl.pedal svg { width: 34px; height: 34px; }
+.ctl.pedal.gas { height: 116px; background-color: #15803dc8; }
+.ctl.pedal.brake { background-color: #b91c1cc8; }
+.ctl.pedal.gas.down { background-color: #22c55e; box-shadow: inset 0 -2px 0 #00000040; }
+.ctl.pedal.brake.down { background-color: #ef4444; box-shadow: inset 0 -2px 0 #00000040; }
 /* ── the phone: the trail is the whole screen, the controls on top of it under the thumbs ── */
 body.phone-mode { padding: 0; overflow: hidden; }
 .phone { position: fixed; inset: 0; background: #0d1117; }
@@ -69,9 +85,6 @@ body.phone-mode { padding: 0; overflow: hidden; }
 .hud-goals { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 .hud-goals .goal { font-size: .62rem; padding: 1px 7px; background: #0d1117b0; }
 .hud-goals .goal.ok { background: #0b1f12c0; }
-.hud-pads { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); justify-content: space-between; align-items: flex-end; }
-.hud-pads.swapped { flex-direction: row-reverse; }
-.hud-pads .grp { display: flex; gap: 14px; }
 .pb { width: 74px; height: 74px; border-radius: 50%; border: 2px solid #ffffff80; background: #0d111760; color: #fff; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
 .pb.small { width: 44px; height: 44px; }
 .pb.small svg { width: 22px; height: 22px; }
@@ -79,7 +92,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
 /* (under the challenges, so the two never cover each other) */
 .toast { margin-top: 2px; width: min(90vw, 520px); background: #0d1117e0; border: 1px solid #30363d; border-radius: 12px; padding: 7px 12px; color: #c9d1d9; font-size: .85rem; text-align: center; pointer-events: none; }
 /* (held upright, a word below the trail: it's much bigger sideways) */
-.turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 100px); text-align: center; color: #8b949e; font-size: .85rem; pointer-events: none; }
+.turn { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 140px); text-align: center; color: #8b949e; font-size: .85rem; pointer-events: none; }
 @media (orientation: portrait) { .turn { display: block; } }
 .menu { position: absolute; inset: 0; background: #0d1117f4; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 16px 20px; overflow: auto; }
 .menu h1 { font-size: 1.6rem; margin: 6px 0 2px; }
@@ -132,16 +145,14 @@ body.phone-mode { padding: 0; overflow: hidden; }
   <div class="status">{{ status }}</div>
   <div class="stage" ref="stageEl">
     <canvas ref="canvasEl"></canvas>
-    <template v-if="touch">
-      <div class="pad left">
-        <button :class="{down: held.brake}" @pointerdown.prevent="hold('brake', true)" @pointerup="hold('brake', false)" @pointercancel="hold('brake', false)" @pointerleave="hold('brake', false)" :aria-label="T('kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS.brake"></svg></button>
-        <button :class="{down: held.gas}" @pointerdown.prevent="hold('gas', true)" @pointerup="hold('gas', false)" @pointercancel="hold('gas', false)" @pointerleave="hold('gas', false)" :aria-label="T('kGas')"><svg viewBox="0 0 24 24" v-html="ICONS.gas"></svg></button>
+    <div v-if="touch && !won" class="controls" :class="{swapped: pedalsLeft}" dir="ltr">
+      <div class="lean">
+        <button v-for="k in ['back', 'fwd']" :key="k" class="ctl tilt" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'back' ? 'kBack' : 'kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg><span>{{ T(k === 'back' ? 'bBack' : 'bFwd') }}</span></button>
       </div>
-      <div class="pad right">
-        <button :class="{down: held.back}" @pointerdown.prevent="hold('back', true)" @pointerup="hold('back', false)" @pointercancel="hold('back', false)" @pointerleave="hold('back', false)" :aria-label="T('kBack')"><svg viewBox="0 0 24 24" v-html="ICONS.back"></svg></button>
-        <button :class="{down: held.fwd}" @pointerdown.prevent="hold('fwd', true)" @pointerup="hold('fwd', false)" @pointercancel="hold('fwd', false)" @pointerleave="hold('fwd', false)" :aria-label="T('kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS.fwd"></svg></button>
+      <div class="pedals">
+        <button v-for="k in ['brake', 'gas']" :key="k" class="ctl pedal" :class="[k, {down: held[k]}]" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'gas' ? 'kGas' : 'kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg><span>{{ T(k === 'gas' ? 'bGas' : 'bBrake') }}</span></button>
       </div>
-    </template>
+    </div>
     <div class="done" v-if="won">
       <div class="card">
         <div class="stars"><span v-for="k in 3" :key="k" :class="{off: k > lastStars}">★</span></div>
@@ -191,12 +202,12 @@ body.phone-mode { padding: 0; overflow: hidden; }
       <button v-if="showFull" class="pb small" @click="toggleFull" :aria-label="T('full')"><svg viewBox="0 0 24 24" v-html="isFull ? ICONS.unfull : ICONS.full"></svg></button>
     </div>
     <div class="turn">↻ {{ T('turn') }}</div>
-    <div v-if="!won && !menuOpen" class="hud hud-pads" :class="{swapped: pedalsRight}" dir="ltr">
-      <div class="grp">
-        <button v-for="k in ['brake', 'gas']" :key="k" class="pb" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'gas' ? 'kGas' : 'kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg></button>
+    <div v-if="!won && !menuOpen" class="controls phone-ctl" :class="{swapped: pedalsLeft}" dir="ltr">
+      <div class="lean">
+        <button v-for="k in ['back', 'fwd']" :key="k" class="ctl tilt" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'back' ? 'kBack' : 'kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg><span>{{ T(k === 'back' ? 'bBack' : 'bFwd') }}</span></button>
       </div>
-      <div class="grp">
-        <button v-for="k in ['back', 'fwd']" :key="k" class="pb" :class="{down: held[k]}" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'back' ? 'kBack' : 'kFwd')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg></button>
+      <div class="pedals">
+        <button v-for="k in ['brake', 'gas']" :key="k" class="ctl pedal" :class="[k, {down: held[k]}]" @pointerdown.prevent="hold(k, true)" @pointerup="hold(k, false)" @pointercancel="hold(k, false)" @pointerleave="hold(k, false)" @contextmenu.prevent :aria-label="T(k === 'gas' ? 'kGas' : 'kBrake')"><svg viewBox="0 0 24 24" v-html="ICONS[k]"></svg><span>{{ T(k === 'gas' ? 'bGas' : 'bBrake') }}</span></button>
       </div>
     </div>
     <div v-if="menuOpen" class="menu">
@@ -219,7 +230,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
         <span v-for="c in COLOURS" :key="c.id" class="sw" :class="{on: colour === c.id}" :style="{background: c.hex}" :title="c.name[lang]" @click="setColour(c.id)"></span>
       </div>
       <div class="row">
-        <button class="lang-btn" @click="swapSides">⇆ {{ T(pedalsRight ? 'pedalsLeft' : 'pedalsRight') }}</button>
+        <button class="lang-btn" @click="swapSides">⇆ {{ T(pedalsLeft ? 'pedalsRight' : 'pedalsLeft') }}</button>
         <button class="lang-btn" :class="{active: lang==='en'}" @click="setLang('en')">EN</button>
         <button class="lang-btn" :class="{active: lang==='he'}" @click="setLang('he')">עב</button>
         <button class="lang-btn" :class="{active: lang==='es'}" @click="setLang('es')">ES</button>
@@ -679,10 +690,10 @@ const LEVELS = [
 ];
 // the touch buttons' pictures: pedal, brake (and back up), lean back, lean forward; the menu; full screen in and out
 const ICONS = {
-  gas: '<path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/>',
-  brake: '<path d="M17 4.5L5 12l12 7.5z" fill="currentColor"/>',
-  back: '<path d="M8.5 13.5L3.5 8.5l5-5M3.5 8.5h10a6.5 6.5 0 0 1 0 13H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  fwd: '<path d="M15.5 13.5l5-5-5-5M20.5 8.5h-10a6.5 6.5 0 0 0 0 13H14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  gas: '<path d="M5 5l7 7-7 7M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  brake: '<rect x="4" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><path d="M19 6l-7 6 7 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  back: '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-24 12 17)"><circle cx="6" cy="17" r="3.4"/><circle cx="18" cy="17" r="3.4"/><path d="M6 17l4-6h6l2 6M10 11l2 6 4-6M15 9h3"/></g><path d="M17 4.5a8 8 0 0 0-10 1.5M7 2.5v3.5h3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  fwd: '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" transform="rotate(24 12 17)"><circle cx="6" cy="17" r="3.4"/><circle cx="18" cy="17" r="3.4"/><path d="M6 17l4-6h6l2 6M10 11l2 6 4-6M15 9h3"/></g><path d="M7 4.5a8 8 0 0 1 10 1.5M17 2.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   unfull: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -712,6 +723,10 @@ const STRINGS = {
   turn: { en: 'Turn the phone sideways for a bigger trail', he: 'מסובבים את הטלפון לרוחב והמסלול גדל', es: 'Gira el teléfono de lado para ver el recorrido más grande' },
   menu: { en: 'Menu', he: 'תפריט', es: 'Menú' },
   close: { en: 'Close', he: 'סגירה', es: 'Cerrar' },
+  bGas: { en: 'Pedal', he: 'דיווש', es: 'Pedal' },
+  bBrake: { en: 'Brake', he: 'בלם', es: 'Freno' },
+  bBack: { en: 'Back', he: 'אחורה', es: 'Atrás' },
+  bFwd: { en: 'Forward', he: 'קדימה', es: 'Adelante' },
   pedalsRight: { en: 'Pedals on the right', he: 'דיווש מימין', es: 'Pedales a la derecha' },
   pedalsLeft: { en: 'Pedals on the left', he: 'דיווש משמאל', es: 'Pedales a la izquierda' },
   full: { en: 'Full screen', he: 'מסך מלא', es: 'Pantalla completa' },
@@ -1176,7 +1191,7 @@ createApp({
     // ?layout=phone or ?layout=computer picks one by hand
     const asked = new URLSearchParams(location.search).get('layout');
     const phone = ref(asked ? asked === 'phone' : matchMedia('(pointer: coarse)').matches);
-    const menuOpen = ref(false), toast = ref(''), pedalsRight = ref(!!saved.pedalsRight);
+    const menuOpen = ref(false), toast = ref(''), pedalsLeft = ref(!!saved.pedalsLeft);
     let toastTimer = 0;
     const say = (text, secs) => { toast.value = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = ''; }, secs * 1000); };
     // on a phone the trail takes the whole screen, turned sideways: asked for at the first touch (a browser only allows
@@ -1198,7 +1213,7 @@ createApp({
     function toggleFull() { if (!canFull) { fullHelp.value = fullHelp.value ? false : T('fullIos'); return; } if (fullNow()) { wantFull = false; (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { wantFull = true; enterFull(); } }
     const onFullChange = () => { isFull.value = !!fullNow(); if (!isFull.value) wantFull = false; };
     const firstTouch = () => { if (phone.value && canFull && wantFull && !fullNow()) enterFull(); };
-    function swapSides() { pedalsRight.value = !pedalsRight.value; save(); }
+    function swapSides() { pedalsLeft.value = !pedalsLeft.value; save(); }
     let ghosts = (() => { try { return JSON.parse(localStorage.getItem(GHOST_KEY)) || {}; } catch { return {}; } })();
     const won = ref(false), lastTime = ref(0), lastStars = ref(0), goalsDone = ref(saved.goals || {}), live = ref([]), gemsGot = ref(0), gemTotal = ref(0), clock = ref('0.0s'), status = ref(''), canvasEl = ref(null), stageEl = ref(null);
     const held = reactive({ gas: false, brake: false, back: false, fwd: false }), keys = { gas: false, brake: false, back: false, fwd: false };
@@ -1207,7 +1222,7 @@ createApp({
     const T = k => STRINGS[k][lang.value];
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value, pedalsRight: pedalsRight.value }));
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value, pedalsLeft: pedalsLeft.value }));
     const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value])[lang.value];
     let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0, rec = [], gs = null, gRun = null;
     const tip = () => LEVELS[level.value].tip[lang.value];
@@ -1337,7 +1352,7 @@ createApp({
     document.documentElement.lang = lang.value;
     return { LEVELS, COLOURS, lang, level, best, colour, won, lastTime, lastStars, goalsDone, live, gemsGot, gemTotal, goalText, clock, status, canvasEl, stageEl, held, touch, isRTL, unlocked,
       T, fmt, starsFor, restart, pick, setLang, setColour, hold, resetStars, showGhost, toggleGhost,
-      ICONS, phone, menuOpen, toast, pedalsRight, swapSides, showFull, isFull, fullHelp, toggleFull, tip };
+      ICONS, phone, menuOpen, toast, pedalsLeft, swapSides, showFull, isFull, fullHelp, toggleFull, tip };
   },
 }).mount('#app');
 </script>
