@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pentomino</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="theme.js"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 16px 12px 48px; user-select: none; -webkit-user-select: none; }
+[v-cloak] { display: none; }
+.top-bar { max-width: 720px; }
+h1 { font-size: 2.6rem; font-weight: 900; letter-spacing: 0.1em; margin-bottom: 12px; text-align: center; line-height: 1; }
+h1 .w1 { color: #e0a458; }
+h1 .w2 { color: #7dd3c0; }
+
+.score-bar { display: flex; width: min(100%, 520px); background: #161b22; border: 1px solid #21262d; border-radius: 14px; overflow: hidden; margin-bottom: 10px; }
+.score-item { flex: 1; padding: 8px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.score-item + .score-item { border-inline-start: 1px solid #21262d; }
+.score-label { font-size: 0.62rem; color: #6e7681; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; text-align: center; }
+.score-val { font-size: 1.35rem; font-weight: 800; line-height: 1; color: #e0a458; font-variant-numeric: tabular-nums; }
+.score-item.alt .score-val { color: #7dd3c0; }
+
+.groups, .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; max-width: 720px; }
+.grp { background: #161b22; border: 1px solid #30363d; color: #8b949e; border-radius: 999px; padding: 5px 12px; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.grp.on { border-color: #e0a458; color: #e0a458; background: #1f170c; }
+.lv { width: 38px; height: 34px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; font-weight: 800; cursor: pointer; position: relative; font-size: .9rem; }
+.lv.on { border-color: #7dd3c0; color: #7dd3c0; box-shadow: 0 0 0 2px #7dd3c033; }
+.lv.done::after { content: '✓'; position: absolute; top: -6px; inset-inline-end: -4px; font-size: .7rem; background: #e0a458; color: #0d1117; border-radius: 50%; width: 14px; height: 14px; line-height: 14px; }
+
+.status { height: 2.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; color: #c9d1d9; font-size: .98rem; margin-bottom: 4px; }
+.status.win { color: #e0a458; }
+
+.board-wrap { display: flex; justify-content: center; margin: 6px 0 12px; width: 100%; }
+.board { touch-action: none; display: block; overflow: visible; }
+.well { fill: #1a1410; stroke: #2b2118; stroke-width: 0.04; }
+.frame { fill: #3b2a1a; }
+.ghost.ok { fill: #7dd3c055; }
+.ghost.bad { fill: #f8717144; }
+
+.tray { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; max-width: 720px; min-height: 90px; padding: 10px; background: #161b22; border: 1px solid #21262d; border-radius: 14px; margin-bottom: 10px; }
+.tray-piece { touch-action: none; cursor: grab; border-radius: 6px; padding: 3px; }
+.tray-piece.sel { background: #e0a45826; outline: 2px solid #e0a458; }
+.tray-empty { color: #6e7681; font-size: .9rem; }
+
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.btn { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: #e0a458; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.main { background: #e0a458; border-color: #e0a458; color: #0d1117; }
+.keys { color: #6e7681; font-size: .78rem; text-align: center; max-width: 520px; line-height: 1.5; }
+
+.drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; filter: drop-shadow(0 8px 10px #000a); }
+.win-box { background: #161b22; border: 1px solid #e0a458; border-radius: 14px; padding: 12px 16px; margin-bottom: 10px; text-align: center; max-width: 520px; }
+.win-box p { margin: 4px 0 10px; color: #c9d1d9; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ t('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="lang='en'">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="lang='he'">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="lang='es'">ES</button>
+    </div>
+  </div>
+
+  <h1 v-if="lang==='en'"><span class="w1">PENTO</span><span class="w2">MINO</span></h1>
+  <h1 v-else>{{ t('title') }}</h1>
+
+  <div class="score-bar">
+    <div class="score-item"><div class="score-label">{{ t('level') }}</div><div class="score-val">{{ idx + 1 }}/{{ LEVELS.length }}</div></div>
+    <div class="score-item alt"><div class="score-label">{{ t('time') }}</div><div class="score-val">{{ clock(elapsed) }}</div></div>
+    <div class="score-item"><div class="score-label">{{ t('best') }}</div><div class="score-val">{{ bestTime ? clock(bestTime) : '–' }}</div></div>
+    <div class="score-item alt"><div class="score-label">{{ isBox ? t('found') : t('solved') }}</div><div class="score-val">{{ isBox ? found.length + '/2339' : doneCount + '/' + LEVELS.length }}</div></div>
+  </div>
+
+  <div class="groups">
+    <button v-for="(g, k) in GROUPS" :key="k" class="grp" :class="{on: k === group}" @click="pickGroup(k)">{{ g.icon }} {{ g.name[lang] }}</button>
+  </div>
+  <div class="levels">
+    <button v-for="i in groupLevels" :key="i" class="lv" :class="{on: i === idx, done: done[LEVELS[i].id]}" @click="goLevel(i)">{{ i + 1 }}</button>
+  </div>
+
+  <div class="status" :class="{win: won}">{{ statusText }}</div>
+
+  <div v-if="won" class="win-box">
+    <p>{{ winText }}</p>
+    <button v-if="isBox" class="btn" @click="clearBoard">🔁 {{ t('another') }}</button>
+    <button v-if="idx < LEVELS.length - 1" class="btn main" @click="goLevel(idx + 1)">{{ t('next') }} ⏎</button>
+  </div>
+
+  <div class="board-wrap">
+    <svg class="board" ref="boardEl" :width="W * cs + 2 * pad" :height="H * cs + 2 * pad" :view-box.camel="(-pad / cs) + ' ' + (-pad / cs) + ' ' + (W + 2 * pad / cs) + ' ' + (H + 2 * pad / cs)" @pointerdown="boardDown">
+      <defs>
+        <pattern id="grain" width="1" height="0.25" patternUnits="userSpaceOnUse" patternTransform="rotate(8)">
+          <path d="M0 0.12 Q0.25 0.06 0.5 0.12 T1 0.12" fill="none" stroke="#000" stroke-opacity="0.13" stroke-width="0.03"/>
+        </pattern>
+        <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0.12"/></linearGradient>
+      </defs>
+      <rect v-for="c in frameCells" :key="'f' + c" class="frame" :x="c[0] - 0.18" :y="c[1] - 0.18" width="1.36" height="1.36" rx="0.2"/>
+      <rect v-for="c in maskCells" :key="'w' + c" class="well" :x="c[0]" :y="c[1]" width="1" height="1"/>
+      <g v-for="p in placedList" :key="p.k">
+        <piece-art :cells="p.cells" :color="COLORS[p.k]" :x="p.x" :y="p.y" :sel="sel === p.k"></piece-art>
+      </g>
+      <rect v-for="c in ghostCells" :key="'g' + c" class="ghost" :class="ghostOk ? 'ok' : 'bad'" :x="c[0]" :y="c[1]" width="1" height="1"/>
+    </svg>
+  </div>
+
+  <div class="tray" :dir="'ltr'">
+    <svg v-for="k in trayList" :key="k" class="tray-piece" :class="{sel: sel === k}" :width="pieceW(k) * ts + 6" :height="pieceH(k) * ts + 6" :view-box.camel="'-0.1 -0.1 ' + (pieceW(k) + 0.2) + ' ' + (pieceH(k) + 0.2)" @pointerdown="trayDown(k, $event)">
+      <piece-art :cells="orientCells(k)" :color="COLORS[k]" :x="0" :y="0"></piece-art>
+    </svg>
+    <span v-if="!trayList.length && !drag" class="tray-empty">{{ won ? '🎉' : t('allOut') }}</span>
+  </div>
+
+  <div class="tools">
+    <button class="btn" :disabled="!sel || won" @click="rotate">⟳ {{ t('rotate') }}</button>
+    <button class="btn" :disabled="!sel || won" @click="flip">⇋ {{ t('flip') }}</button>
+    <button class="btn" :disabled="won" @click="hint">💡 {{ t('hint') }}</button>
+    <button class="btn" @click="clearBoard">↺ {{ t('clear') }}</button>
+  </div>
+  <p class="keys">{{ t('keys') }}</p>
+
+  <svg v-if="drag && drag.moved" class="drag" :width="pieceWc(drag.cells) * cs" :height="pieceHc(drag.cells) * cs" :view-box.camel="'0 0 ' + pieceWc(drag.cells) + ' ' + pieceHc(drag.cells)" :style="{ transform: 'translate(' + (drag.px - (drag.gx + 0.5) * cs) + 'px,' + (drag.py - (drag.gy + 0.5) * cs - drag.lift) + 'px)' }">
+    <piece-art :cells="drag.cells" :color="COLORS[drag.k]" :x="0" :y="0"></piece-art>
+  </svg>
+</div>
+
+<script>
+// the twelve pieces, each five squares joined edge to edge
+const SHAPES = {
+  F: ['.##', '##.', '.#.'], I: ['#####'], L: ['####', '#...'], N: ['##..', '.###'], P: ['##', '##', '#.'], T: ['###', '.#.', '.#.'],
+  U: ['#.#', '###'], V: ['#..', '#..', '###'], W: ['#..', '##.', '.##'], X: ['.#.', '###', '.#.'], Y: ['####', '.#..'], Z: ['##.', '.#.', '.##'],
+};
+const KEYS = Object.keys(SHAPES);
+const COLORS = { F: '#e4572e', I: '#f3a712', L: '#e9c46a', N: '#8ab17d', P: '#2a9d8f', T: '#4ea8de', U: '#5e60ce', V: '#9d4edd', W: '#d1495b', X: '#f28482', Y: '#c08552', Z: '#6a994e' };
+const cellsOf = rows => rows.flatMap((r, y) => [...r].map((c, x) => c === '#' ? [x, y] : null).filter(Boolean));
+const norm = cs => { const mx = Math.min(...cs.map(c => c[0])), my = Math.min(...cs.map(c => c[1])); return cs.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
+// a turn is a quarter turn clockwise, applied after the flip
+function orient(k, rot, flip) {
+  let cs = cellsOf(SHAPES[k]);
+  if (flip) cs = cs.map(([x, y]) => [-x, y]);
+  for (let r = 0; r < rot; r++) cs = cs.map(([x, y]) => [-y, x]);
+  return norm(cs);
+}
+const ORIENTS = Object.fromEntries(KEYS.map(k => {
+  const seen = new Set(), out = [];
+  for (const f of [false, true]) for (let r = 0; r < 4; r++) { const c = orient(k, r, f), s = JSON.stringify(c); if (!seen.has(s)) { seen.add(s); out.push(c); } }
+  return [k, out];
+}));
+
+// each level is one way to fill it: its letters say which piece covers each square ('.' is no square)
+const LEVELS = [
+  { id: 'b3', sol: 'PPFUU/PPFFU/PFFUU' },
+  { id: 'b4', sol: 'IIIII/LLLLV/LNNNV/NNVVV' },
+  { id: 'b5', sol: 'LLLLT/LPTTT/PPWWT/PPYWW/YYYYW' },
+  { id: 'b6', sol: 'ITVVV/ITTTV/ITFFV/IZZFF/IZUFU/ZZUUU' },
+  { id: 'b7', sol: 'LLLLY/LNZZY/NNZYY/NZZXY/NPXXX/PPUXU/PPUUU' },
+  { id: 'b8', sol: 'FVVVI/FFFVI/YFXVI/YXXXI/YYXNI/YWWNN/PPWWN/PPPWN' },
+  { id: 'n6', sol: 'TIIIIIWFUU/TTTNNWWFFU/TNNNWWFFUU' },
+  { id: 'n8', sol: 'FFYYYYTTTP/VFFXYZZTPP/VFXXXZLTPP/VVVXZZLLLL' },
+  { id: 'n9', sol: 'TIIIIIWZZPPPXUU/TTTNNWWZLPPXXXU/TNNNWWZZLLLLXUU' },
+  { id: 'n10', sol: 'FIIIIINNWW/FFFXNNNWWY/TFXXXVZWYY/TTTXLVZZZY/TLLLLVVVZY' },
+  { id: 'n11', sol: 'FIIIIIZVVVL/FFFNNNZZZVL/PFUUXNNWZVL/PPUXXXWWYLL/PPUUXWWYYYY' },
+  { id: 'stp', sol: 'LT......../LTTT....../LTVUUX..../LLVUXXXY../VVVUUXYYYY' },
+  { id: 'rng', sol: 'IPPZVVV/IPPZZZV/IP...ZV/IN...LL/IN...TL/NNYTTTL/NYYYYTL' },
+  { id: 'pls', sol: '...PPP.../...FPP.../...FFF.../TNNNFZVVV/TTTNNZZZV/TYYYYWWZV/...YWW.../...UWU.../...UUU...' },
+  { id: 'hrt', sol: '.FUU...NNN./FFFUI.NNVVV/FXUUILLLLZV/XXXPILYZZZV/.XPPIYYZWW./..PPITYWW../...TTTYW.../.....T.....' },
+  { id: 'hse', sol: '....FF..../...PPFF.../..PPPFNW../.IIIIINWW./LLVVVNNXWW/.LVZZNXXX./.LVZ..UXU./.LZZ..UUU.' },
+  { id: 'arw', sol: '.......T..../.......TTT../UUFFWWYTNN../UFFWWYYYYNNN/UUFWIIIIIZ../.......ZZZ../.......Z....' },
+  { id: 'box', sol: 'FIIIIIZVVV/FFFNNNZZZV/LFNNYYYYZV/LPPPWTYXUU/LPPWWTXXXU/LLWWTTTXUU' },
+  { id: 'b12', sol: 'FIIIIINNVVVL/FFFXTTTNNNVL/PFXXXTZZWWVL/PPUXUTZWWYLL/PPUUUZZWYYYY' },
+  { id: 'b15', sol: 'FYYYYXIIIIITVVV/FFFYXXXWWTTTZZV/LFNNNXPPWWUTUZV/LLLLNNPPPWUUUZZ' },
+  { id: 'b20', sol: 'UUXIIIIINNNFTWYYYYZV/UXXXPPLNNFFFTWWYZZZV/UUXPPPLLLLFTTTWWZVVV' },
+  { id: 'hol', sol: 'FIIIIIPP/FFFWWPPP/YFWWTTTN/YYW..TNN/YZZ..TNL/YZVUUXNL/ZZVUXXXL/VVVUUXLL' },
+  { id: 'crn', sol: '.FIIIII./LFFFXPPP/LZFXXXPP/LZZZXWWY/LLTZWWYY/TTTUWUVY/NNTUUUVY/.NNNVVV.' },
+  { id: 'two', sol: 'IYYYY.NNVVV/IZYLL.FNNNV/IZZZL.FFFXV/ITWZL.PFXXX/ITWWL.PPUXU/TTTWW.PPUUU' },
+];
+const NAMES = {
+  stp: { en: 'Stairs', he: 'מדרגות', es: 'Escalera' }, rng: { en: 'The ring', he: 'הטבעת', es: 'El anillo' },
+  pls: { en: 'Plus', he: 'פלוס', es: 'Más' }, hrt: { en: 'Heart', he: 'לב', es: 'Corazón' }, hse: { en: 'House', he: 'בית', es: 'Casa' },
+  arw: { en: 'Arrow', he: 'חץ', es: 'Flecha' }, box: { en: 'The classic box', he: 'הקופסה הקלאסית', es: 'La caja clásica' },
+  hol: { en: 'Hole in the middle', he: 'חור באמצע', es: 'Agujero en el medio' }, crn: { en: 'Round corners', he: 'פינות עגולות', es: 'Esquinas redondas' },
+  two: { en: 'Two boxes', he: 'שתי קופסאות', es: 'Dos cajas' },
+};
+const GROUPS = [
+  { icon: '🌱', name: { en: 'First steps', he: 'צעדים ראשונים', es: 'Primeros pasos' }, from: 0, to: 6 },
+  { icon: '📏', name: { en: 'Long boxes', he: 'קופסאות ארוכות', es: 'Cajas largas' }, from: 6, to: 11 },
+  { icon: '🖼️', name: { en: 'Pictures', he: 'תמונות', es: 'Figuras' }, from: 11, to: 17 },
+  { icon: '🧰', name: { en: 'All twelve', he: 'כל השנים-עשר', es: 'Las doce' }, from: 17, to: 24 },
+];
+function levelInfo(L) {
+  const rows = L.sol.split('/'), H = rows.length, W = Math.max(...rows.map(r => r.length));
+  const mask = rows.map(r => [...r.padEnd(W, '.')].map(c => c !== '.'));
+  const pieces = KEYS.filter(k => L.sol.includes(k));
+  return { rows, W, H, mask, pieces };
+}
+
+// fills what's left of a board with the pieces not yet on it: the first empty square (along the board's long
+// side) must be covered by some piece, so each piece is tried with each of its turns at that square. Gives up
+// (undefined) after `limit` tries, so a hint never freezes the page.
+function solve(grid, pieces, limit = 400000) {
+  const H = grid.length, W = grid[0].length, g = grid.map(r => r.slice()), left = [...pieces], byCol = W > H;
+  const anchor = o => byCol ? o.reduce((m, c) => c[0] < m[0] || (c[0] === m[0] && c[1] < m[1]) ? c : m) : o[0];
+  let nodes = 0;
+  function rec() {
+    if (++nodes > limit) throw 0;
+    let fy = -1, fx = -1;
+    if (byCol) { a: for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (g[y][x] === null) { fy = y; fx = x; break a; } }
+    else { b: for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y][x] === null) { fy = y; fx = x; break b; } }
+    if (fy < 0) return true;
+    for (let i = 0; i < left.length; i++) {
+      const p = left[i]; if (!p) continue;
+      for (const o of ORIENTS[p]) {
+        const [ax, ay] = anchor(o), ox = fx - ax, oy = fy - ay;
+        if (!o.every(([x, y]) => g[oy + y] && g[oy + y][ox + x] === null)) continue;
+        for (const [x, y] of o) g[oy + y][ox + x] = p;
+        left[i] = null;
+        if (rec()) return true;
+        left[i] = p;
+        for (const [x, y] of o) g[oy + y][ox + x] = null;
+      }
+    }
+    return false;
+  }
+  try { return rec() ? g : null; } catch (e) { return undefined; }
+}
+// the same filling turned or mirrored is the same solution: keep the smallest of the four views of the box
+function canonical(rows) {
+  const flipH = r => r.map(s => [...s].reverse().join(''));
+  return [rows, flipH(rows), [...rows].reverse(), flipH([...rows].reverse())].map(r => r.join('/')).sort()[0];
+}
+
+const { createApp, ref, computed, watch, watchEffect, onMounted, onBeforeUnmount } = Vue;
+
+const T = {
+  en: { title: 'PENTOMINO', back: 'Back', level: 'Level', time: 'Time', best: 'Best', solved: 'Solved', found: 'Found',
+    rotate: 'Turn', flip: 'Flip', hint: 'Hint', clear: 'Clear', next: 'Next', another: 'Find another one', allOut: 'Every piece is on the board',
+    fill: 'Fill the shape with these {n} pieces', fillBox: 'Fill the box with all 12 pieces', fillName: '{name}: fill it with these {n} pieces',
+    nearly: 'Every piece is down, but some squares are still empty', won: 'Solved in {t}!', wonHints: 'Solved in {t}, with {h} hint(s).',
+    newSol: 'A new solution! You have found {n} of 2339.', oldSol: 'You found this one before. Try a different one!',
+    hintPlaced: 'Here is where the {k} goes', hintWrong: 'The {k} can’t stay there: it went back to the tray', hintNone: 'Take a piece off: this can’t be finished',
+    keys: 'Drag the pieces onto the board. Tap a piece to choose it and tap it again to turn it; R turns, F flips, also while dragging. Tap a piece on the board to take it off.' },
+  he: { title: 'פנטומינו', back: 'חזרה', level: 'שלב', time: 'זמן', best: 'שיא', solved: 'נפתרו', found: 'נמצאו',
+    rotate: 'סיבוב', flip: 'היפוך', hint: 'רמז', clear: 'ניקוי', next: 'הבא', another: 'מצאו פתרון נוסף', allOut: 'כל החלקים על הלוח',
+    fill: 'מלאו את הצורה ב-{n} החלקים האלה', fillBox: 'מלאו את הקופסה בכל 12 החלקים', fillName: '{name}: מלאו אותה ב-{n} החלקים האלה',
+    nearly: 'כל החלקים הונחו, אבל נשארו משבצות ריקות', won: 'נפתר ב-{t}!', wonHints: 'נפתר ב-{t}, עם {h} רמזים.',
+    newSol: 'פתרון חדש! מצאתם {n} מתוך 2339.', oldSol: 'את הפתרון הזה כבר מצאתם. נסו אחר!',
+    hintPlaced: 'כאן נכנס ה-{k}', hintWrong: 'ה-{k} לא יכול להישאר שם: הוא חזר למגש', hintNone: 'הורידו חלק: אי אפשר להשלים את זה',
+    keys: 'גוררים את החלקים אל הלוח. הקשה על חלק בוחרת אותו והקשה נוספת מסובבת אותו; R מסובב ו-F הופך, גם תוך כדי גרירה. הקשה על חלק שעל הלוח מורידה אותו.' },
+  es: { title: 'PENTOMINÓ', back: 'Volver', level: 'Nivel', time: 'Tiempo', best: 'Récord', solved: 'Resueltos', found: 'Halladas',
+    rotate: 'Girar', flip: 'Voltear', hint: 'Pista', clear: 'Vaciar', next: 'Siguiente', another: 'Busca otra', allOut: 'Todas las piezas están en el tablero',
+    fill: 'Llena la figura con estas {n} piezas', fillBox: 'Llena la caja con las 12 piezas', fillName: '{name}: llénala con estas {n} piezas',
+    nearly: 'Todas las piezas están puestas, pero quedan casillas vacías', won: '¡Resuelto en {t}!', wonHints: 'Resuelto en {t}, con {h} pista(s).',
+    newSol: '¡Una solución nueva! Has hallado {n} de 2339.', oldSol: 'Esta ya la habías hallado. ¡Prueba otra!',
+    hintPlaced: 'Aquí va la {k}', hintWrong: 'La {k} no puede quedarse ahí: volvió a la bandeja', hintNone: 'Quita una pieza: así no se puede terminar',
+    keys: 'Arrastra las piezas al tablero. Toca una pieza para elegirla y tócala otra vez para girarla; R gira y F voltea, también mientras arrastras. Toca una pieza del tablero para quitarla.' },
+};
+
+const SAVE_KEY = 'pentomino-save';
+
+function launchFireworks() {
+  const cv = document.createElement('canvas');
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  cv.width = innerWidth; cv.height = innerHeight;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  const pal = Object.values(COLORS);
+  const ps = [];
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const a = Math.PI * 2 * i / 65, s = 2 + Math.random() * 6;
+      ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, alpha: 1, color: pal[~~(Math.random() * pal.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+  const end = Date.now() + 3000; let lb = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (now - lb > 420 && Date.now() < end - 500) { burst(cv.width * (0.2 + Math.random() * 0.6), cv.height * (0.1 + Math.random() * 0.4)); lb = now; }
+    for (const p of ps) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ps.splice(0, ps.length, ...ps.filter(p => p.alpha > 0));
+    if (Date.now() < end || ps.length) requestAnimationFrame(frame);
+    else document.body.removeChild(cv);
+  }
+  burst(cv.width * 0.5, cv.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+// a wooden piece: its squares, with an outline only where it meets something that isn't itself
+const PieceArt = {
+  props: ['cells', 'color', 'x', 'y', 'sel'],
+  setup(props) {
+    const edges = computed(() => {
+      const has = new Set(props.cells.map(c => c[0] + ',' + c[1])), d = [];
+      for (const [cx, cy] of props.cells) {
+        const x = cx + props.x, y = cy + props.y;
+        if (!has.has(cx + ',' + (cy - 1))) d.push(`M${x} ${y}h1`);
+        if (!has.has(cx + ',' + (cy + 1))) d.push(`M${x} ${y + 1}h1`);
+        if (!has.has((cx - 1) + ',' + cy)) d.push(`M${x} ${y}v1`);
+        if (!has.has((cx + 1) + ',' + cy)) d.push(`M${x + 1} ${y}v1`);
+      }
+      return d.join('');
+    });
+    return { edges };
+  },
+  template: `<g>
+    <rect v-for="c in cells" :key="c[0] + ',' + c[1]" :x="c[0] + x" :y="c[1] + y" width="1.01" height="1.01" :fill="color"/>
+    <rect v-for="c in cells" :key="'g' + c[0] + ',' + c[1]" :x="c[0] + x" :y="c[1] + y" width="1.01" height="1.01" fill="url(#grain)"/>
+    <rect v-for="c in cells" :key="'s' + c[0] + ',' + c[1]" :x="c[0] + x + 0.06" :y="c[1] + y + 0.06" width="0.88" height="0.88" rx="0.12" fill="url(#shine)" opacity="0.7"/>
+    <path :d="edges" fill="none" :stroke="sel ? '#fff' : '#1b130c'" :stroke-width="sel ? 0.1 : 0.07" stroke-linecap="square"/>
+  </g>`,
+};
+
+const app = createApp({
+  setup() {
+    const lang = ref(localStorage.getItem('pentomino-lang') || 'en');
+    const urlLang = new URLSearchParams(location.search).get('lang');
+    if (urlLang && ['en', 'he', 'es'].includes(urlLang)) lang.value = urlLang;
+    const isRTL = computed(() => lang.value === 'he');
+    const t = k => T[lang.value][k];
+    watch(lang, v => localStorage.setItem('pentomino-lang', v));
+
+    let save = {};
+    try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
+    const done = ref(save.done || {});
+    const found = ref(save.found || []);
+    const boards = save.boards || {};
+    const idx = ref(Math.min(LEVELS.length - 1, Math.max(0, save.cur || 0)));
+    const group = ref(GROUPS.findIndex(g => idx.value >= g.from && idx.value < g.to));
+
+    const level = computed(() => levelInfo(LEVELS[idx.value]));
+    const W = computed(() => level.value.W), H = computed(() => level.value.H);
+    const isBox = computed(() => LEVELS[idx.value].id === 'box');
+    const vw = ref(innerWidth);
+    const onResize = () => { vw.value = innerWidth; };
+    const cs = computed(() => Math.max(16, Math.min(46, Math.floor((Math.min(vw.value, 760) - 40) / W.value))));
+    const pad = computed(() => Math.round(cs.value * 0.3));
+    const ts = computed(() => Math.max(12, Math.min(22, Math.round(cs.value * 0.55))));
+
+    // placed: piece → { rot, flip, x, y }; turns: each piece's turn in the tray
+    const placed = ref({}), turns = ref({}), sel = ref(null), drag = ref(null);
+    const elapsed = ref(0), started = ref(false), won = ref(false), hints = ref(0), msg = ref(''), wonInfo = ref(null);
+    let timer = 0;
+
+    const orientCells = k => { const o = turns.value[k] || { rot: 0, flip: false }; return orient(k, o.rot, o.flip); };
+    const pieceWc = cs_ => Math.max(...cs_.map(c => c[0])) + 1, pieceHc = cs_ => Math.max(...cs_.map(c => c[1])) + 1;
+    const pieceW = k => pieceWc(orientCells(k)), pieceH = k => pieceHc(orientCells(k));
+
+    const maskCells = computed(() => { const out = []; level.value.mask.forEach((r, y) => r.forEach((m, x) => { if (m) out.push([x, y]); })); return out; });
+    const frameCells = maskCells;
+    const placedList = computed(() => Object.entries(placed.value).map(([k, p]) => ({ k, x: p.x, y: p.y, cells: orient(k, p.rot, p.flip) })));
+    const trayList = computed(() => level.value.pieces.filter(k => !placed.value[k] && !(drag.value && drag.value.moved && drag.value.k === k)));
+
+    function grid(except) {
+      const g = level.value.mask.map(r => r.map(m => m ? null : '#'));
+      for (const p of placedList.value) if (p.k !== except) for (const [x, y] of p.cells) g[p.y + y][p.x + x] = p.k;
+      return g;
+    }
+    const fits = (cells, x, y, g) => cells.every(([cx, cy]) => g[y + cy] && g[y + cy][x + cx] === null);
+
+    function persist() {
+      boards[LEVELS[idx.value].id] = won.value ? undefined : { placed: placed.value, turns: turns.value, t: elapsed.value, h: hints.value };
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cur: idx.value, done: done.value, found: found.value, boards }));
+    }
+    function startTimer() {
+      if (started.value || won.value) return;
+      started.value = true;
+      const t0 = Date.now() - elapsed.value * 1000;
+      timer = setInterval(() => { elapsed.value = Math.floor((Date.now() - t0) / 1000); }, 250);
+    }
+    const stopTimer = () => { clearInterval(timer); started.value = false; };
+
+    function goLevel(i) {
+      if (i !== idx.value) persist();
+      stopTimer();
+      idx.value = i;
+      group.value = GROUPS.findIndex(g => i >= g.from && i < g.to);
+      const b = boards[LEVELS[i].id];
+      placed.value = b ? { ...b.placed } : {};
+      turns.value = b ? { ...b.turns } : {};
+      elapsed.value = b ? b.t || 0 : 0;
+      hints.value = b ? b.h || 0 : 0;
+      sel.value = null; won.value = false; msg.value = ''; wonInfo.value = null;
+      persist();
+    }
+    function pickGroup(k) { if (!(idx.value >= GROUPS[k].from && idx.value < GROUPS[k].to)) goLevel(GROUPS[k].from); group.value = k; }
+    const groupLevels = computed(() => { const g = GROUPS[group.value]; return Array.from({ length: g.to - g.from }, (_, i) => g.from + i); });
+
+    function clearBoard() {
+      stopTimer();
+      placed.value = {}; elapsed.value = 0; hints.value = 0; sel.value = null; won.value = false; msg.value = ''; wonInfo.value = null;
+      persist();
+    }
+
+    function checkWin() {
+      const g = grid();
+      if (g.some(r => r.some(c => c === null))) {
+        msg.value = Object.keys(placed.value).length === level.value.pieces.length ? t('nearly') : '';
+        return;
+      }
+      stopTimer();
+      won.value = true; sel.value = null;
+      const id = LEVELS[idx.value].id, prev = done.value[id];
+      const best = !prev || elapsed.value < prev.t;
+      done.value = { ...done.value, [id]: { t: best ? elapsed.value : prev.t, h: best ? hints.value : prev.h } };
+      let fresh = null;
+      if (isBox.value) {
+        const c = canonical(g.map(r => r.join('')));
+        fresh = !found.value.includes(c);
+        if (fresh) found.value = [...found.value, c];
+      }
+      wonInfo.value = { t: elapsed.value, h: hints.value, fresh };
+      persist();
+      launchFireworks();
+    }
+
+    function rotateK(k, dir = 1) { const o = turns.value[k] || { rot: 0, flip: false }; turns.value = { ...turns.value, [k]: { rot: (o.rot + dir + 4) % 4, flip: o.flip } }; }
+    function flipK(k) { const o = turns.value[k] || { rot: 0, flip: false }; turns.value = { ...turns.value, [k]: { rot: o.rot, flip: !o.flip } }; }
+    // turning what's being dragged keeps the square under the finger as near the middle as it can
+    function regrab() {
+      const d = drag.value; if (!d) return;
+      d.cells = orientCells(d.k);
+      const cx = (pieceWc(d.cells) - 1) / 2, cy = (pieceHc(d.cells) - 1) / 2;
+      const c = d.cells.reduce((m, c) => Math.hypot(c[0] - cx, c[1] - cy) < Math.hypot(m[0] - cx, m[1] - cy) ? c : m);
+      d.gx = c[0]; d.gy = c[1];
+    }
+    function rotate() { const k = drag.value ? drag.value.k : sel.value; if (!k || won.value) return; takeOff(k); rotateK(k); regrab(); }
+    function flip() { const k = drag.value ? drag.value.k : sel.value; if (!k || won.value) return; takeOff(k); flipK(k); regrab(); }
+    function takeOff(k) {
+      const p = placed.value[k]; if (!p) return;
+      turns.value = { ...turns.value, [k]: { rot: p.rot, flip: p.flip } };
+      const n = { ...placed.value }; delete n[k]; placed.value = n;
+      msg.value = '';
+    }
+
+    // dragging: the piece follows the pointer with the grabbed square under it (lifted above a finger, so it
+    // can be seen), and snaps to the board square under that grabbed square
+    const boardEl = ref(null);
+    function startDrag(k, gx, gy, e, fromBoard) {
+      if (won.value) return;
+      e.preventDefault();
+      drag.value = { k, gx, gy, cells: orientCells(k), px: e.clientX, py: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, fromBoard,
+        lift: e.pointerType === 'touch' ? cs.value * 1.4 : 0, tx: null, ty: null };
+      addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+    }
+    function trayDown(k, e) {
+      const r = e.currentTarget.getBoundingClientRect(), cells = orientCells(k);
+      const fx = Math.floor((e.clientX - r.left - 3) / ts.value), fy = Math.floor((e.clientY - r.top - 3) / ts.value);
+      const c = cells.find(c => c[0] === fx && c[1] === fy) || cells[0];
+      startDrag(k, c[0], c[1], e, false);
+    }
+    function boardCell(e) {
+      const r = boardEl.value.getBoundingClientRect();
+      return [Math.floor((e.clientX - r.left - pad.value) / cs.value), Math.floor((e.clientY - r.top - pad.value) / cs.value)];
+    }
+    function boardDown(e) {
+      const [x, y] = boardCell(e);
+      const p = placedList.value.find(p => p.cells.some(([cx, cy]) => p.x + cx === x && p.y + cy === y));
+      if (!p) return;
+      turns.value = { ...turns.value, [p.k]: { rot: placed.value[p.k].rot, flip: placed.value[p.k].flip } };
+      startDrag(p.k, x - p.x, y - p.y, e, true);
+    }
+    function onMove(e) {
+      const d = drag.value; if (!d) return;
+      d.px = e.clientX; d.py = e.clientY;
+      if (!d.moved && Math.hypot(d.px - d.sx, d.py - d.sy) > 6) {
+        d.moved = true;
+        startTimer();
+        if (d.fromBoard) takeOff(d.k);
+        sel.value = d.k;
+      }
+      if (!d.moved) return;
+      const r = boardEl.value.getBoundingClientRect();
+      d.tx = Math.round((d.px - r.left - pad.value) / cs.value - d.gx - 0.5);
+      d.ty = Math.round((d.py - d.lift - r.top - pad.value) / cs.value - d.gy - 0.5);
+    }
+    function onUp() {
+      removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+      const d = drag.value; drag.value = null;
+      if (!d) return;
+      if (!d.moved) {
+        // a tap: on the board it takes the piece off; in the tray it chooses the piece, and turns it if already chosen
+        if (d.fromBoard) { takeOff(d.k); sel.value = d.k; }
+        else if (sel.value === d.k) rotateK(d.k);
+        else sel.value = d.k;
+        persist();
+        return;
+      }
+      const o = turns.value[d.k] || { rot: 0, flip: false };
+      if (d.tx !== null && fits(d.cells, d.tx, d.ty, grid(d.k))) {
+        placed.value = { ...placed.value, [d.k]: { rot: o.rot, flip: o.flip, x: d.tx, y: d.ty } };
+        sel.value = null;
+        checkWin();
+      }
+      persist();
+    }
+    const ghostCells = computed(() => {
+      const d = drag.value; if (!d || !d.moved || d.tx === null) return [];
+      const inside = d.cells.some(([x, y]) => d.ty + y >= 0 && d.ty + y < H.value && d.tx + x >= 0 && d.tx + x < W.value);
+      return inside ? d.cells.map(([x, y]) => [d.tx + x, d.ty + y]) : [];
+    });
+    const ghostOk = computed(() => { const d = drag.value; return !!d && d.tx !== null && fits(d.cells, d.tx, d.ty, grid(d.k)); });
+
+    // a hint finishes the board from where it is if it can, and places the piece for the first empty square;
+    // if the board can't be finished, a piece that isn't where the level's own solution has it goes back
+    function hint() {
+      if (won.value) return;
+      startTimer();
+      hints.value++;
+      const left = level.value.pieces.filter(k => !placed.value[k]);
+      const g = grid(), full = left.length ? solve(g, left) : null;
+      if (full) {
+        let first = null;
+        const byCol = W.value > H.value;
+        outer: for (let a = 0; a < (byCol ? W.value : H.value); a++) for (let b = 0; b < (byCol ? H.value : W.value); b++) {
+          const [x, y] = byCol ? [a, b] : [b, a];
+          if (g[y][x] === null) { first = full[y][x]; break outer; }
+        }
+        put(first, full.map(r => r.map(c => c === first)));
+        checkWin();
+        if (!won.value) msg.value = t('hintPlaced').replace('{k}', first);
+      } else {
+        const rows = level.value.rows;
+        const wrong = Object.keys(placed.value).find(k => placedList.value.find(p => p.k === k).cells.some(([x, y]) => rows[placed.value[k].y + y][placed.value[k].x + x] !== k));
+        if (wrong) { takeOff(wrong); msg.value = t('hintWrong').replace('{k}', wrong); }
+        else msg.value = t('hintNone');
+      }
+      persist();
+    }
+    // puts piece k on the squares marked in `on`, in whichever of its turns covers them
+    function put(k, on) {
+      const sq = []; on.forEach((r, y) => r.forEach((m, x) => { if (m) sq.push([x, y]); }));
+      const mx = Math.min(...sq.map(c => c[0])), my = Math.min(...sq.map(c => c[1]));
+      const want = JSON.stringify(norm(sq));
+      for (const f of [false, true]) for (let r = 0; r < 4; r++) if (JSON.stringify(orient(k, r, f)) === want) {
+        placed.value = { ...placed.value, [k]: { rot: r, flip: f, x: mx, y: my } };
+        turns.value = { ...turns.value, [k]: { rot: r, flip: f } };
+        sel.value = null;
+        return;
+      }
+    }
+
+    const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const bestTime = computed(() => { const d = done.value[LEVELS[idx.value].id]; return d ? d.t : 0; });
+    const doneCount = computed(() => LEVELS.filter(L => done.value[L.id]).length);
+    const statusText = computed(() => {
+      if (won.value) return t('won').replace('{t}', clock(wonInfo.value.t));
+      if (msg.value) return msg.value;
+      if (isBox.value) return t('fillBox');
+      const nm = NAMES[LEVELS[idx.value].id], n = level.value.pieces.length;
+      return nm ? t('fillName').replace('{name}', nm[lang.value]).replace('{n}', n) : t('fill').replace('{n}', n);
+    });
+    const winText = computed(() => {
+      const w = wonInfo.value; if (!w) return '';
+      if (isBox.value) return w.fresh ? t('newSol').replace('{n}', found.value.length) : t('oldSol');
+      return w.h ? t('wonHints').replace('{t}', clock(w.t)).replace('{h}', w.h) : '⭐ ' + t('won').replace('{t}', clock(w.t));
+    });
+
+    function onKey(e) {
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'r' || k === ' ') { e.preventDefault(); rotate(); }
+      else if (k === 'f') flip();
+      else if (k === 'enter' && won.value && idx.value < LEVELS.length - 1) goLevel(idx.value + 1);
+      else if (k === 'escape') sel.value = null;
+    }
+    onMounted(() => { addEventListener('keydown', onKey); addEventListener('resize', onResize); goLevel(idx.value); });
+    onBeforeUnmount(() => { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); stopTimer(); });
+    addEventListener('pagehide', persist);
+
+    watchEffect(() => {
+      document.documentElement.lang = lang.value;
+      document.documentElement.dir = isRTL.value ? 'rtl' : 'ltr';
+    });
+
+    return {
+      lang, t, LEVELS, GROUPS, COLORS, idx, group, groupLevels, done, found, doneCount, isBox, W, H, cs, pad, ts,
+      maskCells, frameCells, placedList, trayList, sel, drag, ghostCells, ghostOk, boardEl, elapsed, bestTime, won, statusText, winText,
+      clock, goLevel, pickGroup, clearBoard, rotate, flip, hint, trayDown, boardDown, orientCells, pieceW, pieceH, pieceWc, pieceHc,
+    };
+  }
+});
+app.component('piece-art', PieceArt);
+app.mount('#app');
+</script>
+<script>
+(function(){
+  const d=new Date(document.lastModified),p=n=>String(n).padStart(2,"0");
+  const v=document.createElement("div");
+  v.style.cssText="position:fixed;bottom:4px;right:6px;font-size:0.6rem;color:#444c56;pointer-events:none;font-family:monospace;z-index:999";
+  v.textContent=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+  document.body.appendChild(v);
+})();
+</script>
+</body>
+</html>
