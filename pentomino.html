@@ -181,6 +181,19 @@ const LEVELS = [
   { id: 'hol', sol: 'FIIIIIPP/FFFWWPPP/YFWWTTTN/YYW..TNN/YZZ..TNL/YZVUUXNL/ZZVUXXXL/VVVUUXLL' },
   { id: 'crn', sol: '.FIIIII./LFFFXPPP/LZFXXXPP/LZZZXWWY/LLTZWWYY/TTTUWUVY/NNTUUUVY/.NNNVVV.' },
   { id: 'two', sol: 'IYYYY.NNVVV/IZYLL.FNNNV/IZZZL.FFFXV/ITWZL.PFXXX/ITWWL.PPUXU/TTTWW.PPUUU' },
+  { id: 'bot', sol: '....L...../....LW..../....LWW.../....LLWW../....V...../PPPTVIIIII/.PPTVVVNN./..TTTNNN..' },
+  { id: 'cst', sol: 'I.P..X..V.Y/IPP.XXX.VYY/IPPZZXVVVTY/IFUUZNNTTTY/IFFUZZNNNTL/FFUU...LLLL' },
+  { id: 'cat', sol: 'L...Y..../LZ.YY..../LZZZY..../LLFZY...W/.FFF...WW/.UUFNNWW./.UNNNPPP./.UU...PP.' },
+  { id: 'tsh', sol: '.PZZ..FWW./PPIZFFFXWW/PPIZZFXXXW/..IYYYYX../..ITUYUV../..ITUUUV../..TTTVVV..' },
+  { id: 'car', sol: '..XIIIII../.XXXFLLLL./PPXFFFVULU/PPPNNFVUUU/.NNN..VVV.' },
+  { id: 'msh', sol: '..YYYYFW../.NNNYFFWW./NNTTTXFFWW/...TXXX.../...TUXU.../...LUUU.../...LLLL...' },
+  { id: 'zig', sol: 'IIIII...../LLLLF...../LPPFFFYYYY/PPPFTTTYZV/.....TZZZV/.....TZVVV' },
+  { id: 'h4', sol: 'IFFNNNLL/I.FFXNNL/ITFXXXVL/ITTTX.VL/IT.WVVVY/UUWWZZYY/UWWPPZ.Y/UUPPPZZY' },
+  { id: 'bst', sol: 'IYF............/IYFFFX........./IYYFXXXWW....../IYTTTXZVWWNN.../IPPTZZZVUWUNNNL/PPPTZVVVUUULLLL' },
+  { id: 'ell', sol: 'FIIIII....../FFFXNN....../LFXXXNNNTVVV/LPPXWWTTTZZV/LPPPYWWUTUZV/LLYYYYWUUUZZ' },
+  { id: 'frm', sol: 'IUUUZZPP/IUNUZWPP/INNZZWWP/IN....WW/IN....LL/FF....TL/VFFXTTTL/VFXXXYTL/VVVXYYYY' },
+  { id: 'cup', sol: 'LLY....UUU/LYY....UXU/LTY....XXX/LTY....FXI/TTT....FFI/PPZZWWFFVI/PPZWWNNNVI/PZZWNNVVVI' },
+  { id: 'pyr', sol: '....YTTT..../..YYYYTUUU../FIIIIITUXUZZ/FFFNNNWXXXZV/LFNNPPWWXZZV/LLLLPPPWWVVV' },
 ];
 const NAMES = {
   stp: { en: 'Stairs', he: 'מדרגות', es: 'Escalera' }, rng: { en: 'The ring', he: 'הטבעת', es: 'El anillo' },
@@ -188,12 +201,21 @@ const NAMES = {
   arw: { en: 'Arrow', he: 'חץ', es: 'Flecha' }, box: { en: 'The classic box', he: 'הקופסה הקלאסית', es: 'La caja clásica' },
   hol: { en: 'Hole in the middle', he: 'חור באמצע', es: 'Agujero en el medio' }, crn: { en: 'Round corners', he: 'פינות עגולות', es: 'Esquinas redondas' },
   two: { en: 'Two boxes', he: 'שתי קופסאות', es: 'Dos cajas' },
+  bot: { en: 'Sailing boat', he: 'סירת מפרש', es: 'Velero' }, cst: { en: 'Castle', he: 'טירה', es: 'Castillo' },
+  cat: { en: 'Cat', he: 'חתול', es: 'Gato' }, tsh: { en: 'T-shirt', he: 'חולצה', es: 'Camiseta' },
+  car: { en: 'Car', he: 'מכונית', es: 'Coche' }, msh: { en: 'Mushroom', he: 'פטרייה', es: 'Seta' },
+  zig: { en: 'Zigzag', he: 'זיגזג', es: 'Zigzag' }, h4: { en: 'Four holes', he: 'ארבעה חורים', es: 'Cuatro agujeros' },
+  bst: { en: 'Big stairs', he: 'מדרגות גדולות', es: 'Escalera grande' }, ell: { en: 'Big L', he: 'L גדולה', es: 'L grande' },
+  frm: { en: 'Picture frame', he: 'מסגרת', es: 'Marco' }, cup: { en: 'Cup', he: 'כוס', es: 'Taza' },
+  pyr: { en: 'Pyramid', he: 'פירמידה', es: 'Pirámide' },
 };
 const GROUPS = [
   { icon: '🌱', name: { en: 'First steps', he: 'צעדים ראשונים', es: 'Primeros pasos' }, from: 0, to: 6 },
   { icon: '📏', name: { en: 'Long boxes', he: 'קופסאות ארוכות', es: 'Cajas largas' }, from: 6, to: 11 },
   { icon: '🖼️', name: { en: 'Pictures', he: 'תמונות', es: 'Figuras' }, from: 11, to: 17 },
   { icon: '🧰', name: { en: 'All twelve', he: 'כל השנים-עשר', es: 'Las doce' }, from: 17, to: 24 },
+  { icon: '🏰', name: { en: 'More pictures', he: 'עוד תמונות', es: 'Más figuras' }, from: 24, to: 30 },
+  { icon: '🧩', name: { en: 'Puzzle boxes', he: 'קופסאות חידה', es: 'Cajas difíciles' }, from: 30, to: 37 },
 ];
 function levelInfo(L) {
   const rows = L.sol.split('/'), H = rows.length, W = Math.max(...rows.map(r => r.length));
