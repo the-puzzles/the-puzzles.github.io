@@ -74,6 +74,22 @@ test('holding the pedal over the grand tour\'s first jump lands it: the small bu
   const s = E.newRide(E.LEVELS.find(l => l.id === 'grd'));
   for (let i = 0; i < 240 * 8 && s.rear.x < 1700; i++) { E.step(s, { gas: true }); assert.ok(!s.events.includes('crash'), 'crashed at x ' + Math.round(s.rear.x) + ' (' + s.why + ')'); }
 });
+test('every trick challenge can be met: taps of the trick button high in the air, the last one held, let go before landing', () => {
+  for (const L of E.LEVELS.filter(L => L.goals.some(g => g.kind === 'trick'))) {
+    const g = L.goals.find(g => g.kind === 'trick'), taps = { superman: 1, noHands: 2, oneFoot: 3 }[g.what] || 1, base = rider();
+    let n = 0, wasAir = false;
+    const s = ride(L, s => {
+      const inp = base(s), air = !(s.rear.on || s.front.on);
+      if (!air) { n = 0; wasAir = false; return inp; }
+      wasAir = true;
+      const gy = E.groundAt(s.tr, s.rear.x), high = gy == null ? 999 : gy - s.rear.y;
+      // (taps two steps on, two off; the last one held while high enough)
+      if (s.airT > 0.15 && n < taps * 4) { const on = n % 4 < 2 && (n < (taps - 1) * 4 || n % 4 === 0); n++; return { ...inp, trick: n > (taps - 1) * 4 ? high > 120 : on }; }
+      return { ...inp, trick: n >= taps * 4 && high > 120 && s.tk != null };
+    });
+    assert.ok(s.won && E.goalsMet(s)[L.goals.indexOf(g)], L.id + ': tricks landed ' + JSON.stringify(s.tricksDone) + (s.crashes ? ', crashes ' + s.crashes : ''));
+  }
+});
 test('no gem is collected before the bike moves: each one is out on the trail', () => {
   for (const L of E.LEVELS) {
     const s = E.newRide(L);
