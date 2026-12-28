@@ -100,6 +100,7 @@ Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `
 | Chain Reaction  | `chainreaction-save` |
 | Moving Day      | `movingday-save` |
 | Bike Ride       | `bikeride-save` |
+| Pentomino       | `pentomino-save` |
 
 New games: use `<gamename>-save`.
 
