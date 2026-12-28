@@ -194,6 +194,18 @@ const LEVELS = [
   { id: 'frm', sol: 'IUUUZZPP/IUNUZWPP/INNZZWWP/IN....WW/IN....LL/FF....TL/VFFXTTTL/VFXXXYTL/VVVXYYYY' },
   { id: 'cup', sol: 'LLY....UUU/LYY....UXU/LTY....XXX/LTY....FXI/TTT....FFI/PPZZWWFFVI/PPZWWNNNVI/PZZWNNVVVI' },
   { id: 'pyr', sol: '....YTTT..../..YYYYTUUU../FIIIIITUXUZZ/FFFNNNWXXXZV/LFNNPPWWXZZV/LLLLPPPWWVVV' },
+  { id: 'la', sol: '.NNNT./NNTTTY/ZZ..TY/IZ..YY/IZZFFY/IL..FF/IL..FP/IL..PP/LL..PP' },
+  { id: 'lc', sol: 'FIIIII/FFFPPP/LFWWPP/LWW.../LWV.../LLV.../UUVVVT/UNNTTT/UUNNNT' },
+  { id: 'lh', sol: 'PPP..VVV/PPF..WWV/YFFFWWXV/YFZZWXXX/YYZ..UXU/YZZ..UUU' },
+  { id: 'lp', sol: 'FNNNUU/FFFNNU/YF..UU/YY..LV/YLLLLV/YWWVVV/WW..../WP..../PP..../PP....' },
+  { id: 'lt', sol: 'LLLLPPP/LTTTIPP/..TNI../..TNI../..NNI../..NXI../..XXX../..UXU../..UUU..' },
+  { id: 'btl', sol: '.PP./.PP./.PX./YXXX/YYXI/YZZI/YZVI/ZZVI/VVVI' },
+  { id: 'boo', sol: 'UUU.../UFU.../FFF.../FWW.../WWZVVV/WYZZZV/YYYYZV' },
+  { id: 'bed', sol: 'LL......../IL......../IL......../ILWWPPZVVV/IWWPPPZZZV/IW......ZV' },
+  { id: 'tbl', sol: 'IIIIINNNT/LVVVNNTTT/LV.....PT/LV.....PP/LL.....PP' },
+  { id: 'rk2', sol: '..FN../.FFNN./.ZFFN./.ZZZN./VVVZUU/VLLLLU/VL..UU' },
+  { id: 'sof', sol: 'FF......TI/LFFWNNTTTI/LFXWWNNNTI/LXXXWWPPPI/LLX....PPI' },
+  { id: 'trp', sol: 'IIIIIUUU/WWTTTUFU/.WWTFFF./..WTPF../...PP.../...PP.../..NNNY../.NNYYYY.' },
 ];
 const NAMES = {
   stp: { en: 'Stairs', he: 'מדרגות', es: 'Escalera' }, rng: { en: 'The ring', he: 'הטבעת', es: 'El anillo' },
@@ -208,6 +220,11 @@ const NAMES = {
   bst: { en: 'Big stairs', he: 'מדרגות גדולות', es: 'Escalera grande' }, ell: { en: 'Big L', he: 'L גדולה', es: 'L grande' },
   frm: { en: 'Picture frame', he: 'מסגרת', es: 'Marco' }, cup: { en: 'Cup', he: 'כוס', es: 'Taza' },
   pyr: { en: 'Pyramid', he: 'פירמידה', es: 'Pirámide' },
+  la: { en: 'Letter A', he: 'האות A', es: 'Letra A' }, lc: { en: 'Letter C', he: 'האות C', es: 'Letra C' },
+  lh: { en: 'Letter H', he: 'האות H', es: 'Letra H' }, lp: { en: 'Letter P', he: 'האות P', es: 'Letra P' },
+  lt: { en: 'Letter T', he: 'האות T', es: 'Letra T' }, btl: { en: 'Bottle', he: 'בקבוק', es: 'Botella' },
+  boo: { en: 'Boot', he: 'מגף', es: 'Bota' }, bed: { en: 'Bed', he: 'מיטה', es: 'Cama' }, tbl: { en: 'Table', he: 'שולחן', es: 'Mesa' },
+  rk2: { en: 'Rocket', he: 'טיל', es: 'Cohete' }, sof: { en: 'Sofa', he: 'ספה', es: 'Sofá' }, trp: { en: 'Trophy', he: 'גביע', es: 'Trofeo' },
 };
 const GROUPS = [
   { icon: '🌱', name: { en: 'First steps', he: 'צעדים ראשונים', es: 'Primeros pasos' }, from: 0, to: 6 },
@@ -216,6 +233,8 @@ const GROUPS = [
   { icon: '🧰', name: { en: 'All twelve', he: 'כל השנים-עשר', es: 'Las doce' }, from: 17, to: 24 },
   { icon: '🏰', name: { en: 'More pictures', he: 'עוד תמונות', es: 'Más figuras' }, from: 24, to: 30 },
   { icon: '🧩', name: { en: 'Puzzle boxes', he: 'קופסאות חידה', es: 'Cajas difíciles' }, from: 30, to: 37 },
+  { icon: '🔤', name: { en: 'Letters', he: 'אותיות', es: 'Letras' }, from: 37, to: 42 },
+  { icon: '🏠', name: { en: 'Things', he: 'חפצים', es: 'Objetos' }, from: 42, to: 49 },
 ];
 function levelInfo(L) {
   const rows = L.sol.split('/'), H = rows.length, W = Math.max(...rows.map(r => r.length));
