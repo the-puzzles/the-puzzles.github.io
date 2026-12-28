@@ -129,7 +129,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     </div>
   </div>
   <h1>{{ T('title') }}</h1>
-  <div class="levels">
+  <div class="levels" dir="ltr">
     <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i)" :title="L.name[lang]">
       {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, goalsDone[L.id])) : '' }}</span>
       <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
@@ -217,7 +217,7 @@ body.phone-mode { padding: 0; overflow: hidden; }
     <div v-if="menuOpen" class="menu">
       <button class="pb small close" @click="menuOpen = false" :aria-label="T('close')">✕</button>
       <h1>{{ T('title') }}</h1>
-      <div class="levels">
+      <div class="levels" dir="ltr">
         <button v-for="(L, i) in LEVELS" :key="L.id" class="lv" :class="{on: i === level}" :disabled="i > unlocked" @click="pick(i); menuOpen = false" :title="L.name[lang]">
           {{ i + 1 }}<span class="st">{{ best[L.id] ? '★'.repeat(starsFor(L, goalsDone[L.id])) : '' }}</span>
           <span class="gd"><span v-for="(g, k) in L.goals" :key="k" :class="{ok: (goalsDone[L.id] || [])[k]}">●</span></span>
