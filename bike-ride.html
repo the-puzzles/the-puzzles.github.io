@@ -1267,7 +1267,7 @@ const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
 createApp({
   setup() {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-    const lang = ref(saved.lang || 'en'), level = ref(0), best = ref(saved.best || {}), colour = ref(saved.colour || 'teal_blue');
+    const lang = ref(saved.lang || 'en'), level = ref(0), best = ref(saved.best || {}), bestN = ref(saved.bestN || {}), colour = ref(saved.colour || 'teal_blue');
     const showGhost = ref(saved.ghost !== false);
     // two layouts: the computer's (a page around the trail) and the phone's (the trail is the whole screen);
     // ?layout=phone or ?layout=computer picks one by hand
@@ -1304,7 +1304,7 @@ createApp({
     const T = k => STRINGS[k][lang.value];
     const unlocked = computed(() => { let i = 0; while (i < LEVELS.length - 1 && best.value[LEVELS[i].id]) i++; return i; });
     level.value = Math.min(saved.level || 0, unlocked.value);
-    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value, pedalsLeft: pedalsLeft.value }));
+    const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ lang: lang.value, level: level.value, best: best.value, bestN: bestN.value, goals: goalsDone.value, colour: colour.value, ghost: showGhost.value, pedalsLeft: pedalsLeft.value }));
     const goalText = g => GOAL_TEXT[g.kind](g, LEVELS[level.value])[lang.value];
     let s = null, sc = {}, cam = { x: 0, y: 0 }, dust = [], sparks = [], msgUntil = 0, rec = [], gs = null, gRun = null;
     const tip = () => LEVELS[level.value].tip[lang.value];
@@ -1328,7 +1328,7 @@ createApp({
       const b = r.list[r.i]; if (++r.n >= r.list[r.i + 1]) { r.i += 2; r.n = 0; }
       return bitsInput(b);
     }
-    function resetStars() { if (!confirm(T('resetAsk'))) return; best.value = {}; goalsDone.value = {}; ghosts = {}; localStorage.removeItem(GHOST_KEY); level.value = 0; save(); restart(true); }
+    function resetStars() { if (!confirm(T('resetAsk'))) return; best.value = {}; bestN.value = {}; goalsDone.value = {}; ghosts = {}; localStorage.removeItem(GHOST_KEY); level.value = 0; save(); restart(true); }
     function hold(k, on) { held[k] = on; Sound.unlock(); }
     const KEYMAP = { ArrowRight: 'gas', d: 'gas', D: 'gas', ArrowLeft: 'brake', a: 'brake', A: 'brake', ArrowUp: 'back', w: 'back', W: 'back', ArrowDown: 'fwd', s: 'fwd', S: 'fwd', t: 'trick', T: 'trick', ' ': 'trick' };
     window.addEventListener('keydown', e => {
@@ -1411,8 +1411,10 @@ createApp({
               lastTime.value = s.time; lastStars.value = starsFor(L, goalsMet(s)); sc.end = { t: s.t, stopT: null, px: 0 };
               const met = goalsMet(s), had = goalsDone.value[L.id] || [];
               goalsDone.value = { ...goalsDone.value, [L.id]: met.map((m, k) => m || !!had[k]) };
-              if (!(best.value[L.id] <= s.time)) {
-                best.value = { ...best.value, [L.id]: s.time };
+              // (the record is the ride that met the most challenges, the fastest of those: a quick ride that skipped some doesn't beat it)
+              const n = met.filter(Boolean).length, hadN = bestN.value[L.id] || 0;
+              if (best.value[L.id] == null || n > hadN || (n === hadN && s.time < best.value[L.id])) {
+                best.value = { ...best.value, [L.id]: s.time }; bestN.value = { ...bestN.value, [L.id]: n };
                 ghosts = { ...ghosts, [L.id]: packRuns(rec) };
                 try { localStorage.setItem(GHOST_KEY, JSON.stringify(ghosts)); } catch { }
               }
