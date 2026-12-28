@@ -15,16 +15,22 @@ function rider() {
     const a0 = E.angleOf(s); if (s.t < 0.01) prevA = a0;
     const w = (a0 - prevA) * 240; prevA = a0;
     const air = !(s.rear.on || s.front.on), a = a0 + (air ? w * 0.3 : 0), mx = (s.rear.x + s.front.x) / 2, ahead = mx + (air ? 90 : 30);
+    const speed = Math.hypot(s.rear.vx, s.rear.vy);
     // (a loop just ahead, or riding round it: flat out, as it comes)
     const lp = s.tr.loops.find((L, i) => (s.loopPh[i] || 0) < 2 && mx > L.cx - L.R - 1300 && mx < L.cx + L.R + 60);
-    if (lp) return { gas: true };
+    if (lp) return { gas: !air };
     const g1 = E.groundAt(s.tr, ahead - 40), g2 = E.groundAt(s.tr, ahead + 40), sl = g1 !== null && g2 !== null ? Math.atan2(g2 - g1, 80) : 0;
     // (in the air, a wall ahead isn't a slope to land on)
     const err = a - (air ? Math.max(-0.5, Math.min(0.5, sl)) : sl);
-    const fast = Math.hypot(s.rear.vx, s.rear.vy) > 420 && !s.tr.zones.some(z => z.kind === 'boost' && z.x1 > mx - 100 && z.x0 < mx + 900);
+    const fast = speed > 420 && !s.tr.zones.some(z => z.kind === 'boost' && z.x1 > mx - 100 && z.x0 < mx + 900);
     const [cx] = E.bikePoint(s, [E.BASE / 2, -22]);
     if (s.t - s.rear.onT < 0.05 && s.tr.gems.some((g, i) => !s.got[i] && g.x - cx > -10 && g.x - cx < 320 && E.groundAt(s.tr, g.x) - g.y > 85 && Math.abs(err) < 0.6)) return { gas: !fast, back: true };
-    return { gas: !fast, brake: fast && !air, back: err > 0.06, fwd: err < -0.06 };
+    // (off the pedal in the air, and when the front wheel lifts on a slow climb; no easing off going at a big jump
+    // over a gap, or a spring)
+    const lifting = !air && s.rear.on && !s.front.on && a0 < -0.3 && speed < 300;
+    const gapAfter = q => { const r = s.tr.runs.find(r => r[0][0] > q.x1); return r ? r[0][0] - q.x1 : 0; };
+    const kicker = s.tr.props.some(q => q.kind === 'ramp' && gapAfter(q) >= 180 && mx > q.x0 - 300 && mx < q.x1 + 40) || s.tr.zones.some(z => z.kind === 'spring' && mx > z.x0 - 300 && mx < z.x0);
+    return { gas: (!fast || kicker) && !air && !lifting, brake: fast && s.rear.on && !kicker, back: err > 0.06, fwd: err < -0.06 };
   };
 }
 function ride(L, steer = rider()) {
@@ -43,6 +49,14 @@ test('every trail can be ridden to the finish without a crash, within its par, c
     for (const g of L.goals) if (g.kind === 'time' || g.kind === 'race') assert.ok(g.secs >= s.time, L.id + ': under ' + g.secs + ' s asked, the test rider takes ' + s.time.toFixed(1));
   }
 });
+test('holding the pedal alone, without leaning or braking, meets every challenge on only a few trails', () => {
+  const easy = E.LEVELS.filter(L => {
+    const s = E.newRide(L);
+    for (let i = 0; i < 240 * (L.par + 5) && !s.won; i++) E.step(s, { gas: true });
+    return s.won && E.goalsMet(s).every(Boolean);
+  }).map(L => L.id);
+  assert.ok(easy.length <= 6, 'every challenge met by holding the pedal on ' + easy.length + ' trails: ' + easy.join(' '));
+});
 test('no gem is collected before the bike moves: each one is out on the trail', () => {
   for (const L of E.LEVELS) {
     const s = E.newRide(L);
@@ -58,7 +72,7 @@ test('flips off the springs land, and count', () => {
       if (s.rear.on || s.front.on || s.airT < 0.05 || s.t - s.springT > 1.5) return base(s);
       const r = Math.abs(s.airRot);
       // round till most of the way, then lean the other way to stop turning
-      return r < 4.8 ? { gas: true, back: dir < 0, fwd: dir > 0 } : { gas: true, back: dir > 0, fwd: dir < 0 };
+      return r < 4.8 ? { back: dir < 0, fwd: dir > 0 } : { back: dir > 0, fwd: dir < 0 };
     });
     assert.ok(s.won, 'flipping ' + (dir < 0 ? 'backwards' : 'forwards') + ' crashed');
     assert.ok(s.flips >= 3 && (dir > 0 || s.backflips >= 1), 'flips ' + s.flips + ', backflips ' + s.backflips);
@@ -83,7 +97,8 @@ test('every parking box can be stopped in', () => {
       if (s.parked || mx < z.x0 - 600 || mx > z.x1 + 100) return base(s);
       // (brake to stop on its middle; stopped off it, creep forward or back up)
       if (Math.abs(v) < 3 && Math.abs(mx - mid) > 20) return mx < mid ? { gas: true } : { brake: true };
-      return mx + Math.max(0, v) * v / 1400 >= mid - 10 || mx > mid ? { brake: true } : base(s);
+      // (braking in the air would turn the bike, so it waits for the ground)
+      return (mx + Math.max(0, v) * v / 1400 >= mid - 10 || mx > mid) && (s.rear.on || s.front.on) ? { brake: true } : base(s);
     });
     assert.ok(s2.won && s2.parked, L.id + ': parked ' + s2.parked);
   }

@@ -254,6 +254,9 @@ const MUD_DRAG = 2.6, MUD_GAS = 0.45, BOOST = 1500, BOOST_TOP = 760, SPRING_V = 
 // what collects a gem it touches, from the back wheel's middle (the bike flat), and how far each reaches: the wheels,
 // the frame, his legs and body, his helmet
 const GEM_PTS = [[0, 0, WHEEL_R + GEM_R], [BASE, 0, WHEEL_R + GEM_R], [BASE / 2, -22, GEM_REACH], [36, -60, GEM_REACH], [50, -95, GEM_REACH], [56, -122, GEM_R + 16]];
+// pedalling in the air turns the bike back (braking, forward); pedalling up a steep climb lifts the front wheel; a hard
+// landing at a steep tilt to the ground throws him off
+const AIR_PEDAL = 10, CLIMB_LIFT = 9, BAD_LANDING = 0.6, HARD_LANDING = 220;
 const GAS = 1200, TOP_SPEED = 480, BRAKE = 700, LEAN_GROUND = 7.5, LEAN_AIR = 9, ROLL_DRAG = 0.12, SPIN_DAMP = 1.4;
 
 // a trail from its pieces, left to right: [kind, length, ...]. The ground is solid below each run of points; a gap
@@ -330,7 +333,7 @@ function groundAt(tr, x) {
 
 function newRide(level, fromX) {
   const tr = buildTrail(level.trail, level.gems), x0 = fromX ?? 60;
-  const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R - 1, vx: 0, vy: 0, on: false, onT: -9, nx: 0, ny: -1, hit: 0 });
+  const wheel = x => ({ x, y: groundAt(tr, x) - WHEEL_R, vx: 0, vy: 0, on: true, onT: -9, nx: 0, ny: -1, hit: 0 });
   return { tr, level, rear: wheel(x0), front: wheel(x0 + BASE), t: 0, crashed: false, crashT: 0, won: false, time: 0,
     check: -1, dist: 0, squashT: -9, landSpeed: 0, events: [], got: tr.gems.map(() => false), airT: 0, airRot: 0, lastA: 0,
     flips: 0, backflips: 0, wheelieT: 0, bestWheelie: 0, stoppieT: 0, bestStoppie: 0, bestAir: 0, crashes: 0, braked: false, parked: false, pedalled: {}, loopPh: {}, loops: 0, planks: {}, springT: -9, trick: null };
@@ -402,8 +405,11 @@ function step(s, input) {
   const rOn = s.t - r.onT < 0.05, fOn = s.t - f.onT < 0.05, air = !rOn && !fOn;
   const spin = ((f.vx - r.vx) * px + (f.vy - r.vy) * py) / BASE;
   let dw = lean * (air ? LEAN_AIR : LEAN_GROUND) * dt;
-  // (in the air it stops turning soon after they stop leaning)
-  if (air && !lean) dw -= spin * Math.min(1, SPIN_DAMP * dt);
+  if (air) dw += ((input.brake ? 1 : 0) - (input.gas ? 1 : 0)) * AIR_PEDAL * dt;
+  // (in the air it stops turning soon after they stop leaning, pedalling and braking)
+  if (air && !lean && !input.gas && !input.brake) dw -= spin * Math.min(1, SPIN_DAMP * dt);
+  // (grinding slowly up a climb, the steeper it is the more pedalling tips him back; fast up a ramp, it doesn't)
+  if (rOn && input.gas && !air && a < -0.2 && !inLoop(s)) dw -= CLIMB_LIFT * (-a - 0.2) * Math.max(0, 1 - Math.hypot(r.vx, r.vy) / 320) * dt;
   // a wheelie: leaning back on the back wheel lifts the front, up to a height they can hold it at; a stoppie: leaning
   // forward while braking hard on the front wheel lifts the back, while there's speed to carry it
   const rel = w => a - Math.atan2(w.nx, -w.ny), speed = Math.hypot(r.vx, r.vy);
@@ -446,6 +452,15 @@ function step(s, input) {
   if (crashed) return crash(s);
   const hit = Math.max(r.hit, f.hit);
   if (hit > 220 && s.t - s.squashT > 0.3) { s.squashT = s.t; s.landSpeed = hit; s.events.push('land'); }
+  // (coming down from a real flight, not a wheel skipping over bumps or a wheelie set down)
+  if (hit > HARD_LANDING && s.airT > 0.2 && !s.won && !inLoop(s)) {
+    // (tilted both from what the wheel hit and from the slope under it: clipping an edge's corner, or landing by a
+    // step, isn't landing at a tilt)
+    const w = r.hit >= f.hit ? r : f, g0 = groundAt(s.tr, w.x - 12), g1 = groundAt(s.tr, w.x + 12), a = angleOf(s);
+    const off = x => Math.abs(Math.atan2(Math.sin(x), Math.cos(x)));
+    const tilt = Math.min(off(a - Math.atan2(w.nx, -w.ny)), g0 == null || g1 == null ? 9 : off(a - Math.atan2(g1 - g0, 24)));
+    if (tilt > BAD_LANDING) return crash(s);
+  }
   s.dist += Math.hypot(r.vx, r.vy) * dt * (r.on ? 1 : 0.3);
   if (s.won) return;
   // the saddle, the bars or the helmet on the ground, or down a gap: a crash
@@ -610,8 +625,8 @@ const LEVELS = [
     trail: [['flat', 300], ['bumps', 600, 26, 3], ['flat', 100], ['ramp', 140, 50], ['flat', 180], ['slope', 180, 50], ['check'], ['flat', 150], ['bumps', 800, 30, 4], ['flat', 100], ['ramp', 150, 60], ['flat', 200], ['slope', 200, 60], ['check'], ['flat', 120], ['boost', 150], ['ramp', 150, 55], ['gap', 200, 55], ['flat', 200], ['bumps', 600, 28, 3], ['check'], ['flat', 150], ['ramp', 140, 50], ['flat', 120], ['slope', 160, 50], ['flat', 80], ['ramp', 140, 50], ['flat', 120], ['slope', 160, 50], ['flat', 150], ['check'], ['bumps', 900, 34, 4], ['flat', 100], ['boost', 150], ['ramp', 160, 60], ['gap', 230, 60], ['flat', 300]] },
   { id: 'qry', par: 18, name: { en: 'The quarry', he: 'המחצבה', es: 'La cantera' },
     tip: { en: 'Springs, walls and deep gaps. Up high, there’s time for a flip or two.', he: 'קפיצים, קירות ובורות עמוקים. למעלה יש זמן לסלטה או שתיים.', es: 'Muelles, muros y huecos profundos. Allá arriba hay tiempo para una voltereta o dos.' },
-    gems: [[970, 54], [2080, 269], [3730, 269], [4500, 269], [6120, 256]], goals: [{ kind: 'gems' }, { kind: 'air', secs: 1.2 }, { kind: 'flip', n: 2 }],
-    trail: [['flat', 300], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['check'], ['flat', 100], ['boost', 150], ['ramp', 160, 50], ['gap', 260, 80], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -120], ['flat', 250], ['slope', 400, 200], ['check'], ['flat', 200], ['spring', 60], ['gap', 220, -60], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 240, 40], ['flat', 300], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 350]] },
+    gems: [[970, 54], [2080, 269], [3880, 226], [4160, 204], [6270, 256]], goals: [{ kind: 'gems' }, { kind: 'air', secs: 1.2 }, { kind: 'flip', n: 2 }],
+    trail: [['flat', 300], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 250], ['check'], ['flat', 100], ['boost', 150], ['ramp', 160, 50], ['gap', 260, 80], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 600], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -120], ['flat', 250], ['slope', 400, 200], ['check'], ['flat', 200], ['spring', 60], ['gap', 220, -60], ['flat', 300], ['check'], ['flat', 150], ['spring', 80], ['flat', 450], ['check'], ['flat', 100], ['boost', 250], ['ramp', 200, 70], ['gap', 240, 40], ['flat', 300], ['check'], ['flat', 100], ['spring', 60], ['flat', 110], ['step', -110], ['flat', 350]] },
   { id: 'mrs', par: 21, name: { en: 'Marsh marathon', he: 'מרתון הביצה', es: 'Maratón del pantano' },
     tip: { en: 'A long way through the marsh. Save your speed for the mud, and use every orange strip.', he: 'דרך ארוכה בביצה. שומרים על המהירות לקראת הבוץ, ומנצלים כל פס כתום.', es: 'Un largo camino por el pantano. Guarda la velocidad para el barro y aprovecha cada franja naranja.' },
     gems: [[900, 69], [1710, 58], [2930, 76], [3970, 98], [5630, 66]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }, { kind: 'race', secs: 23 }],
@@ -655,7 +670,7 @@ const LEVELS = [
     trail: [['flat', 300], ['bridge', 220], ['flat', 250], ['hill', 300, 40], ['flat', 100], ['bridge', 350], ['flat', 250], ['check'], ['slope', 300, -90], ['flat', 150], ['bridge', 440], ['flat', 200], ['slope', 300, 120], ['flat', 150], ['check'], ['bumps', 400, 18, 2], ['flat', 100], ['bridge', 530], ['flat', 150], ['ramp', 130, 40], ['gap', 130, 40], ['flat', 300]] },
   { id: 'bnl', par: 15, name: { en: 'Bridges and loops', he: 'גשרים ולולאות', es: 'Puentes y rizos' },
     tip: { en: 'Fast over the bridges, faster round the loops. A fall on a bridge brings the planks back.', he: 'מהר על הגשרים, ועוד יותר מהר בלולאות. נפילה מגשר מחזירה את הקרשים.', es: 'Rápido por los puentes, más rápido en los rizos. Si te caes de un puente, las tablas vuelven.' },
-    gems: [[1010, 65], [1870, 163], [2340, 52], [4050, 269], [4260, 162]], goals: [{ kind: 'gems' }, { kind: 'loop', n: 2 }, { kind: 'race', secs: 16 }],
+    gems: [[1010, 65], [1870, 163], [2340, 52], [4050, 269], [4260, 266]], goals: [{ kind: 'gems' }, { kind: 'loop', n: 2 }, { kind: 'race', secs: 16 }],
     trail: [['flat', 300], ['slope', 300, -100], ['flat', 100], ['check'], ['flat', 60], ['slope', 500, 240], ['bridge', 300], ['flat', 120], ['loop', 115], ['flat', 250], ['check'], ['flat', 100], ['boost', 250], ['bridge', 350], ['flat', 100], ['loop', 120], ['flat', 200], ['check'], ['flat', 100], ['spring', 80], ['flat', 450], ['bridge', 400], ['flat', 300]] },
   { id: 'thr', par: 23, name: { en: 'Thrill ride', he: 'רכבת השדים', es: 'Montaña de emociones' },
     tip: { en: 'Three loops, falling bridges, springs and big jumps, one after another. Hold on tight!', he: 'שלוש לולאות, גשרים נופלים, קפיצים וקפיצות גדולות, אחד אחרי השני. מחזיקים חזק!', es: 'Tres rizos, puentes que caen, muelles y grandes saltos, uno tras otro. ¡Agárrate fuerte!' },
