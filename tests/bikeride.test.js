@@ -1,5 +1,5 @@
 // Bike Ride: a simple rider (pedal, ease off when fast, lean to match the ground, a wheelie for a gem up ahead, slowly
-// up to a crate with the front wheel lifted onto it)
+// up to a crate, the front wheel lifted onto it and a jump for the back one)
 // finishes every trail within its par and collects all its gems; flips off the springs land.
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -20,16 +20,24 @@ function rider() {
     // (a loop just ahead, or riding round it: flat out, as it comes)
     const lp = s.tr.loops.find((L, i) => (s.loopPh[i] || 0) < 2 && mx > L.cx - L.R - 1300 && mx < L.cx + L.R + 60);
     if (lp) return { gas: !air };
-    // (crates and drums: up to them slowly; stopped against one, the front wheel lifted onto it (↑ with → a moment),
-    // then → alone and the back wheel follows; again for each row of a pile)
-    const ob = air ? null : s.tr.props.find(p => (p.kind === 'crate' || p.kind === 'barrels') && s.front.x > p.x0 - 320 && s.rear.x < p.x1 + 10);
+    // (crates and drums: up to them slowly; stopped against one, the front wheel lifted onto it (↑ with → a moment) and a
+    // jump (the jump button held from the start, while still stopped, and let go) for the back wheel; again for each row
+    // of a pile)
+    const ob = s.tr.props.find(p => (p.kind === 'crate' || p.kind === 'barrels') && s.front.x > p.x0 - 320 && s.rear.x < p.x1 + 10 && (!air || s.rear.x > p.x0 - 40));
     if (ob) {
       const b = s.bot || (s.bot = {}), sp = speed;
-      if (b.lift != null && s.t - b.lift < 0.35) return { gas: true, back: true };
-      // (not getting anywhere against it: the front wheel up)
-      if (b.lx == null || s.front.x > b.lx + 6) { b.lx = s.front.x; b.lt = s.t; } else if (s.t - b.lt > 0.4) { b.lift = s.t; b.lx = null; return { gas: true, back: true }; }
+      // (dropping off it: the front wheel held up, so the back one lands first)
+      let end = ob.x1; for (const p of s.tr.props) if (p.x0 > ob.x0 && p.x0 <= end + 2) end = Math.max(end, p.x1);
+      // (unless the back wheel is caught in a dip between drums, going nowhere: then jumped out, the front already up)
+      if (b.rx == null || Math.abs(s.rear.x - b.rx) > 4) { b.rx = s.rear.x; b.rt = s.t; }
+      if (s.front.x > end - 25 && (air || s.t - b.rt < 0.5)) return { gas: !air && sp < 60, back: a0 > -0.3, fwd: a0 < -0.7 };
+      if (air && (b.lift == null || s.t - b.lift > 1.2)) return { fwd: a0 < -0.6, back: a0 > 0.3 };
+      if (b.lift != null && s.t - b.lift < 1.2) { const t = s.t - b.lift; return t < 0.35 ? { gas: true, back: !b.wedged, jump: true } : t < 0.7 ? { gas: true, jump: true } : { gas: true }; }
+      // (not getting anywhere against it: the front wheel up, and a jump to bring the back one up after it)
+      if (b.lx == null || s.front.x > b.lx + 6) { b.lx = s.front.x; b.lt = s.t; } else if (s.t - b.lt > 0.4) { if (s.rear.vx > 5) return { brake: true }; if (s.rear.vx < -5) return {}; b.lift = s.t; b.lx = null; b.wedged = s.front.x > end - 25; return { gas: true, back: !b.wedged }; }
       if (s.front.x < ob.x0 - 34) return { gas: sp < 90, brake: sp > 130, back: a0 > 0.15, fwd: a0 < -0.15 };
-      return { gas: true, fwd: a0 < -0.9 };
+      // (and across the top slowly, ready for the drop at its end)
+      return { gas: sp < 100, brake: sp > 170, fwd: a0 < -0.9 };
     }
     const g1 = E.groundAt(s.tr, ahead - 40), g2 = E.groundAt(s.tr, ahead + 40), sl = g1 !== null && g2 !== null ? Math.atan2(g2 - g1, 80) : 0;
     // (in the air, a wall ahead isn't a slope to land on)
@@ -69,15 +77,25 @@ test('holding the pedal alone, without leaning or braking, meets every challenge
   }).map(L => L.id);
   assert.ok(easy.length <= 10, 'every challenge met by holding the pedal on ' + easy.length + ' trails: ' + easy.join(' '));
 });
-test('stopped against a crate or a pile of drums, ↑ with → a moment, then → alone, gets over it', () => {
-  for (const ob of [['crate', 80, 24], ['crate', 100, 30], ['barrels', 1], ['barrels', 2], ['barrels', 2, 2], ['barrels', 4, 2]]) for (const lift of [0.2, 0.35, 0.5]) {
+test('a jump: the jump button held on the ground and let go lifts the bike, higher the longer it\'s held', () => {
+  const L = { id: 'x', par: 20, gems: [], goals: [], trail: [['flat', 900]] };
+  const rise = c => { const s = E.newRide(L), y0 = s.rear.y; let top = y0; for (let i = 0; i < 240 * 1.5; i++) { E.step(s, { jump: s.t < c }); top = Math.min(top, s.rear.y); } return y0 - top; };
+  assert.ok(rise(0.05) > 8 && rise(0.4) > 45 && rise(0.4) > rise(0.1) + 20, 'rises ' + rise(0.05).toFixed(0) + ', ' + rise(0.1).toFixed(0) + ', ' + rise(0.4).toFixed(0));
+});
+test('a tall crate or a pile of drums: not by pedalling with the front wheel up alone, but with a jump for the back wheel', () => {
+  const over = (ob, plan) => {
     const L = { id: 'x', par: 20, gems: [], goals: [], trail: [['flat', 400], ob, ['flat', 400]] };
     const s = E.newRide(L), x1 = s.tr.props[0].x1; let t0 = null;
-    for (let i = 0; i < 240 * 20 && !s.crashed && s.rear.x < x1 + 60; i++) {
+    for (let i = 0; i < 240 * 12 && !s.crashed && s.rear.x < x1 + 60; i++) {
       if (t0 == null && s.front.x > 370 && Math.abs(s.rear.vx) < 5) t0 = s.t;
-      E.step(s, t0 == null ? { gas: Math.hypot(s.rear.vx, s.rear.vy) < 60 } : { gas: true, back: s.t - t0 < lift });
+      E.step(s, t0 == null ? { gas: Math.hypot(s.rear.vx, s.rear.vy) < 60 } : plan(s.t - t0));
     }
-    assert.ok(s.rear.x >= x1 + 60 && !s.crashes, ob + ', ↑ for ' + lift + ' s: stopped at x ' + Math.round(s.rear.x) + (s.crashes ? ', crashed: ' + s.why : ''));
+    return s.rear.x >= x1 + 60 && !s.crashes;
+  };
+  for (const ob of [['crate', 100, 42], ['barrels', 2, 2], ['barrels', 4, 2]]) {
+    assert.ok(![0.2, 0.35, 0.5].some(t1 => over(ob, t => ({ gas: true, back: t < t1 }))), ob + ': got over without a jump');
+    // (↑ with → a moment, the jump held 0.4 s from 0.3 s in, → all along)
+    assert.ok(over(ob, t => ({ gas: true, back: t < 0.35, jump: t > 0.3 && t < 0.7 })), ob + ': not over with the front wheel up and a jump');
   }
 });
 test('every crash says why, so it can be learned from', () => {
@@ -150,7 +168,9 @@ test('every parking box can be stopped in', () => {
     assert.ok(z.x1 - z.x0 >= E.BASE + 2 * E.WHEEL_R + 40, L.id + ': the box is too short for the bike');
     const s2 = ride(L, s => {
       const mx = (s.rear.x + s.front.x) / 2, v = s.rear.vx;
-      if (s.parked || mx < z.x0 - 600 || mx > z.x1 + 100) return base(s);
+      // (the rider's own way over a crate or drums before the box, then the box)
+      const over = s.tr.props.some(p => (p.kind === 'crate' || p.kind === 'barrels') && s.rear.x < p.x1 + 20 && s.front.x > p.x0 - 60);
+      if (s.parked || over || mx < z.x0 - 600 || mx > z.x1 + 100) return base(s);
       // (brake to stop on its middle; stopped off it, creep forward or back up)
       if (Math.abs(v) < 3 && Math.abs(mx - mid) > 20) return mx < mid ? { gas: true } : { brake: true };
       // (braking in the air would turn the bike, so it waits for the ground)
