@@ -42,8 +42,11 @@ h1 .w2 { color: #84a59d; }
 .play.side .side-col { max-width: 46vw; }
 .board-wrap { display: flex; justify-content: center; margin: 4px 0 10px; }
 .board { touch-action: none; display: block; background: #12161d; border: 1px solid #21262d; border-radius: 14px; }
-.sil { fill: #39404c; stroke: #39404c; stroke-width: 0.03; stroke-linejoin: round; }
+.sil { fill: #56606f; stroke: #56606f; stroke-width: 0.03; stroke-linejoin: round; }
+/* (the shape's outline: drawn wider underneath, so only its outside edge shows, not where the pieces meet) */
+.sil-edge { fill: none; stroke: #c9d1d9; stroke-width: 0.09; stroke-linejoin: round; }
 .won .sil { fill: #f2848233; stroke: none; }
+.won .sil-edge { display: none; }
 .piece { cursor: grab; stroke: #0d1117; stroke-width: 0.035; stroke-linejoin: round; }
 .piece.last { stroke: #fff; stroke-width: 0.05; }
 .piece.lifted { visibility: hidden; }
@@ -111,6 +114,7 @@ h1 .w2 { color: #84a59d; }
         <defs>
           <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.18"/></linearGradient>
         </defs>
+        <polygon v-for="(p, i) in level.polys" :key="'e' + i" class="sil-edge" :points="pts(p)"/>
         <polygon v-for="(p, i) in level.polys" :key="'s' + i" class="sil" :points="pts(p)"/>
         <polygon v-if="hintPoly && !won" class="hint-line" :stroke="COLORS[hintPoly.k]" :points="pts(hintPoly.poly)"/>
         <g v-for="p in placedList" :key="p.k">
@@ -335,19 +339,19 @@ const T = {
     fill: '{name}: fill the shape with all seven pieces', nearly: 'All seven pieces are down, but they don’t fill the shape exactly yet',
     won: 'Solved in {t}!', wonHints: 'Solved in {t}, with {h} hint(s).', hintShown: 'The dashed outline shows where one piece goes',
     hintDone: 'Every piece you need is already shown', back2tray: 'Back to the tray',
-    keys: 'Drag the pieces onto the dark shape: they snap into place when close. Tap a piece to turn it; R turns the last piece you touched (Shift+R the other way), F flips the parallelogram. Drop a piece off the board to put it back.' },
+    keys: 'Drag the pieces onto the grey shape: they snap into place when close. Tap a piece to turn it; R turns the last piece you touched (Shift+R the other way), F flips the parallelogram. Drop a piece off the board to put it back.' },
   he: { title: 'טנגרם', back: 'חזרה', level: 'שלב', time: 'זמן', best: 'שיא', solved: 'נפתרו',
     rotate: 'סיבוב', flip: 'היפוך', hint: 'רמז', clear: 'ניקוי', next: 'הבא', allOut: 'כל החלקים על הלוח',
     fill: '{name}: ממלאים את הצורה בכל שבעת החלקים', nearly: 'כל שבעת החלקים הונחו, אבל הם עוד לא ממלאים את הצורה בדיוק',
     won: 'נפתר ב-{t}!', wonHints: 'נפתר ב-{t}, עם {h} רמזים.', hintShown: 'הקו המקווקו מראה איפה מונח אחד החלקים',
     hintDone: 'כל החלקים כבר במקום', back2tray: 'חזרה למגש',
-    keys: 'גוררים את החלקים אל הצורה הכהה: כשהם קרובים הם נצמדים למקום. הקשה על חלק מסובבת אותו; R מסובב את החלק האחרון שנגעו בו (Shift+R לכיוון השני), F הופך את המקבילית. חלק שמשחררים מחוץ ללוח חוזר למגש.' },
+    keys: 'גוררים את החלקים אל הצורה האפורה: כשהם קרובים הם נצמדים למקום. הקשה על חלק מסובבת אותו; R מסובב את החלק האחרון שנגעו בו (Shift+R לכיוון השני), F הופך את המקבילית. חלק שמשחררים מחוץ ללוח חוזר למגש.' },
   es: { title: 'TANGRAM', back: 'Volver', level: 'Nivel', time: 'Tiempo', best: 'Récord', solved: 'Resueltos',
     rotate: 'Girar', flip: 'Voltear', hint: 'Pista', clear: 'Vaciar', next: 'Siguiente', allOut: 'Todas las piezas están en el tablero',
     fill: '{name}: llena la figura con las siete piezas', nearly: 'Las siete piezas están puestas, pero aún no llenan la figura justo',
     won: '¡Resuelto en {t}!', wonHints: 'Resuelto en {t}, con {h} pista(s).', hintShown: 'El contorno punteado muestra dónde va una pieza',
     hintDone: 'Todas las piezas que faltan ya se ven', back2tray: 'De vuelta a la bandeja',
-    keys: 'Arrastra las piezas a la figura oscura: se ajustan solas al acercarlas. Toca una pieza para girarla; R gira la última pieza que tocaste (Shift+R al revés), F voltea el paralelogramo. Suelta una pieza fuera del tablero para devolverla.' },
+    keys: 'Arrastra las piezas a la figura gris: se ajustan solas al acercarlas. Toca una pieza para girarla; R gira la última pieza que tocaste (Shift+R al revés), F voltea el paralelogramo. Suelta una pieza fuera del tablero para devolverla.' },
 };
 
 const SAVE_KEY = 'tangram-save';
