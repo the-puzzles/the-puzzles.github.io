@@ -292,7 +292,7 @@ function buildTrail(pieces, gemList = []) {
     // (what's drawn on the ground there: a single short bump is a log, a ramp before a gap a wooden kicker)
     if (kind === 'bumps' && b === 1 && len <= 60) props.push({ kind: 'log', x0: x, x1: x + len, y, h: a });
     if (kind === 'ramp' && (pieces[i + 1] || [])[0] === 'gap') props.push({ kind: 'ramp', x0: x, x1: x + len, y, h: a });
-    if (kind !== 'crate') stackGy = null;
+    const under = stackGy; if (kind !== 'crate') stackGy = null;
     if (kind === 'flat') curve(len, () => 0);
     else if (kind === 'slope') curve(len, t => a * (1 - Math.cos(Math.PI * t)) / 2);
     else if (kind === 'hill') curve(len, t => -a * (1 - Math.cos(2 * Math.PI * t)) / 2);
@@ -305,15 +305,15 @@ function buildTrail(pieces, gemList = []) {
     // side: 0 where another stands on it)
     else if (kind === 'crate') { const d = b ?? a, gy = stackGy ?? y; stackGy = d ? null : gy; props.push({ kind, x0: x, x1: x + len + 8, y, h: a, gy }); at(x + 4, y - a); x += 4; y -= a; curve(len, () => 0); if (d) { at(x + 4, y + d); x += 4; y += d; } }
     // (drums lying on their sides, len across the bottom row and a rows high, each row in the dips of the one under it:
-    // the ground over them is the tops of the drums)
+    // the ground over them is the tops of the drums. Down b past them, where they stand on a crate)
     else if (kind === 'barrels') {
       const rows = a || 1, cs = [];
       for (let k = 0; k < rows; k++) for (let i = 0; i < len - k; i++) cs.push([x + DRUM_R * (1 + k + 2 * i), y - DRUM_R * (1 + k * Math.sqrt(3))]);
       const x1 = x + 2 * DRUM_R * len, y0 = y;
-      props.push({ kind, x0: x, x1, y, cs, gy: y });
+      props.push({ kind, x0: x, x1, y, cs, gy: under ?? y });
       at(x, y - DRUM_R);
       for (let px = x + 2; px < x1; px += 2) at(px, Math.min(...cs.map(([cx, cy]) => Math.abs(px - cx) <= DRUM_R ? cy - Math.sqrt(Math.max(0, DRUM_R * DRUM_R - (px - cx) ** 2)) : y0)));
-      at(x1, y0 - DRUM_R); at(x1 + 1, y0); x = x1 + 1;
+      at(x1, y0 - DRUM_R); at(x1 + 1, y0 + (b || 0)); x = x1 + 1; y = y0 + (b || 0);
     }
     else if (kind === 'check') flags.push({ x, y });
     else if (kind === 'mud' || kind === 'boost' || kind === 'park') { zones.push({ kind, x0: x, x1: x + len }); curve(len, () => 0); }
@@ -794,6 +794,26 @@ const LEVELS = [
     tip: { en: 'The highest stacks yet, three crates tall, and the biggest piles of drums. One at a time: front wheel up, pedal, and don’t rush the next.', he: 'הערימות הכי גבוהות עד עכשיו, שלושה ארגזים לגובה, וערימות החביות הכי גדולות. אחד אחד: גלגל קדמי למעלה, מדוושים, ולא ממהרים לבא.', es: 'Las pilas más altas hasta ahora, de tres cajas, y los montones de bidones más grandes. Una a una: rueda delantera arriba, pedalea, y sin prisa por la siguiente.' },
     gems: [[796, 50], [1491, 50], [2204, 50], [2628, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }],
     trail: [['flat', 300], ['crate', 100, 30], ['flat', 160], ['crate', 160, 30, 0], ['crate', 120, 30, 60], ['flat', 200], ['check'], ['barrels', 3, 2], ['flat', 180], ['barrels', 4, 2], ['flat', 220], ['check'], ['crate', 160, 30, 0], ['crate', 160, 30, 0], ['crate', 120, 30, 90], ['flat', 260], ['barrels', 4, 2], ['flat', 300]] },
+  { id: 'ldk', par: 32, name: { en: 'Loading dock', he: 'רציף הטעינה', es: 'El muelle de carga' },
+    tip: { en: 'Crates stacked for loading, drums by the doors. At the end, stop in the parking box.', he: 'ארגזים בערימות לטעינה, חביות ליד הדלתות. בסוף עוצרים בריבוע החנייה.', es: 'Cajas apiladas para cargar, bidones junto a las puertas. Al final, para en el recuadro de aparcar.' },
+    gems: [[826, 50], [2268, 50], [2652, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }, { kind: 'park' }],
+    trail: [['flat', 300], ['crate', 80, 24], ['flat', 220], ['crate', 160, 26, 0], ['crate', 100, 26, 52], ['flat', 220], ['check'], ['barrels', 2], ['flat', 200], ['slope', 300, 60], ['flat', 180], ['crate', 160, 28, 0], ['crate', 160, 28, 0], ['crate', 110, 28, 84], ['flat', 250], ['check'], ['barrels', 3, 2], ['flat', 200], ['park', 220], ['flat', 40]] },
+  { id: 'drv', par: 40, name: { en: 'Drum valley', he: 'עמק החביות', es: 'El valle de los bidones' },
+    tip: { en: 'Downhill, with drums waiting on every flat. Brake on the way down so you reach each one slowly.', he: 'בירידה, וחביות מחכות בכל מישור. בולמים בדרך למטה כדי להגיע לכל אחת לאט.', es: 'Cuesta abajo, con bidones esperando en cada llano. Frena al bajar para llegar despacio a cada uno.' },
+    gems: [[1821, 50], [2862, 50], [3828, 50], [5222, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }],
+    trail: [['flat', 300], ['line', 400, 120], ['flat', 200], ['barrels', 1], ['flat', 200], ['line', 400, 120], ['flat', 220], ['barrels', 2], ['flat', 220], ['check'], ['slope', 500, 180], ['flat', 220], ['barrels', 2, 2], ['flat', 220], ['line', 400, 140], ['flat', 220], ['barrels', 3, 2], ['flat', 220], ['check'], ['line', 500, 180], ['flat', 220], ['crate', 120, 28], ['flat', 150], ['barrels', 4, 2], ['flat', 300]] },
+  { id: 'scr', par: 62, name: { en: 'Scrap heap', he: 'ערמת הגרוטאות', es: 'La chatarrería' },
+    tip: { en: 'The longest obstacle trail: crates, drums, logs, mud and a jump. Take your time.', he: 'מסלול המכשולים הכי ארוך: ארגזים, חביות, גזעים, בוץ וקפיצה. לא ממהרים.', es: 'El camino de obstáculos más largo: cajas, bidones, troncos, barro y un salto. Tómate tu tiempo.' },
+    gems: [[1357, 50], [2359, 50], [3498, 50], [4816, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }],
+    trail: [['flat', 300], ['barrels', 1], ['flat', 180], ['crate', 90, 26], ['flat', 180], ['bumps', 48, 18, 1], ['flat', 150], ['mud', 150], ['flat', 150], ['barrels', 2], ['flat', 200], ['check'], ['crate', 160, 28, 0], ['crate', 100, 28, 56], ['flat', 200], ['step', 40], ['flat', 200], ['barrels', 3, 2], ['flat', 200], ['check'], ['slope', 300, -60], ['flat', 200], ['crate', 100, 30], ['flat', 180], ['barrels', 3, 2], ['flat', 200], ['check'], ['ramp', 120, 30], ['gap', 140, 30], ['flat', 400], ['crate', 160, 26, 0], ['crate', 160, 26, 0], ['crate', 100, 26, 78], ['flat', 300]] },
+  { id: 'stk', par: 50, name: { en: 'Stack attack', he: 'מתקפת הערימות', es: 'Al asalto de las pilas' },
+    tip: { en: 'Stacks two and three crates high, and drums piled on a crate. Up one row at a time.', he: 'ערימות של שניים ושלושה ארגזים, וחביות על גבי ארגז. עולים שורה אחרי שורה.', es: 'Pilas de dos y tres cajas, y bidones sobre una caja. Sube fila a fila.' },
+    gems: [[518, 50], [1455, 50], [2299, 50], [2695, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }],
+    trail: [['flat', 300], ['crate', 160, 30, 0], ['crate', 100, 30, 60], ['flat', 200], ['barrels', 2, 2], ['flat', 200], ['check'], ['crate', 160, 30, 0], ['crate', 160, 30, 0], ['crate', 100, 30, 90], ['flat', 200], ['barrels', 3, 2], ['flat', 200], ['check'], ['crate', 160, 28, 0], ['barrels', 3, 1, 28], ['flat', 220], ['barrels', 4, 2], ['flat', 300]] },
+  { id: 'tfn', par: 50, name: { en: 'Trials final', he: 'גמר הטריאל', es: 'La final de trial' },
+    tip: { en: 'Everything at once: stacks, drum piles, a spring, mud and a jump, then park at the end. And a flip off the spring, if you dare!', he: 'הכול ביחד: ערימות, חביות, קפיץ, בוץ וקפיצה, ובסוף חונים. ואפשר גם סלטה מהקפיץ!', es: 'Todo junto: pilas, bidones, un muelle, barro y un salto, y al final a aparcar. ¡Y una voltereta desde el muelle, si te atreves!' },
+    gems: [[658, 50], [1741, 50], [2690, 50], [3866, 50], [5775, 50]], goals: [{ kind: 'gems' }, { kind: 'nocrash' }, { kind: 'flip', n: 1 }, { kind: 'park' }],
+    trail: [['flat', 300], ['crate', 100, 28], ['flat', 200], ['barrels', 2, 2], ['flat', 200], ['hill', 300, 40], ['flat', 150], ['check'], ['crate', 160, 30, 0], ['crate', 160, 30, 0], ['crate', 100, 30, 90], ['flat', 200], ['line', 400, 120], ['flat', 220], ['barrels', 3, 2], ['flat', 220], ['check'], ['spring', 80], ['flat', 450], ['check'], ['flat', 250], ['barrels', 4, 2], ['flat', 200], ['mud', 150], ['flat', 150], ['crate', 120, 30], ['flat', 200], ['check'], ['boost', 200], ['ramp', 160, 50], ['gap', 220, 50], ['flat', 350], ['barrels', 2, 2], ['flat', 120], ['park', 220], ['flat', 40]] }
 ];
 // the touch buttons' pictures: pedal, brake (and back up), lean back, lean forward; the menu; full screen in and out
 const ICONS = {
