@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tangram</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="common.css">
+<script src="theme.js"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+body { padding: 16px 12px 48px; user-select: none; -webkit-user-select: none; }
+[v-cloak] { display: none; }
+.top-bar { max-width: 760px; }
+h1 { font-size: 2.6rem; font-weight: 900; letter-spacing: 0.1em; margin-bottom: 12px; text-align: center; line-height: 1; }
+h1 .w1 { color: #f28482; }
+h1 .w2 { color: #84a59d; }
+
+.score-bar { display: flex; width: min(100%, 520px); background: #161b22; border: 1px solid #21262d; border-radius: 14px; overflow: hidden; margin-bottom: 10px; }
+.score-item { flex: 1; padding: 8px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.score-item + .score-item { border-inline-start: 1px solid #21262d; }
+.score-label { font-size: 0.62rem; color: #6e7681; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; text-align: center; }
+.score-val { font-size: 1.35rem; font-weight: 800; line-height: 1; color: #f28482; font-variant-numeric: tabular-nums; }
+.score-item.alt .score-val { color: #84a59d; }
+
+.groups, .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; max-width: 760px; }
+.grp { background: #161b22; border: 1px solid #30363d; color: #8b949e; border-radius: 999px; padding: 5px 12px; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.grp.on { border-color: #f28482; color: #f28482; background: #2a1517; }
+.lv { min-width: 38px; height: 34px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; font-weight: 800; cursor: pointer; position: relative; font-size: .9rem; }
+.lv.on { border-color: #84a59d; color: #84a59d; box-shadow: 0 0 0 2px #84a59d33; }
+.lv.done::after { content: '✓'; position: absolute; top: -6px; right: -4px; font-size: .7rem; background: #84a59d; color: #0d1117; border-radius: 50%; width: 14px; height: 14px; line-height: 14px; }
+.lv.star::after { content: '★'; background: #f28482; }
+
+.status { height: 2.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; color: #c9d1d9; font-size: .98rem; margin-bottom: 4px; max-width: 760px; }
+.status.win { color: #f28482; }
+
+.play { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.play.side { flex-direction: row; justify-content: center; align-items: flex-start; gap: 14px; }
+.side-col { display: flex; flex-direction: column; align-items: center; }
+.play.side .side-col { max-width: 46vw; }
+.board-wrap { display: flex; justify-content: center; margin: 4px 0 10px; }
+.board { touch-action: none; display: block; background: #12161d; border: 1px solid #21262d; border-radius: 14px; }
+.sil { fill: #39404c; stroke: #39404c; stroke-width: 0.03; stroke-linejoin: round; }
+.won .sil { fill: #f2848233; stroke: none; }
+.piece { cursor: grab; stroke: #0d1117; stroke-width: 0.035; stroke-linejoin: round; }
+.piece.last { stroke: #fff; stroke-width: 0.05; }
+.piece.lifted { visibility: hidden; }
+.shine { pointer-events: none; }
+.ghost { fill: #84a59d40; stroke: #84a59d; stroke-width: 0.04; stroke-dasharray: 0.12 0.08; pointer-events: none; }
+.hint-line { fill: none; stroke-width: 0.06; stroke-dasharray: 0.16 0.1; pointer-events: none; animation: pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 1; } to { opacity: .45; } }
+
+.tray { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; max-width: 520px; padding: 10px; background: #161b22; border: 1px solid #21262d; border-radius: 14px; margin-bottom: 10px; }
+.tray-piece { touch-action: none; cursor: grab; border-radius: 6px; padding: 2px; display: block; }
+.tray-piece.lifted { visibility: hidden; }
+.tray-piece.last { background: #f2848222; outline: 2px solid #f28482; }
+.tray-empty { color: #6e7681; font-size: .9rem; }
+
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.btn { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; border-radius: 10px; padding: 9px 14px; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: #f28482; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.main { background: #f28482; border-color: #f28482; color: #0d1117; }
+.keys { color: #6e7681; font-size: .78rem; text-align: center; max-width: 520px; line-height: 1.5; }
+
+.drag { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; filter: drop-shadow(0 8px 10px #000a); }
+.win-box { background: #161b22; border: 1px solid #f28482; border-radius: 14px; padding: 12px 16px; margin-bottom: 10px; text-align: center; max-width: 520px; }
+.win-box p { margin: 4px 0 10px; color: #c9d1d9; }
+</style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <div class="top-bar">
+    <a class="back-link" href="index.html">{{ t('back') }}</a>
+    <div class="lang-toggle">
+      <button class="lang-btn" :class="{active: lang==='en'}" @click="lang='en'">EN</button>
+      <button class="lang-btn" :class="{active: lang==='he'}" @click="lang='he'">עב</button>
+      <button class="lang-btn" :class="{active: lang==='es'}" @click="lang='es'">ES</button>
+    </div>
+  </div>
+
+  <h1 v-if="lang==='en'"><span class="w1">TAN</span><span class="w2">GRAM</span></h1>
+  <h1 v-else>{{ t('title') }}</h1>
+
+  <div class="score-bar">
+    <div class="score-item"><div class="score-label">{{ t('level') }}</div><div class="score-val">{{ idx + 1 }}/{{ LEVELS.length }}</div></div>
+    <div class="score-item alt"><div class="score-label">{{ t('time') }}</div><div class="score-val">{{ clock(elapsed) }}</div></div>
+    <div class="score-item"><div class="score-label">{{ t('best') }}</div><div class="score-val">{{ bestTime !== null ? clock(bestTime) : '–' }}</div></div>
+    <div class="score-item alt"><div class="score-label">{{ t('solved') }}</div><div class="score-val">{{ doneCount }}/{{ LEVELS.length }}</div></div>
+  </div>
+
+  <div class="groups">
+    <button v-for="(g, k) in GROUPS" :key="k" class="grp" :class="{on: k === group}" @click="pickGroup(k)">{{ g.icon }} {{ g.name[lang] }}</button>
+  </div>
+  <div class="levels" dir="ltr">
+    <button v-for="i in groupLevels" :key="i" class="lv" :class="{on: i === idx, done: done[LEVELS[i].id], star: done[LEVELS[i].id] && !done[LEVELS[i].id].h}" :title="NAMES[LEVELS[i].id][lang]" @click="goLevel(i)">{{ i + 1 }}</button>
+  </div>
+
+  <div class="status" ref="statusEl" :class="{win: won}">{{ statusText }}</div>
+
+  <div v-if="won" class="win-box">
+    <p>{{ winText }}</p>
+    <button v-if="idx < LEVELS.length - 1" class="btn main" @click="goLevel(idx + 1)">{{ t('next') }} ⏎</button>
+  </div>
+
+  <div class="play" :class="{side: landscape}">
+    <div class="board-wrap">
+      <svg class="board" :class="{won}" ref="boardEl" :width="box.w * cs" :height="box.h * cs" :view-box.camel="box.x + ' ' + box.y + ' ' + box.w + ' ' + box.h">
+        <defs>
+          <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.18"/></linearGradient>
+        </defs>
+        <polygon v-for="(p, i) in level.polys" :key="'s' + i" class="sil" :points="pts(p)"/>
+        <polygon v-if="hintPoly && !won" class="hint-line" :stroke="COLORS[hintPoly.k]" :points="pts(hintPoly.poly)"/>
+        <g v-for="p in placedList" :key="p.k">
+          <polygon class="piece" :class="{last: last === p.k && !won, lifted: drag && drag.moved && drag.k === p.k}" :fill="COLORS[p.k]" :points="pts(p.poly)" @pointerdown="pieceDown(p.k, $event)"/>
+          <polygon v-if="!(drag && drag.moved && drag.k === p.k)" class="shine" fill="url(#shine)" :points="pts(p.poly)"/>
+        </g>
+        <polygon v-if="ghost" class="ghost" :points="pts(ghost)"/>
+      </svg>
+    </div>
+
+    <div class="side-col">
+      <div class="tray" ref="trayEl" dir="ltr" :style="{ minHeight: trayMin ? trayMin + 'px' : null }">
+        <svg v-for="k in trayList" :key="k" class="tray-piece" :class="{last: last === k, lifted: drag && drag.moved && drag.k === k}" :width="trayBox(k).w * ts + 4" :height="trayBox(k).h * ts + 4" :view-box.camel="(trayBox(k).x - 2 / ts) + ' ' + (trayBox(k).y - 2 / ts) + ' ' + (trayBox(k).w + 4 / ts) + ' ' + (trayBox(k).h + 4 / ts)" @pointerdown="trayDown(k, $event)">
+          <polygon class="piece" :fill="COLORS[k]" :points="pts(trayPoly(k))"/>
+          <polygon class="shine" fill="url(#shine)" :points="pts(trayPoly(k))"/>
+        </svg>
+        <span v-if="!trayList.length && !drag" class="tray-empty">{{ won ? '🎉' : t('allOut') }}</span>
+      </div>
+
+      <div class="tools">
+        <button class="btn" :disabled="!last || won" @click="rotate(1)">⟳ {{ t('rotate') }}</button>
+        <button class="btn" :disabled="won" @click="flip">⇋ {{ t('flip') }}</button>
+        <button class="btn" :disabled="won" @click="hint">💡 {{ t('hint') }}</button>
+        <button class="btn" @click="clearBoard">↺ {{ t('clear') }}</button>
+      </div>
+      <p class="keys">{{ t('keys') }}</p>
+    </div>
+  </div>
+
+  <svg v-if="drag && drag.moved" class="drag" :width="vw" :height="vh">
+    <polygon :fill="COLORS[drag.k]" stroke="#0d1117" stroke-width="1.5" stroke-linejoin="round" :points="dragPoints"/>
+  </svg>
+</div>
+
+<script>
+// the seven tans, on a unit where the square's side is 1; every corner of a figure sits at a + b·√2/2
+const U = Math.SQRT1_2;
+const KEYS = ['L1', 'L2', 'M', 'Q', 'P', 'S1', 'S2'];
+const SHAPE = { L1: 'L', L2: 'L', M: 'M', Q: 'Q', P: 'P', S1: 'S', S2: 'S' };
+const BASE = { L: [[0, 0], [2, 0], [0, 2]], M: [[0, 0], [2, 0], [1, 1]], Q: [[0, 0], [1, 0], [1, 1], [0, 1]], P: [[0, 0], [1, 0], [2, 1], [1, 1]], S: [[0, 0], [1, 0], [0, 1]] };
+const COLORS = { L1: '#ef476f', L2: '#ffd166', M: '#06d6a0', Q: '#118ab2', P: '#9b5de5', S1: '#f78c6b', S2: '#83c5be' };
+const EPS = 1e-6;
+const SNAP = 0.4;
+
+// a turn is 45° clockwise on screen, applied after the flip (only the parallelogram looks different flipped)
+function orientPoint(p, rot, flip) {
+  const a = rot * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), x = flip ? -p[0] : p[0];
+  return [x * c - p[1] * s, x * s + p[1] * c];
+}
+function unorientPoint(p, rot, flip) {
+  const a = -rot * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), x = p[0] * c - p[1] * s;
+  return [flip ? -x : x, p[0] * s + p[1] * c];
+}
+const verts = (k, o) => BASE[SHAPE[k]].map(p => { const q = orientPoint(p, o.rot, o.flip); return [q[0] + o.x, q[1] + o.y]; });
+const centroid = poly => [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+const near = (a, b) => Math.abs(a[0] - b[0]) < EPS && Math.abs(a[1] - b[1]) < EPS;
+const sameSet = (a, b) => a.length === b.length && a.every(p => b.some(q => near(p, q)));
+
+// "2-u" means 2 − √2/2
+const num = s => s.match(/[+-]?[^+-]+/g).reduce((t, p) => t + (p.endsWith('u') ? parseFloat(p.slice(0, -1).replace(/^([+-]?)$/, '$11')) * U : parseFloat(p)), 0);
+
+// finds the turn, flip and place that put piece k exactly on the corners pts
+function placeOf(k, pts) {
+  for (const flip of SHAPE[k] === 'P' ? [false, true] : [false]) for (let rot = 0; rot < 8; rot++) {
+    const v = verts(k, { rot, flip, x: 0, y: 0 });
+    for (const p of pts) {
+      const o = { rot, flip, x: p[0] - v[0][0], y: p[1] - v[0][1] };
+      if (sameSet(verts(k, o), pts)) return o;
+    }
+  }
+  return null;
+}
+
+function inPoly(p, poly) {
+  let s = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    if (c > 0) s |= 1; else if (c < 0) s |= 2;
+  }
+  return s !== 3;
+}
+// how much area (in squares) is covered wrongly: pieces outside the shape, two pieces on one spot, or shape left bare.
+// Points are sampled on a fine grid offset by an odd amount, so none falls exactly on a piece's edge; it stops
+// counting once it passes `stop`
+function mismatch(polys, sil, stop = Infinity) {
+  const boxed = ps => ps.map(q => ({ q, x0: Math.min(...q.map(p => p[0])), x1: Math.max(...q.map(p => p[0])), y0: Math.min(...q.map(p => p[1])), y1: Math.max(...q.map(p => p[1])) }));
+  const A = boxed(polys), B = boxed(sil), all = A.concat(B), h = 0.04;
+  const x0 = Math.min(...all.map(b => b.x0)), x1 = Math.max(...all.map(b => b.x1));
+  const y0 = Math.min(...all.map(b => b.y0)), y1 = Math.max(...all.map(b => b.y1));
+  const hits = (bs, p) => { let n = 0; for (const b of bs) if (p[0] > b.x0 && p[0] < b.x1 && p[1] > b.y0 && p[1] < b.y1 && inPoly(p, b.q)) n++; return n; };
+  let bad = 0;
+  for (let y = y0 + 0.0137; y < y1; y += h) for (let x = x0 + 0.0071; x < x1; x += h) {
+    const p = [x, y];
+    if (hits(A, p) !== Math.min(1, hits(B, p)) && ++bad * h * h > stop) return bad * h * h;
+  }
+  return bad * h * h;
+}
+const isSolved = (polys, sil) => polys.length === KEYS.length && mismatch(polys, sil, 0.03) < 0.03;
+
+// the outline's corners: edges of the solution's pieces that no other piece shares, without the points
+// where two pieces meet along a straight side (those would give the answer away)
+function outlineCorners(polys) {
+  const all = polys.flat(), segs = new Map(), key = p => Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5);
+  for (const poly of polys) for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy;
+    const cuts = all.map(p => [(p[0] - a[0]) * dx + (p[1] - a[1]) * dy, p])
+      .filter(([t, p]) => t > EPS && t < len - EPS && Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) < EPS)
+      .sort((m, n) => m[0] - n[0]).map(c => c[1]);
+    const chain = [a, ...cuts, b];
+    for (let j = 1; j < chain.length; j++) {
+      if (near(chain[j - 1], chain[j])) continue;
+      const k = [key(chain[j - 1]), key(chain[j])].sort().join('|');
+      const e = segs.get(k) || { n: 0, a: chain[j - 1], b: chain[j] };
+      e.n++; segs.set(k, e);
+    }
+  }
+  const at = new Map();
+  for (const e of segs.values()) if (e.n === 1) for (const [p, q] of [[e.a, e.b], [e.b, e.a]]) {
+    const k = key(p), l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (!at.has(k)) at.set(k, { p, dirs: [] });
+    at.get(k).dirs.push([(q[0] - p[0]) / l, (q[1] - p[1]) / l]);
+  }
+  return [...at.values()].filter(({ dirs }) => !(dirs.length === 2 && dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1] < -1 + EPS)).map(v => v.p);
+}
+// where a piece can snap: the outline's corners, and the corners and edge middles of pieces already down
+function snapTargets(corners, polys) {
+  const out = corners.slice();
+  for (const poly of polys) poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; out.push(p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]); });
+  return out;
+}
+function snapTo(k, o, targets) {
+  let best = null, bd = SNAP;
+  for (const v of verts(k, o)) for (const t of targets) {
+    const d = Math.hypot(t[0] - v[0], t[1] - v[1]);
+    if (d < bd) { bd = d; best = { ...o, x: o.x + t[0] - v[0], y: o.y + t[1] - v[1] }; }
+  }
+  return best;
+}
+
+// each level is one way to make it: a piece's letter, then its corners
+const LEVELS = [
+  // shapes
+  { id: 'square', sol: 'L 2,2 0,2 2,0; L 2,2 2,0 4,2; M 1,3 3,3 2,4; Q 2,2 3,2 3,3 2,3; P 0,2 1,2 2,3 1,3; S 2,2 2,3 1,2; S 3,2 4,2 3,3', turn: 1 },
+  { id: 'rect', sol: 'L 0,0 2,0 0,2; L 2,2 0,2 2,0; M 2,0 4,0 3,1; Q 3,1 4,1 4,2 3,2; P 3,2 3,1 2,0 2,1; S 4,1 3,1 4,0; S 2,2 2,1 3,2' },
+  { id: 'triangle', sol: 'L 0,2 0,0 2,2; L 0,2 2,2 0,4; M 3,3 1,3 2,2; Q 2,3 3,3 3,4 2,4; P 2,3 1,3 0,4 1,4; S 2,4 1,4 2,3; S 3,4 3,3 4,4', turn: 3 },
+  { id: 'para', sol: 'L 2,0 2,2 0,0; L 2,0 4,0 2,2; M 5,1 3,1 4,0; Q 4,1 5,1 5,2 4,2; P 4,1 3,1 2,2 3,2; S 4,2 3,2 4,1; S 5,2 5,1 6,2' },
+  { id: 'trapezoid', sol: 'L 2,2 0,2 2,0; L 2,0 4,0 2,2; M 5,1 3,1 4,0; Q 4,1 5,1 5,2 4,2; P 4,1 3,1 2,2 3,2; S 4,2 3,2 4,1; S 5,2 5,1 6,2' },
+  { id: 'hexagon', sol: 'L 1,0 3,0 1,2; L 3,2 1,2 3,0; M 1,0 1,2 0,1; Q 3,0 4,0 4,1 3,1; P 5,1 4,1 3,2 4,2; S 4,1 4,0 5,1; S 3,1 4,1 3,2' },
+  { id: 'pentagon', sol: 'L 2,2 0,2 2,0; L 2,2 2,0 4,2; M 0,2 2,2 1,3; Q 3,2 4,2 4,3 3,3; P 3,2 2,2 1,3 2,3; S 0,3 0,2 1,3; S 3,3 2,3 3,2' },
+  { id: 'hourglass', sol: 'L 2,0 2,2 0,0; L 2,0 4,0 2,2; M 3,3 1,3 2,2; Q 2,3 3,3 3,4 2,4; P 2,3 1,3 0,4 1,4; S 2,4 1,4 2,3; S 3,4 3,3 4,4' },
+  // animals
+  { id: 'fish', sol: 'L 2,2 0,2 2,0; L 2,2 2,4 0,2; M 5,1 5,3 4,2; Q 2,1 3,1 3,2 2,2; P 4,2 3,2 2,3 3,3; S 3,2 3,1 4,2; S 2,2 3,2 2,3' },
+  { id: 'cat', sol: 'L 1,2 3,2 1,4; L 3,2 3,4 1,4; M 1,2 3,2 2,1; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; P 3,3 3,4 4,3 4,2; S 2-u,1-u 2,1-2u 2-u,1-3u; S 2+u,1-u 2,1-2u 2+u,1-3u' },
+  { id: 'rabbit', sol: 'L 0,4 2,2 2,4; L 2,2 4,4 2,4; Q 2,2 2-u,2-u 2,2-2u 2+u,2-u; P 2,2-2u 2+u,2-u 2+u,2-3u 2,2-4u; S 2-u,2-u 2,2-2u 2-u,2-3u; S 0,3 1,3 0,4; M 3,3 5,3 4,4' },
+  { id: 'swan', sol: 'L 1,3 1,1 3,3; L 5,4 3,4 5,2; M 2,0 2,2 1,1; Q 2,3 3,3 3,4 2,4; P 2,0 1,0 0,1 1,1; S 2,3 2,4 1,3; S 3,3 4,3 3,4' },
+  { id: 'dog', sol: 'L 1,1 3,1 1,3; L 3,1 5,1 5,3; M 2,2 4,2 3,1; Q 1,0 2,0 2,1 1,1; S 1,0 1,1 0,1; S 1,-1 1,0 2,0; P 4,1 5,1 6,0 5,0' },
+  { id: 'camel', sol: 'L 1,1 3,1 1,3; L 3,1 5,1 5,3; M 2,1 4,1 3,0; P 1,1 2,1 1,0 0,0; Q 0,-1 1,-1 1,0 0,0; S 0,-1 0,0 -1,0; S 5,1 6,1 5,2' },
+  { id: 'bird', sol: 'L 2,1 2,3 0,1; L 4,1 4,3 6,1; M 2,1 4,1 3,0; Q 2,1 3,1 3,2 2,2; S 3,1 4,1 4,2; S 3,1 3,2 4,2; P 2,2 3,2 4,3 3,3' },
+  { id: 'snail', sol: 'L 0,2 2,0 2,2; L 2,0 4,2 2,2; P 0,3 1,3 2,2 1,2; Q 2,2 3,2 3,3 2,3; S 3,2 3,3 4,3; S 3,2 4,2 4,3; M 4,1 4,3 5,2' },
+  { id: 'giraffe', sol: 'L 1,3 1,1 3,3; L 4,2 4,4 2,2; M 2,0 2,2 1,1; Q 1,3 2,3 2,4 1,4; P 2,0 1,0 0,1 1,1; S 4,3 4,2 5,3; S 3,4 3,3 4,4' },
+  // people
+  { id: 'walker', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,1 0,2 1,2; S 4,1 4,2 3,2; P 2,3 1,4 1,5 2,4; M 2,3 2,5 3,4' },
+  { id: 'wave', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,1 0,2 1,2; S 4,0 4,1 3,1; P 2,3 1,4 1,5 2,4; M 2,3 2,5 3,4' },
+  { id: 'cheer', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,0 0,1 1,1; S 4,0 4,1 3,1; P 2,3 1,3 0,4 1,4; M 2,3 2,5 3,4' },
+  { id: 'runner', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,0 0,1 1,1; S 4,1 4,2 3,2; P 2,3 1,3 0,4 1,4; M 2,3 2,5 3,4' },
+  { id: 'kick', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,1 0,2 1,2; S 4,1 4,2 3,2; P 2,3 1,4 1,5 2,4; M 2,3 4,3 3,2' },
+  { id: 'dancer', sol: 'L 0,1 2,1 2,3; L 2,1 4,1 2,3; Q 2,1 2-u,1-u 2,1-2u 2+u,1-u; S 0,0 0,1 1,1; S 4,0 4,1 3,1; M 2,3 2,5 3,4; P 2,3 1,3 0,2 1,2' },
+  { id: 'sitter', sol: 'Q 1,0 1-u,0-u 1,0-2u 1+u,0-u; L 1,0 1,2 3,2; L 1,2 3,2 1,4; M 3,2 3,4 4,3; S 4,3 4,4 3,4; P 2,1 3,1 4,2 3,2; S 4,3 4,4 5,4' },
+  // things
+  { id: 'house', sol: 'L 2,2 0,2 2,0; L 2,2 2,0 4,2; M 1,2 3,2 2,3; Q 2,3 3,3 3,4 2,4; P 2,4 2,3 1,2 1,3; S 3,3 2,3 3,2; S 1,4 1,3 2,4' },
+  { id: 'tree', sol: 'L 2,2 0,2 2,0; L 2,2 2,0 4,2; M 2,2 2,4 1,3; Q 2,2 3,2 3,3 2,3; P 2,2 1,2 0,3 1,3; S 3,3 3,2 4,3; S 2,3 3,3 2,4' },
+  { id: 'boat', sol: 'L 2,2 0,2 2,0; L 2,2 2,0 4,2; M 0,2 2,2 1,3; Q 3,2 4,2 4,3 3,3; P 3,2 2,2 1,3 2,3; S 3,3 2,3 3,2; S 4,2 5,2 4,3' },
+  { id: 'rocket', sol: 'L 1,1 3,1 1,3; L 3,3 1,3 3,1; M 3,1 1,1 2,0; Q 2,3 3,3 3,4 2,4; P 2,3 1,3 0,4 1,4; S 2,4 1,4 2,3; S 3,4 3,3 4,4' },
+  { id: 'arrow', sol: 'L 2,2 2,0 4,2; L 2,2 4,2 2,4; M 0,1 2,1 1,2; Q 1,2 2,2 2,3 1,3; P 1,3 1,2 0,1 0,2; S 2,2 1,2 2,1; S 0,3 0,2 1,3' },
+  { id: 'chair', sol: 'L 0,3 0,1 2,3; L 4,2 4,4 2,2; M 1,0 1,2 0,1; Q 0,3 1,3 1,4 0,4; P 1,2 2,2 3,3 2,3; S 0,0 1,0 0,1; S 3,4 3,3 4,4' },
+  { id: 'table', sol: 'L 0,0 2,0 0,2; L 4,0 4,2 2,0; M 3,1 1,1 2,0; Q 3,2 4,2 4,3 3,3; P 1,1 1,2 0,3 0,2; S 3,2 3,1 4,2; S 1,3 0,3 1,2' },
+  { id: 'cup', sol: 'L 1,0 3,0 1,2; L 3,2 1,2 3,0; M 3,2 3,0 4,1; Q 0,0 1,0 1,1 0,1; P 3,0 4,0 5,1 4,1; S 1,1 1,2 0,1; S 4,1 5,1 4,2' },
+  { id: 'mushroom', sol: 'L 1,1 3,1 1,3; L 3,3 1,3 3,1; M 1,0 1,2 0,1; Q 1,0 2,0 2,1 1,1; P 2,0 3,0 4,1 3,1; S 2,1 2,0 3,1; S 3,1 4,1 3,2' },
+];
+const GROUPS = [
+  { icon: '🔷', name: { en: 'Shapes', he: 'צורות', es: 'Formas' }, from: 0, to: 8 },
+  { icon: '🐾', name: { en: 'Animals', he: 'חיות', es: 'Animales' }, from: 8, to: 17 },
+  { icon: '🧍', name: { en: 'People', he: 'אנשים', es: 'Personas' }, from: 17, to: 24 },
+  { icon: '🏠', name: { en: 'Things', he: 'חפצים', es: 'Cosas' }, from: 24, to: 33 },
+];
+const NAMES = {
+  square: { en: 'Square', he: 'ריבוע', es: 'Cuadrado' }, rect: { en: 'Rectangle', he: 'מלבן', es: 'Rectángulo' },
+  triangle: { en: 'Triangle', he: 'משולש', es: 'Triángulo' }, para: { en: 'Parallelogram', he: 'מקבילית', es: 'Paralelogramo' },
+  trapezoid: { en: 'Trapezoid', he: 'טרפז', es: 'Trapecio' }, hexagon: { en: 'Hexagon', he: 'משושה', es: 'Hexágono' },
+  pentagon: { en: 'Pentagon', he: 'מחומש', es: 'Pentágono' }, hourglass: { en: 'Hourglass', he: 'שעון חול', es: 'Reloj de arena' },
+  fish: { en: 'Fish', he: 'דג', es: 'Pez' }, cat: { en: 'Cat', he: 'חתול', es: 'Gato' }, rabbit: { en: 'Rabbit', he: 'ארנב', es: 'Conejo' },
+  swan: { en: 'Swan', he: 'ברבור', es: 'Cisne' }, dog: { en: 'Dog', he: 'כלב', es: 'Perro' }, camel: { en: 'Camel', he: 'גמל', es: 'Camello' },
+  bird: { en: 'Bird', he: 'ציפור', es: 'Pájaro' }, snail: { en: 'Snail', he: 'חילזון', es: 'Caracol' }, giraffe: { en: 'Giraffe', he: 'ג׳ירפה', es: 'Jirafa' },
+  walker: { en: 'Walking', he: 'הליכה', es: 'Caminar' }, wave: { en: 'Waving', he: 'נפנוף', es: 'Saludar' }, cheer: { en: 'Hooray!', he: 'הידד!', es: '¡Hurra!' },
+  runner: { en: 'Running', he: 'ריצה', es: 'Correr' }, kick: { en: 'Kick', he: 'בעיטה', es: 'Patada' }, dancer: { en: 'Dancing', he: 'ריקוד', es: 'Bailar' },
+  sitter: { en: 'Sitting', he: 'ישיבה', es: 'Sentarse' },
+  house: { en: 'House', he: 'בית', es: 'Casa' }, tree: { en: 'Tree', he: 'עץ', es: 'Árbol' }, boat: { en: 'Sailboat', he: 'סירת מפרש', es: 'Velero' },
+  rocket: { en: 'Rocket', he: 'רקטה', es: 'Cohete' }, arrow: { en: 'Arrow', he: 'חץ', es: 'Flecha' }, chair: { en: 'Chair', he: 'כיסא', es: 'Silla' },
+  table: { en: 'Table', he: 'שולחן', es: 'Mesa' }, cup: { en: 'Cup', he: 'ספל', es: 'Taza' }, mushroom: { en: 'Mushroom', he: 'פטרייה', es: 'Seta' },
+};
+
+// a level's solution as placed pieces, its pieces' corners, and where pieces can snap
+function levelInfo(L) {
+  const used = {}, a = (L.turn || 0) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+  const pieces = L.sol.split(';').map(part => {
+    const [letter, ...ps] = part.trim().split(/\s+/);
+    used[letter] = (used[letter] || 0) + 1;
+    const k = letter === 'L' || letter === 'S' ? letter + used[letter] : letter;
+    const pts = ps.map(p => p.split(',').map(num)).map(([x, y]) => [x * c - y * s, x * s + y * c]);
+    return { k, o: placeOf(k, pts) };
+  });
+  const polys = pieces.map(p => verts(p.k, p.o));
+  return { pieces, polys, corners: outlineCorners(polys) };
+}
+
+const { createApp, ref, computed, watch, watchEffect, onMounted, onBeforeUnmount, nextTick } = Vue;
+
+const T = {
+  en: { title: 'TANGRAM', back: 'Back', level: 'Level', time: 'Time', best: 'Best', solved: 'Solved',
+    rotate: 'Turn', flip: 'Flip', hint: 'Hint', clear: 'Clear', next: 'Next', allOut: 'Every piece is on the board',
+    fill: '{name}: fill the shape with all seven pieces', nearly: 'All seven pieces are down, but they don’t fill the shape exactly yet',
+    won: 'Solved in {t}!', wonHints: 'Solved in {t}, with {h} hint(s).', hintShown: 'The dashed outline shows where one piece goes',
+    hintDone: 'Every piece you need is already shown', back2tray: 'Back to the tray',
+    keys: 'Drag the pieces onto the dark shape: they snap into place when close. Tap a piece to turn it; R turns the last piece you touched (Shift+R the other way), F flips the parallelogram. Drop a piece off the board to put it back.' },
+  he: { title: 'טנגרם', back: 'חזרה', level: 'שלב', time: 'זמן', best: 'שיא', solved: 'נפתרו',
+    rotate: 'סיבוב', flip: 'היפוך', hint: 'רמז', clear: 'ניקוי', next: 'הבא', allOut: 'כל החלקים על הלוח',
+    fill: '{name}: ממלאים את הצורה בכל שבעת החלקים', nearly: 'כל שבעת החלקים הונחו, אבל הם עוד לא ממלאים את הצורה בדיוק',
+    won: 'נפתר ב-{t}!', wonHints: 'נפתר ב-{t}, עם {h} רמזים.', hintShown: 'הקו המקווקו מראה איפה מונח אחד החלקים',
+    hintDone: 'כל החלקים כבר במקום', back2tray: 'חזרה למגש',
+    keys: 'גוררים את החלקים אל הצורה הכהה: כשהם קרובים הם נצמדים למקום. הקשה על חלק מסובבת אותו; R מסובב את החלק האחרון שנגעו בו (Shift+R לכיוון השני), F הופך את המקבילית. חלק שמשחררים מחוץ ללוח חוזר למגש.' },
+  es: { title: 'TANGRAM', back: 'Volver', level: 'Nivel', time: 'Tiempo', best: 'Récord', solved: 'Resueltos',
+    rotate: 'Girar', flip: 'Voltear', hint: 'Pista', clear: 'Vaciar', next: 'Siguiente', allOut: 'Todas las piezas están en el tablero',
+    fill: '{name}: llena la figura con las siete piezas', nearly: 'Las siete piezas están puestas, pero aún no llenan la figura justo',
+    won: '¡Resuelto en {t}!', wonHints: 'Resuelto en {t}, con {h} pista(s).', hintShown: 'El contorno punteado muestra dónde va una pieza',
+    hintDone: 'Todas las piezas que faltan ya se ven', back2tray: 'De vuelta a la bandeja',
+    keys: 'Arrastra las piezas a la figura oscura: se ajustan solas al acercarlas. Toca una pieza para girarla; R gira la última pieza que tocaste (Shift+R al revés), F voltea el paralelogramo. Suelta una pieza fuera del tablero para devolverla.' },
+};
+
+const SAVE_KEY = 'tangram-save';
+
+function launchFireworks() {
+  const cv = document.createElement('canvas');
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;';
+  cv.width = innerWidth; cv.height = innerHeight;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  const pal = Object.values(COLORS);
+  const ps = [];
+  function burst(x, y) {
+    for (let i = 0; i < 65; i++) {
+      const a = Math.PI * 2 * i / 65, s = 2 + Math.random() * 6;
+      ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, alpha: 1, color: pal[~~(Math.random() * pal.length)], r: 2 + Math.random() * 3 });
+    }
+  }
+  const end = Date.now() + 3000; let lb = 0;
+  function frame(now) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (now - lb > 420 && Date.now() < end - 500) { burst(cv.width * (0.2 + Math.random() * 0.6), cv.height * (0.1 + Math.random() * 0.4)); lb = now; }
+    for (const p of ps) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.alpha -= 0.016;
+      if (p.alpha <= 0) continue;
+      ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ps.splice(0, ps.length, ...ps.filter(p => p.alpha > 0));
+    if (Date.now() < end || ps.length) requestAnimationFrame(frame);
+    else document.body.removeChild(cv);
+  }
+  burst(cv.width * 0.5, cv.height * 0.35);
+  requestAnimationFrame(frame);
+}
+
+const app = createApp({
+  setup() {
+    const lang = ref(localStorage.getItem('tangram-lang') || 'en');
+    const urlLang = new URLSearchParams(location.search).get('lang');
+    if (urlLang && ['en', 'he', 'es'].includes(urlLang)) lang.value = urlLang;
+    const isRTL = computed(() => lang.value === 'he');
+    const t = k => T[lang.value][k];
+    watch(lang, v => localStorage.setItem('tangram-lang', v));
+
+    let save = {};
+    try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
+    const done = ref(save.done || {});
+    const boards = save.boards || {};
+    const idx = ref(Math.min(LEVELS.length - 1, Math.max(0, save.cur || 0)));
+    const group = ref(GROUPS.findIndex(g => idx.value >= g.from && idx.value < g.to));
+
+    const infos = {};
+    const level = computed(() => infos[idx.value] || (infos[idx.value] = levelInfo(LEVELS[idx.value])));
+    const box = computed(() => {
+      const all = level.value.polys.flat(), m = 0.9;
+      const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
+      const y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
+      return { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+    });
+
+    const vw = ref(innerWidth), vh = ref(innerHeight);
+    const onResize = () => { vw.value = innerWidth; vh.value = innerHeight; };
+    // a short, wide screen (a phone on its side) puts the tray beside the board instead of under it
+    const landscape = computed(() => vw.value > vh.value && vh.value < 620);
+    const cs = computed(() => {
+      const b = box.value;
+      // (a phone scrolls the status line to the top, so only the tray and buttons share the screen with the board)
+      const fit = landscape.value ? Math.min((vh.value - 70) / b.h, vw.value * 0.55 / b.w)
+        : Math.min((Math.min(vw.value, 760) - 32) / b.w, (vh.value - (vw.value < 600 ? 290 : 470)) / b.h);
+      return Math.max(22, Math.min(72, Math.floor(fit)));
+    });
+    const ts = computed(() => Math.max(13, Math.min(26, Math.round(cs.value * 0.42))));
+
+    // placed: piece → { rot, flip, x, y }; turns: each tray piece's turn; order: which piece is drawn on top
+    const placed = ref({}), turns = ref({}), order = ref([]), last = ref(null), drag = ref(null);
+    const elapsed = ref(0), started = ref(false), won = ref(false), hints = ref(0), msg = ref(''), wonInfo = ref(null), hintK = ref(null);
+    let timer = 0;
+
+    const pts = poly => poly.map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(' ');
+    const turnOf = k => turns.value[k] || { rot: 0, flip: false };
+    const trayPoly = k => verts(k, { ...turnOf(k), x: 0, y: 0 });
+    const trayBox = k => {
+      const v = trayPoly(k), x = Math.min(...v.map(p => p[0])), y = Math.min(...v.map(p => p[1]));
+      return { x, y, w: Math.max(...v.map(p => p[0])) - x, h: Math.max(...v.map(p => p[1])) - y };
+    };
+    const placedList = computed(() => order.value.filter(k => placed.value[k]).map(k => ({ k, poly: verts(k, placed.value[k]) })));
+    const trayList = computed(() => KEYS.filter(k => !placed.value[k]));
+    const targetsFor = except => snapTargets(level.value.corners, placedList.value.filter(p => p.k !== except).map(p => p.poly));
+
+    // the hint shows a piece of the level's own solution that no piece of the same kind covers yet
+    const hintPoly = computed(() => {
+      if (!hintK.value) return null;
+      const L = level.value, i = L.pieces.findIndex(p => p.k === hintK.value);
+      const poly = L.polys[i];
+      if (placedList.value.some(p => SHAPE[p.k] === SHAPE[hintK.value] && sameSet(p.poly, poly))) return null;
+      const free = KEYS.find(k => SHAPE[k] === SHAPE[hintK.value] && !placed.value[k]) || hintK.value;
+      return { k: free, poly };
+    });
+
+    function persist() {
+      boards[LEVELS[idx.value].id] = won.value ? undefined : { placed: placed.value, turns: turns.value, order: order.value, t: elapsed.value, h: hints.value, hk: hintK.value };
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ cur: idx.value, done: done.value, boards }));
+    }
+    function startTimer() {
+      if (started.value || won.value) return;
+      started.value = true;
+      const t0 = Date.now() - elapsed.value * 1000;
+      timer = setInterval(() => { elapsed.value = Math.floor((Date.now() - t0) / 1000); }, 250);
+    }
+    const stopTimer = () => { clearInterval(timer); started.value = false; };
+
+    // (the tray keeps the height it starts a level with, so the page doesn't move as pieces leave it)
+    const statusEl = ref(null), trayEl = ref(null), trayMin = ref(0), boardEl = ref(null);
+    function goLevel(i, scroll = true) {
+      if (i !== idx.value) persist();
+      stopTimer();
+      idx.value = i;
+      group.value = GROUPS.findIndex(g => i >= g.from && i < g.to);
+      const b = boards[LEVELS[i].id];
+      placed.value = b ? { ...b.placed } : {};
+      turns.value = b ? { ...b.turns } : {};
+      order.value = b && b.order ? b.order.slice() : [];
+      elapsed.value = b ? b.t || 0 : 0;
+      hints.value = b ? b.h || 0 : 0;
+      hintK.value = b ? b.hk || null : null;
+      last.value = null; won.value = false; msg.value = ''; wonInfo.value = null;
+      persist();
+      trayMin.value = 0;
+      nextTick(() => { if (trayEl.value) trayMin.value = trayEl.value.getBoundingClientRect().height; });
+      // on a phone the board and the tray may not both be on the screen: bring them up together
+      if (scroll) nextTick(() => { if (trayEl.value && trayEl.value.getBoundingClientRect().bottom > innerHeight) statusEl.value.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    }
+    function pickGroup(k) { if (!(idx.value >= GROUPS[k].from && idx.value < GROUPS[k].to)) goLevel(GROUPS[k].from); group.value = k; }
+    const groupLevels = computed(() => { const g = GROUPS[group.value]; return Array.from({ length: g.to - g.from }, (_, i) => g.from + i); });
+
+    function clearBoard() {
+      stopTimer();
+      placed.value = {}; order.value = []; elapsed.value = 0; hints.value = 0; hintK.value = null;
+      last.value = null; won.value = false; msg.value = ''; wonInfo.value = null;
+      persist();
+    }
+
+    function checkWin() {
+      const polys = placedList.value.map(p => p.poly);
+      if (!isSolved(polys, level.value.polys)) {
+        msg.value = polys.length === KEYS.length ? t('nearly') : '';
+        return;
+      }
+      stopTimer();
+      won.value = true; last.value = null;
+      const id = LEVELS[idx.value].id, prev = done.value[id];
+      const best = !prev || elapsed.value < prev.t;
+      done.value = { ...done.value, [id]: { t: best ? elapsed.value : prev.t, h: best ? hints.value : prev.h } };
+      wonInfo.value = { t: elapsed.value, h: hints.value };
+      persist();
+      launchFireworks();
+    }
+
+    function toTop(k) { order.value = [...order.value.filter(x => x !== k), k]; }
+    // turns or flips a piece on the board about its middle, then lets it snap if a corner lands near a target
+    function reorient(k, rot, flip) {
+      const p = placed.value[k], c = centroid(verts(k, p)), o = { rot, flip, x: 0, y: 0 }, c2 = centroid(verts(k, o));
+      o.x = c[0] - c2[0]; o.y = c[1] - c2[1];
+      placed.value = { ...placed.value, [k]: snapTo(k, o, targetsFor(k)) || o };
+    }
+    function turnPiece(k, dir) {
+      if (won.value) return;
+      startTimer();
+      msg.value = '';
+      if (placed.value[k]) { const p = placed.value[k]; reorient(k, (p.rot + dir + 8) % 8, p.flip); checkWin(); }
+      else { const o = turnOf(k); turns.value = { ...turns.value, [k]: { rot: (o.rot + dir + 8) % 8, flip: o.flip } }; }
+      persist();
+    }
+    function flipPiece(k) {
+      if (won.value) return;
+      startTimer();
+      msg.value = '';
+      if (placed.value[k]) { const p = placed.value[k]; reorient(k, p.rot, !p.flip); checkWin(); }
+      else { const o = turnOf(k); turns.value = { ...turns.value, [k]: { rot: o.rot, flip: !o.flip } }; }
+      persist();
+    }
+    // while dragging, the piece turns about the point under the finger
+    function reorientDrag(rot, flip) {
+      const d = drag.value;
+      const g = orientPoint(unorientPoint([d.gx, d.gy], d.rot, d.flip), rot, flip);
+      d.rot = rot; d.flip = flip; d.gx = g[0]; d.gy = g[1];
+      move();
+    }
+    function rotate(dir) {
+      const d = drag.value;
+      if (d) { if (d.moved) reorientDrag((d.rot + dir + 8) % 8, d.flip); return; }
+      if (last.value) turnPiece(last.value, dir);
+    }
+    function flip() {
+      const d = drag.value;
+      if (d) { if (d.moved && d.k === 'P') reorientDrag(d.rot, !d.flip); return; }
+      last.value = 'P';
+      flipPiece('P');
+    }
+
+    // dragging: the piece follows the pointer, lifted above a finger so it can be seen, and snaps when a corner comes near
+    const toWorld = (x, y) => {
+      const r = boardEl.value.getBoundingClientRect();
+      return [box.value.x + (x - r.left) / cs.value, box.value.y + (y - r.top) / cs.value];
+    };
+    function startDrag(k, o, gx, gy, e, fromBoard) {
+      if (won.value) return;
+      e.preventDefault();
+      last.value = k;
+      drag.value = { k, rot: o.rot, flip: o.flip, gx, gy, px: e.clientX, py: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, fromBoard,
+        lift: e.pointerType === 'touch' ? cs.value * 1.2 : 0, pos: null, snap: null };
+      addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+    }
+    function trayDown(k, e) {
+      const r = e.currentTarget.getBoundingClientRect(), b = trayBox(k);
+      const gx = b.x - 2 / ts.value + (e.clientX - r.left) / ts.value, gy = b.y - 2 / ts.value + (e.clientY - r.top) / ts.value;
+      startDrag(k, turnOf(k), gx, gy, e, false);
+    }
+    function pieceDown(k, e) {
+      const p = placed.value[k], w = toWorld(e.clientX, e.clientY);
+      startDrag(k, p, w[0] - p.x, w[1] - p.y, e, true);
+    }
+    function move() {
+      const d = drag.value;
+      const w = toWorld(d.px, d.py - d.lift);
+      d.pos = { rot: d.rot, flip: d.flip, x: w[0] - d.gx, y: w[1] - d.gy };
+      d.snap = onBoard(d.k, d.pos) ? snapTo(d.k, d.pos, targetsFor(d.k)) : null;
+    }
+    const onBoard = (k, o) => { const c = centroid(verts(k, o)), b = box.value; return c[0] > b.x && c[0] < b.x + b.w && c[1] > b.y && c[1] < b.y + b.h; };
+    function onMove(e) {
+      const d = drag.value; if (!d) return;
+      d.px = e.clientX; d.py = e.clientY;
+      if (!d.moved && Math.hypot(d.px - d.sx, d.py - d.sy) > 6) { d.moved = true; startTimer(); msg.value = ''; }
+      if (d.moved) move();
+    }
+    function onUp() {
+      removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+      const d = drag.value; drag.value = null;
+      if (!d) return;
+      if (!d.moved) { turnPiece(d.k, 1); return; }
+      const o = d.snap || d.pos;
+      if (o && onBoard(d.k, o)) {
+        placed.value = { ...placed.value, [d.k]: o };
+        toTop(d.k);
+        checkWin();
+      } else {
+        const n = { ...placed.value }; delete n[d.k]; placed.value = n;
+        turns.value = { ...turns.value, [d.k]: { rot: d.rot, flip: d.flip } };
+        if (d.fromBoard) msg.value = t('back2tray');
+      }
+      persist();
+    }
+    const ghost = computed(() => { const d = drag.value; return d && d.moved && d.snap ? verts(d.k, d.snap) : null; });
+    const dragPoints = computed(() => {
+      const d = drag.value; if (!d || !d.pos) return '';
+      const r = boardEl.value.getBoundingClientRect();
+      return verts(d.k, d.pos).map(p => ((p[0] - box.value.x) * cs.value + r.left).toFixed(1) + ',' + ((p[1] - box.value.y) * cs.value + r.top).toFixed(1)).join(' ');
+    });
+
+    function hint() {
+      if (won.value) return;
+      startTimer();
+      const L = level.value;
+      const open = L.pieces.filter((p, i) => !placedList.value.some(q => SHAPE[q.k] === SHAPE[p.k] && sameSet(q.poly, L.polys[i])));
+      if (!open.length) { msg.value = t('hintDone'); return; }
+      hints.value++;
+      hintK.value = open[0].k;
+      msg.value = t('hintShown');
+      persist();
+    }
+
+    const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const bestTime = computed(() => { const d = done.value[LEVELS[idx.value].id]; return d ? d.t : null; });
+    const doneCount = computed(() => LEVELS.filter(L => done.value[L.id]).length);
+    const statusText = computed(() => {
+      if (won.value) return t('won').replace('{t}', clock(wonInfo.value.t));
+      if (msg.value) return msg.value;
+      return t('fill').replace('{name}', NAMES[LEVELS[idx.value].id][lang.value]);
+    });
+    const winText = computed(() => {
+      const w = wonInfo.value; if (!w) return '';
+      const nm = NAMES[LEVELS[idx.value].id][lang.value];
+      return nm + ' — ' + (w.h ? t('wonHints').replace('{t}', clock(w.t)).replace('{h}', w.h) : '⭐ ' + t('won').replace('{t}', clock(w.t)));
+    });
+
+    function onKey(e) {
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'r' || k === ' ') { e.preventDefault(); rotate(e.shiftKey ? -1 : 1); }
+      else if (k === 'f') flip();
+      else if (k === 'enter' && won.value && idx.value < LEVELS.length - 1) goLevel(idx.value + 1);
+      else if (k === 'escape') last.value = null;
+    }
+    onMounted(() => { addEventListener('keydown', onKey); addEventListener('resize', onResize); goLevel(idx.value, false); });
+    onBeforeUnmount(() => { removeEventListener('keydown', onKey); removeEventListener('resize', onResize); stopTimer(); });
+    addEventListener('pagehide', persist);
+
+    watchEffect(() => {
+      document.documentElement.lang = lang.value;
+      document.documentElement.dir = isRTL.value ? 'rtl' : 'ltr';
+    });
+
+    return {
+      lang, t, LEVELS, GROUPS, NAMES, COLORS, idx, group, groupLevels, done, doneCount, level, box, cs, ts, vw, vh, landscape,
+      statusEl, trayEl, trayMin, boardEl, placedList, trayList, last, drag, ghost, dragPoints, hintPoly, elapsed, bestTime, won, statusText, winText,
+      pts, trayPoly, trayBox, clock, goLevel, pickGroup, clearBoard, rotate, flip, hint, trayDown, pieceDown,
+    };
+  }
+});
+app.mount('#app');
+</script>
+<script>
+(function(){
+  const d=new Date(document.lastModified),p=n=>String(n).padStart(2,"0");
+  const v=document.createElement("div");
+  v.style.cssText="position:fixed;bottom:4px;right:6px;font-size:0.6rem;color:#444c56;pointer-events:none;font-family:monospace;z-index:999";
+  v.textContent=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+  document.body.appendChild(v);
+})();
+</script>
+</body>
+</html>

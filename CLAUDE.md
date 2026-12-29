@@ -101,6 +101,7 @@ Challenges (`#c=`) and solutions (`#s=`) are encoded entirely in the link; see `
 | Moving Day      | `movingday-save` |
 | Bike Ride       | `bikeride-save` |
 | Pentomino       | `pentomino-save` |
+| Tangram         | `tangram-save` |
 
 New games: use `<gamename>-save`.
 
