@@ -496,6 +496,8 @@ function step(s, input) {
   if (crashed) return crash(s, 'loop');
   const hit = Math.max(r.hit, f.hit);
   if (hit > 220 && s.t - s.squashT > 0.3) { s.squashT = s.t; s.landSpeed = hit; s.events.push('land'); }
+  // (each wheel's own, for its suspension: the front fork as the front wheel comes down off a crate)
+  for (const [w, k] of [[r, 'rSq'], [f, 'fSq']]) if (w.hit > 120 && s.t - (s[k] ? s[k].t : -9) > 0.3) s[k] = { t: s.t, v: w.hit };
   // (coming down from a real flight, not a wheel skipping over bumps or a wheelie set down)
   if (hit > HARD_LANDING && s.airT > 0.2 && !s.won && !inLoop(s)) {
     // (tilted both from what the wheel hit and from the slope under it: clipping an edge's corner, or landing by a
@@ -1071,24 +1073,31 @@ function onBike(ctx, s, colour, anim, f, sink = 0) {
   const im = IMG['rider_' + anim + '_' + colour], m = (RIDER[anim + '_' + colour] || RIDER[anim])[f]; if (!im || !im.complete) return;
   ctx.save(); ctx.translate(s.rear.x, s.rear.y); ctx.rotate(angleOf(s) - m.ang); ctx.scale(RK, RK);
   const draw = (dy = 0) => ctx.drawImage(im, m.sx, 0, m.w, m.h, -m.ax, -m.ay + dy, m.w, m.h);
-  if (!sink) draw();
+  const [sr, sf] = sink || [0, 0];
+  if (!sr && !sf) draw();
   else {
-    // the suspension: the bike and him moved down by sink in one piece, the wheels where they are (the tyres moved with
-    // them left out too, so none shows twice); the forks and back end slide in where they meet the wheels
+    // the suspension: the bike and him moved down in one piece, by sr over the back wheel and sf over the front (tipping
+    // forward as the fork takes a landing on the front wheel), the wheels where they are (the tyres moved with them left
+    // out too, so none shows twice); the forks and back end slide in where they meet the wheels
     const fx = m.base * Math.cos(m.ang), fy = m.base * Math.sin(m.ang);
-    const wheels = (d, r = WHEEL_PX) => { for (const [x, y] of [[0, 0], [fx, fy]]) { ctx.moveTo(x + r, y + d); ctx.arc(x, y + d, r, 0, 7); } };
+    const wheels = (r = WHEEL_PX) => { for (const [x, y] of [[0, 0], [fx, fy]]) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); } };
     const all = () => { ctx.beginPath(); ctx.rect(-900, -900, 1800, 1800); };
-    ctx.save(); all(); wheels(0); ctx.clip('evenodd'); all(); wheels(sink, WHEEL_PX + 1.5); ctx.clip('evenodd'); draw(sink); ctx.restore();
-    ctx.save(); ctx.beginPath(); wheels(0); ctx.clip(); draw(); ctx.restore();
+    ctx.save(); all(); wheels(); ctx.clip('evenodd');
+    ctx.translate(0, sr); ctx.rotate((sf - sr) / m.base);
+    all(); wheels(WHEEL_PX + 1.5); ctx.clip('evenodd'); draw(); ctx.restore();
+    ctx.save(); ctx.beginPath(); wheels(); ctx.clip(); draw(); ctx.restore();
   }
   ctx.restore();
 }
 // (in the riding pictures: just round the tyres)
 const WHEEL_PX = 45 * 0.7 + 2, SHOCK_MAX = 7;
-// how far the suspension is pushed in a moment after a landing: harder landings further, springing back and settling
+// how far the suspension is pushed in over each wheel, back and front, a moment after it lands: harder landings further,
+// springing back and settling
 function sinkOf(s) {
-  const q = s.t - s.squashT; if (q < 0 || q > 0.6) return 0;
-  return SHOCK_MAX * Math.min(1, (s.landSpeed - 150) / 450) * Math.exp(-6 * q) * Math.cos(14 * q);
+  return ['rSq', 'fSq'].map(k => {
+    const w = s[k], q = w ? s.t - w.t : 9; if (q < 0 || q > 0.6) return 0;
+    return SHOCK_MAX * Math.min(1, (w.v - 100) / 400) * Math.exp(-6 * q) * Math.cos(14 * q);
+  });
 }
 // the jump charging: a ring over his helmet filling up, full at the highest jump
 function charge(ctx, s) {
